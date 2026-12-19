@@ -56,7 +56,7 @@ web.use((_request, response, next) => {
   response.set('X-Content-Type-Options', 'nosniff')
   response.set('Referrer-Policy', 'no-referrer')
   if (production) response.set('Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    "default-src 'self'; script-src 'self'; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
   next()
 })
 web.use(express.json({ limit: '16kb', strict: true }))
