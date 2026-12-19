@@ -6,6 +6,7 @@ import { createConnection } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import express from 'express'
+import { Pool } from 'pg'
 import { Server } from 'socket.io'
 import type { Socket } from 'socket.io'
 import { z } from 'zod'
@@ -18,6 +19,8 @@ import { blackjackAction, blackjackSchema, blackjackTick, blackjackView, pokerAc
 import { durakAction, durakSchema, durakTick, durakView, finishAbandonedDurak } from './durak.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
 import { openStore } from './store.ts'
+import { createAuthRouter, initializeAuthDatabase, verifyFirebaseIdToken } from './auth.ts'
+import type { AuthDatabase } from './auth.ts'
 
 const defaultPort = 3011
 const requestedPort = Number(process.env.PORT ?? defaultPort)
@@ -39,7 +42,7 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'game.ts', 'poker.ts', 'durak.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
+for (const file of ['../package.json', 'index.ts', 'auth.ts', 'game.ts', 'poker.ts', 'durak.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
   '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
@@ -48,6 +51,7 @@ function currentBuild() {
 }
 const web = express()
 web.disable('x-powered-by')
+web.set('trust proxy', 1)
 web.use((_request, response, next) => {
   response.set('X-Content-Type-Options', 'nosniff')
   response.set('Referrer-Policy', 'no-referrer')
@@ -55,6 +59,49 @@ web.use((_request, response, next) => {
     "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
   next()
 })
+web.use(express.json({ limit: '16kb', strict: true }))
+const authPool = process.env.AUTH_DATABASE_URL ? new Pool({
+  connectionString: process.env.AUTH_DATABASE_URL,
+  max: 3,
+  connectionTimeoutMillis: 6000,
+  idleTimeoutMillis: 30_000,
+  ssl: { rejectUnauthorized: true },
+}) : null
+let authDatabaseReady = false
+let authInitialization: Promise<boolean> | null = null
+async function ensureAuthDatabase() {
+  if (!authPool) return false
+  if (authDatabaseReady) return true
+  if (!authInitialization) authInitialization = (async () => {
+    try {
+      await initializeAuthDatabase(authPool as unknown as AuthDatabase, process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD)
+      authDatabaseReady = true
+      console.log('Авторизація · база підключена')
+      return true
+    } catch (error) {
+      console.error('Авторизація · не вдалося підготувати базу:', error instanceof Error ? error.message : 'невідома помилка')
+      return false
+    } finally {
+      authInitialization = null
+    }
+  })()
+  return authInitialization
+}
+if (authPool) await ensureAuthDatabase()
+web.use('/api/auth', createAuthRouter({
+  db: authPool as unknown as AuthDatabase | null,
+  ready: ensureAuthDatabase,
+  firebaseApiKey: process.env.FIREBASE_API_KEY,
+  firebaseAuthDomain: process.env.FIREBASE_AUTH_DOMAIN,
+  firebaseProjectId: process.env.FIREBASE_PROJECT_ID,
+  firebaseAppId: process.env.FIREBASE_APP_ID,
+  verifyFirebaseIdToken: process.env.FIREBASE_PROJECT_ID
+    ? (idToken: string) => verifyFirebaseIdToken(idToken, process.env.FIREBASE_PROJECT_ID!)
+    : undefined,
+  secureCookies: production,
+  adminUsername: process.env.ADMIN_USERNAME,
+  adminPassword: process.env.ADMIN_PASSWORD,
+}))
 web.get('/api/info', (_request, response) => {
   const networks = localAddresses(port)
   response.set('Cache-Control', 'no-store').json({ game: 'kvartal', build: currentBuild(), local: networks.map(item => item.url), networks })

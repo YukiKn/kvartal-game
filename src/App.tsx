@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
-  Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff } from 'lucide-react'
+  Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff } from 'lucide-react'
 import { board, colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
@@ -22,6 +22,8 @@ import { Invite } from './Invite.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
 import { Arcade, ArcadeRules, ModeTabs, Preview } from './Arcade.tsx'
 import type { Mode, CardAct } from './Arcade.tsx'
+import { AuthDialog } from './AuthDialog.tsx'
+import type { AuthUser } from './AuthDialog.tsx'
 
 type Panel = 'help' | 'rules' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
 function copyText(text: string) {
@@ -148,6 +150,14 @@ function ActionBar({ room, you, act, pending, open, offset }: {
 export default function App() {
   const connection = useConnection()
   const { snapshot, connected, restoring, error, setError } = connection
+  const [authUser, setAuthUser] = useState<AuthUser | null>(null)
+  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(location.search).get('verified') === '1')
+  useEffect(() => {
+    let active = true
+    void fetch('/api/auth/me').then(response => response.ok ? response.json() : { user: null })
+      .then(result => { if (active) setAuthUser(result.user ?? null) }).catch(() => {})
+    return () => { active = false }
+  }, [])
   const room = snapshot?.room
   const you = snapshot?.you ?? null
   const self = room?.players.find(player => player.id === you)
@@ -347,6 +357,7 @@ export default function App() {
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
+    <AuthDialog open={authOpen} user={authUser} onClose={() => setAuthOpen(false)} onUser={setAuthUser} />
     <header className={`topbar${room ? ' play-topbar' : ''}`}><div className="topbar-inner">
       <button type="button" className="brand" onClick={() => room && show('exit')} title={room ? 'До головного меню' : 'Квартал'}>
         <span className="brand-mark"><TramFront size={25} strokeWidth={2.2} /></span>
@@ -361,6 +372,11 @@ export default function App() {
         {room && room.host===you && <button className="host-toggle" aria-label="Підказка хосту · Radmin VPN" title="Підказка хосту · Radmin VPN" onClick={()=>show('invite')}>
           <Link2 size={17}/><span>Підказка хосту</span>
         </button>}
+        <button type="button" className={`account-trigger${authUser?.role === 'admin' ? ' is-admin' : ''}`} onClick={() => setAuthOpen(true)}
+          aria-label={authUser ? `Акаунт ${authUser.email ?? authUser.username}` : 'Увійти або зареєструватися'}
+          title={authUser ? authUser.role === 'admin' ? 'Панель адміністратора' : authUser.email ?? 'Обліковий запис' : 'Увійти або зареєструватися'}>
+          {authUser?.role === 'admin' ? <ShieldCheck size={17}/> : <UserRound size={17}/>}<span>{authUser ? authUser.role === 'admin' ? 'Адмін' : authUser.email : 'Увійти'}</span>
+        </button>
         <ThemePicker />
         <button type="button" className="icon-button sound-toggle" aria-label={sounds.enabled ? 'Вимкнути звуки' : 'Увімкнути звуки'}
           aria-pressed={sounds.enabled} title={sounds.enabled ? 'Вимкнути звуки' : 'Увімкнути звуки'} onClick={sounds.toggle}>

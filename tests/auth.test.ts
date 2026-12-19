@@ -1,0 +1,135 @@
+import assert from 'node:assert/strict'
+import express from 'express'
+import { createServer } from 'node:http'
+import test from 'node:test'
+import { createAuthRouter, hashPassword, initializeAuthDatabase, verifyPassword } from '../server/auth.ts'
+import type { AuthDatabase } from '../server/auth.ts'
+
+test('пароль зберігається як сольований scrypt-хеш і перевіряється без прямого порівняння', async () => {
+  const password = 'A strong test password 42'
+  const encoded = await hashPassword(password)
+  assert.match(encoded, /^scrypt\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+$/)
+  assert.notEqual(encoded, password)
+  assert.equal(await verifyPassword(password, encoded), true)
+  assert.equal(await verifyPassword('other password', encoded), false)
+  assert.equal(await verifyPassword(password, undefined), false)
+})
+
+test('ініціалізація створює таблиці та кладе в базу лише хеш адміністратора', async () => {
+  const calls: Array<{ sql: string; values?: any[] }> = []
+  const db = { query: async (sql: string, values?: any[]) => { calls.push({ sql, values }); return { rows: [] } } }
+  await initializeAuthDatabase(db, 'AdminTester', 'Another test password 73')
+  assert.match(calls[0].sql, /CREATE TABLE IF NOT EXISTS kvartal_auth_users/)
+  const admin = calls.at(-1)!
+  assert.match(admin.sql, /ON CONFLICT \(username\) DO UPDATE/)
+  assert.equal(admin.values?.[1], 'AdminTester')
+  assert.match(String(admin.values?.[2]), /^scrypt\$/)
+  assert.notEqual(admin.values?.[2], 'Another test password 73')
+})
+
+test('ініціалізація відхиляє некоректний admin username', async () => {
+  const db = { query: async () => ({ rows: [] }) }
+  await assert.rejects(initializeAuthDatabase(db, 'bad name', 'Another test password 73'), /ADMIN_USERNAME/)
+})
+
+class MemoryAuthDatabase implements AuthDatabase {
+  readonly users = new Map<string, any>()
+  readonly usersByEmail = new Map<string, any>()
+  readonly verificationTokens = new Map<string, { userId: string; expiresAt: number }>()
+  readonly sessions = new Map<string, { userId: string; expiresAt: number }>()
+
+  async query(sql: string, values: any[] = []) {
+    const text = sql.replace(/\s+/g, ' ').trim()
+    if (text.startsWith('INSERT INTO kvartal_auth_users (id, email, password_hash, role, email_verified_at)')) {
+      const [id, email, verified] = values
+      const previous = this.users.get(id)
+      const previousEmail = this.usersByEmail.get(email)
+      if ((previousEmail && previousEmail.id !== id) || (previous && previous.role !== 'user')) return { rows: [] }
+      const user = previous ?? { id, email, username: null, password_hash: null, role: 'user', email_verified_at: null }
+      user.email = email
+      if (verified) user.email_verified_at = user.email_verified_at ?? new Date()
+      this.users.set(id, user)
+      this.usersByEmail.set(email, user)
+      return { rows: [{ id: user.id, email: user.email, username: user.username, role: user.role }] }
+    }
+    if (text.startsWith('SELECT id FROM kvartal_auth_users WHERE email')) {
+      const user = this.usersByEmail.get(values[0])
+      return { rows: user ? [{ id: user.id }] : [] }
+    }
+    if (text.startsWith('SELECT id, email, username, role, password_hash, email_verified_at FROM kvartal_auth_users WHERE email')) {
+      const user = this.usersByEmail.get(values[0])
+      return { rows: user ? [{ ...user }] : [] }
+    }
+    if (text.startsWith('DELETE FROM kvartal_auth_sessions WHERE expires_at')) {
+      for (const [token, session] of this.sessions) if (session.expiresAt <= Date.now()) this.sessions.delete(token)
+      return { rows: [] }
+    }
+    if (text.startsWith('INSERT INTO kvartal_auth_sessions')) {
+      this.sessions.set(values[0], { userId: values[1], expiresAt: Date.now() + Number(values[2]) * 3_600_000 })
+      return { rows: [] }
+    }
+    if (text.startsWith('SELECT u.id, u.email, u.username, u.role FROM kvartal_auth_sessions')) {
+      const session = this.sessions.get(values[0])
+      const user = session && session.expiresAt > Date.now() ? this.users.get(session.userId) : null
+      return { rows: user ? [{ id: user.id, email: user.email, username: user.username, role: user.role }] : [] }
+    }
+    if (text.startsWith('DELETE FROM kvartal_auth_sessions WHERE token_hash')) {
+      this.sessions.delete(values[0])
+      return { rows: [] }
+    }
+    throw new Error(`Unexpected SQL in test: ${text}`)
+  }
+}
+
+test('Firebase-ідентичність зберігається в PostgreSQL, а вхід дозволений лише після підтвердження пошти', async t => {
+  const db = new MemoryAuthDatabase()
+  const firebaseTokens = new Map<string, { uid: string; email: string; emailVerified: boolean }>([
+    ['pending'.repeat(20), { uid: 'firebase-user-1', email: 'Player@Example.com', emailVerified: false }],
+  ])
+  const app = express()
+  app.use(express.json())
+  app.use('/api/auth', createAuthRouter({
+    db, ready: () => true, firebaseApiKey: 'public-test-key', firebaseAuthDomain: 'test.firebaseapp.com',
+    firebaseProjectId: 'test-project', firebaseAppId: 'test-app-id',
+    verifyFirebaseIdToken: async token => {
+      const identity = firebaseTokens.get(token)
+      if (!identity) throw new Error('invalid test token')
+      return identity
+    }, secureCookies: true,
+  }))
+  const server = createServer(app)
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const base = `http://127.0.0.1:${address.port}/api/auth`
+  const post = (path: string, payload: unknown, origin = `http://127.0.0.1:${address.port}`) => fetch(`${base}${path}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: origin }, body: JSON.stringify(payload),
+  })
+
+  const config = await fetch(`${base}/config`)
+  const configBody = await config.json() as any
+  assert.equal(configBody.registrationEnabled, true)
+  assert.equal(configBody.firebase.projectId, 'test-project')
+
+  const pendingToken = 'pending'.repeat(20)
+  const registration = await post('/register', { idToken: pendingToken })
+  assert.equal(registration.status, 200)
+  assert.equal(db.usersByEmail.get('player@example.com')?.id, 'firebase-user-1')
+  const beforeVerify = await post('/login', { idToken: pendingToken })
+  assert.equal(beforeVerify.status, 403)
+  firebaseTokens.set(pendingToken, { uid: 'firebase-user-1', email: 'player@example.com', emailVerified: true })
+  const login = await post('/login', { idToken: pendingToken })
+  assert.equal(login.status, 200)
+  const cookie = login.headers.get('set-cookie')
+  assert.match(cookie ?? '', /HttpOnly/)
+  assert.match(cookie ?? '', /Secure/)
+  assert.match(cookie ?? '', /SameSite=Strict/)
+  const token = cookie?.match(/kvartal_auth=([^;]+)/)?.[1]
+  assert.ok(token)
+
+  const me = await fetch(`${base}/me`, { headers: { Cookie: `kvartal_auth=${token}` } })
+  assert.deepEqual(await me.json(), { user: { id: 'firebase-user-1', email: 'player@example.com', username: null, role: 'user' } })
+  const blocked = await post('/login', { idToken: pendingToken }, 'https://attacker.example')
+  assert.equal(blocked.status, 403)
+})

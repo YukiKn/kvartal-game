@@ -13,3 +13,17 @@ services:
         value: 24.22.1
       - key: NODE_ENV
         value: production
+      - key: AUTH_DATABASE_URL
+        sync: false
+      - key: FIREBASE_API_KEY
+        sync: false
+      - key: FIREBASE_AUTH_DOMAIN
+        sync: false
+      - key: FIREBASE_PROJECT_ID
+        sync: false
+      - key: FIREBASE_APP_ID
+        sync: false
+      - key: ADMIN_USERNAME
+        value: VladDick
+      - key: ADMIN_PASSWORD
+        sync: false
