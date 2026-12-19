@@ -1,0 +1,113 @@
+/* Woven cloth, brass double rules and a different cut of rail for each game. */
+.felt {
+  --cloth-light:#196856;
+  --cloth-dark:#083632;
+  background:
+    repeating-linear-gradient(42deg,#fff1 0, transparent 1px 4px),
+    repeating-linear-gradient(-42deg,#001f2817 0, transparent 1px 4px),
+    radial-gradient(ellipse at 50% 38%,var(--cloth-light),var(--cloth-dark) 86%);
+}
+.felt-durak { --cloth-light:#345b7e; --cloth-dark:#10253d; }
+.felt-blackjack { --cloth-light:#9d4642; --cloth-dark:#481c29; }
+.felt:is(.felt-blackjack,.felt-durak) p { color:#fff3de; }
+.felt-blackjack::before,.felt-blackjack::after { border-radius:52px 52px 42% 42% / 52px 52px 25% 25%; }
+.felt-durak::before,.felt-durak::after { border-radius:8px; }
+.felt-poker.preview::before,.felt-poker.preview::after { border-radius:25% / 36%; }
+.felt.preview::before,.felt.multiplayer::before { box-shadow:inset 0 0 26px #0915223b,0 0 0 3px #0b1d2e54; }
+.felt-poker.holdem::before { box-shadow:inset 0 0 22px #071e22a6,0 0 0 5px #8e5b37,0 0 0 9px #34261f,0 0 0 200px #102524; }
+.felt .invite-poker { background:#080f2138; }
+.felt .invite-poker:hover { background:#08112375; }
+.felt:is(.felt-blackjack,.felt-durak) .p-seat { background:#0d112c55; border-color:#fff0cf52; }
+.felt:is(.felt-blackjack,.felt-durak) .acting { border-color:#ffd67f; }
+.felt .p-seat.acting { box-shadow:0 0 0 2px #ffcd71; }
+.felt .p-seat.acting strong,.felt .seat.acting small { color:#ffe4a2; }
+.pc:not(.slot,.back) { background:linear-gradient(125deg,#fffdf6,#fff9ed 72%,#f1e4ce); }
+.pc .card-print { width:57%; height:75%; display:block; overflow:visible; }
+.pc>span { left:5%; top:4%; font-size:calc(var(--w) * .228); }
+.pc>span:last-child { right:5%; bottom:4%; }
+.pc>span small { font-size:calc(var(--w)*.195); }
+.pc.back,.holdem .p-seat .pc.back {
+  --back:#153957;
+  background:repeating-linear-gradient(45deg,#d8c99145 0,transparent 1px 6px),
+    repeating-linear-gradient(-45deg,#d8c99145 0,transparent 1px 6px),var(--back);
+  border-color:#faefda;
+  box-shadow:inset 0 0 0 1px var(--back),inset 0 0 0 2px #eec68e,0 2px 2px #041627a1;
+}
+.felt-durak .pc.back { --back:#903535; }
+.felt-blackjack .pc.back { --back:#21484a; }
+.pc.back svg { background:var(--back); color:#ffd691; }
+.card-fan { display:block; width:min(94%,480px,54dvh); height:auto; margin-bottom:6px; }
+.draw-stack .pc.back { box-shadow:0 2px #998366,0 4px #fff6dc,0 6px #b8a282,0 8px #fff6dc,0 10px #a5927a,0 15px 16px #09162775; }
+.draw-stack { display:grid; margin-bottom:3px; }
+.draw-stack .pc { grid-area:1/1; }
+.draw-stack .back { transform:rotate(-11deg) translate(-6%,-5%); }
+.draw-stack .back+.pc { transform:rotate(7deg) translate(6%,3%); }
+.felt-durak .trick-pairs { min-height:calc(var(--w)*1.85); padding:10px 5px; border-block:1px solid #eac88b66; }
+.felt-durak .trick-pairs>span { font-weight:720; text-wrap:balance; }
+.durak-self .playable button:enabled .pc { outline-color:#fed177; }
+.durak-self .playable button:enabled:is(:hover,:focus-visible) .pc { transform:translateY(-6px); }
+.score-arc { position:relative; width:clamp(115px,18vh,154px); display:grid; justify-items:center; align-content:end; aspect-ratio:1.93; }
+.score-arc svg { position:absolute; inset:0; width:100%; }
+.score-arc b { font:720 clamp(28px,4.7vh,40px)/1 var(--display); font-variant-numeric:tabular-nums; }
+.score-arc small { color:#ffdda2; font-size:13px; }
+.felt-blackjack .my-seat small { font-weight:750; }
+.felt-blackjack .my-seat .pc+.pc { margin-left:calc(-.13 * var(--w)); }
+.felt-blackjack .p-seat .pc+.pc { margin-left:calc(-.32 * var(--w)); }
+.felt-miner { background:radial-gradient(ellipse at 50% 65%,#206265,#132c41 78%); }
+.felt-miner::before,.felt-miner::after { display:none; }
+.cavern { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+.jewel-art { display:flex; align-items:end; width:min(79%,430px); margin:25px 0 40px; }
+.jewel-art svg { width:35%; transform:rotate(-18deg); filter:drop-shadow(0 12px 8px #001a3480); }
+.jewel-art svg:nth-child(2) { transform:translateY(-18%) scale(1.44); z-index:1; }
+.jewel-art svg:last-child { transform:rotate(18deg); }
+.miner-score span svg { width:23px; height:23px; }
+.miner-score span { font-variant-numeric:tabular-nums; }
+.miner-progress { appearance:none; width:min(100%,46dvh,412px); height:4px; border:none; background:#f5faff27; border-radius:4px; margin:-7px auto -2px; overflow:hidden; }
+.miner-progress::-webkit-progress-bar { background:transparent; }
+.miner-progress::-webkit-progress-value { background:#76f7dd; }
+.miner-progress::-moz-progress-bar { background:#76f7dd; }
+.miner-grid button:not(.mine,.blast,.found) {
+  background:linear-gradient(145deg,#406981,#234156); border-color:#90bdd444;
+  box-shadow:inset 0 2px 0 #baf5fc44,inset 0 -4px 0 #0d2437,0 3px 4px #06122257;
+}
+.rock-cut { width:36%; aspect-ratio:1; transform:rotate(45deg); background:conic-gradient(from 45deg,#7391a4 25%,#89a9b8 0 50%,#243c51 0 75%,#172e46 0); clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,19% 19%,19% 81%,81% 81%,81% 19%,19% 19%); }
+.miner-grid button:enabled:hover { outline:2px solid #f5ca70; outline-offset:-2px; }
+.miner-grid button.found { background:#0b383d; box-shadow:inset 0 2px 8px #021c2666; }
+.miner-grid .found svg { width:80%; height:80%; }
+.miner-felt p { color:#fff9e9; text-shadow:0 1px 4px #00182e; }
+@media (prefers-reduced-motion:no-preference) {
+  .playable .pc { transition:transform .2s ease-out; }
+  .card-fan .fan-card { transition:translate .17s ease-out; }
+  .card-fan .fan-card:hover { translate:0 -7px; }
+  .miner-grid .found svg { animation:crystal-out .35s ease-out; }
+  @keyframes crystal-out { from { transform:scale(.42) rotate(-20deg); } 70% { transform:scale(1.1); } }
+}
+@media (max-width:640px) {
+  .card-fan { width:min(100%,330px); }
+  .felt .cavern { width:125%; left:-12.5%; }
+  .felt-durak .durak-center { padding-inline:0; gap:6px; }
+  .felt-blackjack .score-arc { width:106px; }
+  .score-arc b { font-size:26px; }
+  .score-arc small { font-size:11px; }
+  .miner-progress { width:min(88%,46dvh); }
+  .miner-felt p { background:#0c2338ab; padding:3px 8px; border-radius:5px; }
+}
+
+.preview-copy { display:grid; justify-items:center; gap:10px; }
+.preview-rules { display:inline-flex; align-items:center; gap:6px; background:transparent; color:#ffdf9e; min-height:36px; border:none; padding:6px 10px; font-size:14px; font-weight:740; }
+.preview-rules:hover { text-decoration:underline; text-underline-offset:4px; }
+@media (prefers-reduced-motion:no-preference) {
+  .preview .fan-card { animation:lay-cards .38s cubic-bezier(.23,.86,.32,1); }
+  @keyframes lay-cards { from { transform:translateY(25px); opacity:.2; } }
+}
+@media (max-width:690px) {
+  .entry-workspace.club-workspace .layout .sidebar { order:0; }
+  .club-workspace .felt.preview { display:grid; grid-template-columns:44% 1fr; min-height:0; padding:16px 15px; gap:6px; text-align:left; }
+  .preview .preview-copy { justify-items:start; gap:2px; }
+  .preview .preview-copy h2 { font-size:clamp(16px,4.8vw,23px); }
+  .preview-copy p { display:none; }
+  .preview-rules { padding:3px 0; min-height:34px; font-size:13px; }
+  .felt.preview .card-fan { width:100%; margin:0; }
+  .preview .jewel-art { width:82%; margin:9px auto 0; }
+  .felt.preview::before,.felt.preview::after { border-radius:14px; }
+}

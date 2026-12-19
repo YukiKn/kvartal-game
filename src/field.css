@@ -1,0 +1,76 @@
+.build-now { width: 100%; margin: 4px 0 14px; }
+.top-actions .icon-button:is(.field-screen, .exit-game) { display: inline-flex; align-items: center; gap: 7px; width: auto; padding-inline: 11px; font-size: 13px; font-weight: 730; }
+.field-expanded .game-modes { display: none; }
+.field-expanded .topbar { height: 48px; }
+.field-expanded .workspace { padding: 6px; }
+.field-expanded .club-workspace { max-width: 1350px; }
+.field-expanded .club-head { margin: 3px 0 10px; }
+@media (max-width: 1200px), (max-height: 800px) {
+  .top-actions .icon-button:is(.field-screen, .exit-game) { width: 38px; padding: 0; }
+  .top-actions :is(.field-screen, .exit-game) span, .host-toggle span { display: none; }
+}
+@media (max-width: 780px) {
+  .top-actions .network:not(.offline), .topbar .brand strong, .top-actions .directory-toggle span, .top-actions .directory-toggle kbd { display: none; }
+  .topbar .topbar-inner { padding-inline: 7px; }
+  .topbar .top-actions { gap: 3px; }
+}
+@media (max-width: 435px) {
+  .topbar .top-actions { gap: 2px; }
+  .topbar .top-actions :is(.icon-button,button.host-toggle,.directory-toggle) { min-width: 32px; width: 32px; padding: 0; justify-content: center; }
+  .topbar .theme-picker button { width: 30px; }
+  .topbar .brand { padding: 0; }
+}
+@media (max-width: 365px) {
+  .play-topbar .brand { display: none; }
+  .play-topbar .top-actions { width: 100%; justify-content: space-between; }
+  .topbar .top-actions .network { display: none; }
+}
+@media (min-width: 901px) {
+  .field-expanded:has(.workspace:not(.club-workspace)) {
+    --rail-w: clamp(300px, 24vw, 390px);
+    --field-w: min(calc(100vw - var(--rail-w) - 30px), calc(100dvh - 12px));
+  }
+  .field-expanded .workspace:not(.club-workspace) {
+    --board-size: var(--field-w);
+    max-width: calc(var(--field-w) + var(--rail-w) + 24px);
+    padding: 6px;
+  }
+  .field-expanded .workspace:not(.club-workspace) .layout {
+    display: grid; grid-template-columns: minmax(0, 1fr) var(--rail-w); gap: 12px; align-items: start;
+  }
+  .field-expanded .workspace:not(.club-workspace) .sidebar {
+    margin-top: 58px; max-height: calc(100dvh - 70px); overflow: auto; scrollbar-width: thin;
+  }
+  .field-expanded .topbar:has(+ .workspace:not(.club-workspace)) {
+    position: absolute; top: 6px; left: calc(50% + (var(--field-w) - var(--rail-w)) / 2 + 6px);
+    width: var(--rail-w); border-radius: 10px; z-index: 5;
+  }
+  .field-expanded .topbar:has(+ .workspace:not(.club-workspace)) .topbar-inner { padding: 0 5px; justify-content: center; }
+  .field-expanded .topbar:has(+ .workspace:not(.club-workspace)) :is(.brand, .network, .top-actions span, kbd) { display: none; }
+  .field-expanded .topbar:has(+ .workspace:not(.club-workspace)) .top-actions { width: 100%; justify-content: space-between; gap: 0; }
+  .field-expanded .topbar:has(+ .workspace:not(.club-workspace)) :is(.icon-button,.directory-toggle,button.host-toggle,.theme-picker button) {
+    width: 34px; min-width: 0; padding: 0; justify-content: center;
+  }
+  .field-expanded .workspace:not(.club-workspace):has(.ownership-focus) .table-column { width: min(100%, calc(100dvh - 62px)); justify-self: center; }
+}
+@media (max-width: 900px) {
+  .field-expanded .workspace:not(.club-workspace) .layout { display: flex; flex-direction: column; }
+  .field-expanded .workspace:not(.club-workspace) .sidebar { order: 1; width: 100%; }
+  .field-expanded .workspace:not(.club-workspace) .table-column { width: min(100%, max(420px, 100dvh - 60px)); margin-inline: auto; }
+  .field-expanded .topbar { position: sticky; top: 0; z-index: 12; }
+}
+
+.turn-reminders:empty { display: none; }
+.turn-reminders { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+.turn-reminders .board-reminder { flex: 1 1 auto; width: auto; margin: 0; min-height: 37px; padding: 5px 9px; font-size: 13px; }
+.sidebar .turn-reminders { margin-bottom: 0; }
+@media (min-width: 1051px) {
+  .topbar:not(.play-topbar):has(+ .entry-workspace.club-workspace) .topbar-inner,
+  .workspace.entry-workspace.club-workspace { max-width: 1264px; padding-inline: 24px; }
+}
+@media (max-width: 540px) {
+  .turn-reminders .board-reminder { font-size: 12px; gap: 5px; }
+}
+
+.skip-game { position:fixed; top:6px; left:12px; z-index:50; transform:translateY(-160%); padding:12px; background:var(--gold); color:#10282b; border-radius:6px; font-weight:750; }
+.skip-game:focus { transform:none; }

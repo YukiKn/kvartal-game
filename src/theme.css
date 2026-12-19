@@ -1,0 +1,160 @@
+:root { background-color: var(--page); }
+.theme-picker {
+  display: flex;
+  align-items: center;
+  padding: 3px;
+  border: 1px solid #ffffff3d;
+  border-radius: 8px;
+  background: #00161a42;
+}
+.theme-picker button {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  color: #c3d9d6;
+  background: transparent;
+}
+.theme-picker button:hover { background: #ffffff17; color: white; }
+.theme-picker button[aria-pressed=true] { background: var(--gold); color: #143234; }
+.theme-picker button:focus-visible { outline: 2px solid white; outline-offset: 1px; }
+@media (max-width: 780px) {
+  .top-actions .network span { display: none; }
+  .top-actions .network { margin-right: 4px; }
+}
+@media (max-width: 690px) {
+  .theme-picker { padding: 2px; }
+  .theme-picker button { height: 36px; width: 36px; }
+}
+@media (max-width: 385px) {
+  .play-topbar .brand strong { display: none; }
+}
+@media (max-width: 360px) {
+  .topbar .brand strong { display: none; }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0b161a;
+  --surface: #17282d;
+  --surface-2: #20363b;
+  --edge: #385056;
+  --ink: #f2f3eb;
+  --muted: #aec4c3;
+  --mint: #7cdbb2;
+  --petrol: #102327;
+  --link: #98dbd0;
+  --field: #0f1e22;
+  --field-edge: #50696b;
+  --highlight: #315358;
+}
+
+/* Navigation, forms and actions */
+[data-theme="dark"] .topbar { box-shadow: inset 0 -1px var(--edge); }
+[data-theme="dark"] .entry-panel {
+  border-color: var(--edge);
+  box-shadow: 0 3px 0 #070f12, 0 9px 22px #0002;
+}
+[data-theme="dark"] .entry-tabs { background: var(--field); border-color: var(--field-edge); }
+[data-theme="dark"] .entry-tabs button { color: var(--muted); }
+[data-theme="dark"] .entry-tabs button:not([aria-pressed=true]):hover { color: white; background: var(--surface-2); }
+[data-theme="dark"] .entry-tabs button[aria-pressed=true],
+[data-theme="dark"] .cell-options button[aria-pressed=true] { background: #326461; color: white; }
+[data-theme="dark"] :is(.field, .check-line) { color: #dce8e5; }
+[data-theme="dark"] input:not([type=checkbox]), [data-theme="dark"] select {
+  color: var(--ink); background: var(--field); border-color: var(--field-edge);
+}
+[data-theme="dark"] input::placeholder { color: #9db4b3; }
+[data-theme="dark"] .pawn-picker > button,
+[data-theme="dark"] .secondary {
+  color: #d5e7e4; border-color: var(--field-edge); background: var(--surface-2);
+}
+[data-theme="dark"] .pawn-picker > button:hover { border-color: var(--pawn); }
+[data-theme="dark"] .pawn-picker > button[aria-pressed=true] {
+  color: color-mix(in srgb, var(--pawn) 48%, white);
+  border-color: var(--pawn);
+  background: color-mix(in srgb, var(--pawn) 25%, var(--field));
+}
+[data-theme="dark"] .entry-submit:disabled { color: var(--muted); border-color: var(--edge); background: var(--surface-2); }
+[data-theme="dark"] .secondary:hover:not(:disabled) { background: var(--highlight); }
+[data-theme="dark"] :is(.text-button, .guide-link, .mini-features svg, .panel-head svg, .invite-option > b, .rule-guide > div > svg, .bundle legend) {
+  color: var(--link);
+}
+[data-theme="dark"] .text-button:hover:not(:disabled) { color: #d9fff3; }
+
+/* Players and room */
+[data-theme="dark"] :is(.player, .asset-row) { border-color: var(--edge); background: #1b3035; }
+[data-theme="dark"] .player.player-active { background: color-mix(in srgb, var(--player) 17%, var(--surface)); border-color: var(--player); }
+[data-theme="dark"] :is(.player small, .player-place, .player-footer, .mini-features, .empty-seat) { color: var(--muted); }
+[data-theme="dark"] .empty-seat { border-color: var(--field-edge); }
+[data-theme="dark"] .avatar {
+  color: color-mix(in srgb, var(--player) 48%, white);
+  border-color: var(--player);
+  background: color-mix(in srgb, var(--player) 22%, var(--field));
+}
+[data-theme="dark"] .avatar i { border-color: var(--surface); }
+[data-theme="dark"] :is(.ready-chip, .panel-head .room-code, .turn-pill) { color: #dbf3ee; background: var(--highlight); }
+[data-theme="dark"] .ready-chip.ready { background: #1c4b3a; color: #a0ebc6; }
+[data-theme="dark"] .asset-row:hover { background: var(--highlight); border-color: var(--link); }
+
+/* Dialogs, search and property information */
+[data-theme="dark"] .modal { border-color: var(--field-edge); box-shadow: 0 18px 48px #0005; }
+[data-theme="dark"] .modal::backdrop { background: #030a0db8; }
+[data-theme="dark"] .modal-body > header .icon-button { color: var(--ink); }
+[data-theme="dark"] .modal-body > header .icon-button:hover { background: var(--highlight); }
+[data-theme="dark"] :is(.modal p, .property-status) { color: #d0dfdb; }
+[data-theme="dark"] .property-status b { color: color-mix(in srgb, var(--owner) 45%, white); }
+[data-theme="dark"] .property-banner {
+  border-color: color-mix(in srgb, var(--district) 55%, var(--edge));
+  background: color-mix(in srgb, var(--district) 13%, var(--surface-2));
+}
+[data-theme="dark"] .property-banner small { color: #c5d6d5; }
+[data-theme="dark"] :is(.property-banner strong, .property-banner > svg) { color: #ffe1a0; }
+[data-theme="dark"] .rent-table div { border-color: var(--edge); }
+[data-theme="dark"] .cell-options button { background: var(--surface-2); }
+[data-theme="dark"] .cell-options button:hover { background: var(--highlight); }
+[data-theme="dark"] .cell-result:is(:hover, :focus-visible) { background: var(--surface-2); }
+
+/* A dusk sky over the same tram print. */
+[data-theme="dark"] .city-art {
+  background-image: linear-gradient(180deg, #0d202afc 0%, #152e3bf2 23%, #492c34ad 46%, #101f3033 72%, #07161d72),
+    url('/lviv-tram.png');
+}
+[data-theme="dark"] .city-title { color: #fff0cb; text-shadow: .22cqw .32cqw 0 #a65425; }
+[data-theme="dark"] .city-caption { color: #ffde9a; }
+[data-theme="dark"] .board-shell { border-color: var(--edge); box-shadow: 0 3px 0 #060e10, 0 14px 32px #0003; }
+[data-theme="dark"] .board { background: #486165; border-color: #486165; }
+[data-theme="dark"] .board .tile { --tile-bg: #203238; color: var(--ink); }
+[data-theme="dark"] .board .tile:focus-visible { outline-color: #ffdc8d; }
+
+/* Dark wordmarks need light ink once the paper backing is removed. */
+[data-theme="dark"] .company-mark, [data-theme="dark"] .tile-logo .company-mark { background: transparent; }
+[data-theme="dark"] :is(.mark-13, .mark-21, .mark-brand-15, .mark-brand-35) img { filter: invert(.93) hue-rotate(180deg); }
+/* Bra Kabanos is a black drawing on opaque white. */
+[data-theme="dark"] .mark-brand-8 img { filter: invert(1) brightness(1.35); mix-blend-mode: screen; }
+[data-theme="dark"] .mark-brand-32 img { filter: brightness(2.15) saturate(.77); }
+[data-theme="dark"] :is(.mark-1, .mark-18) img { filter: contrast(.68) brightness(1.6); }
+[data-theme="dark"] :is(.mark-27, .mark-brand-19) img { filter: brightness(1.25); }
+
+[data-theme="dark"] .board .tile .tile-value { color: #f3f3e6; }
+[data-theme="dark"] .board .tile.corner.tile-start { --tile-bg: #e8ae41; --special: #182b2b; color: #182b2b; }
+[data-theme="dark"] .board .tile-jail { --tile-bg: #30444b; --special: #d4e2e5; }
+[data-theme="dark"] .board :is(.tile-tax, .tile-arrest, .tile-casino) { --tile-bg: #482e2b; --special: #ffa991; color: #ffdfce; }
+[data-theme="dark"] .board .tile-chance { --tile-bg: #43351e; --special: #ffcf73; color: #ffdfa0; }
+[data-theme="dark"] .board .tile-civic { --tile-bg: #193f38; --special: #91e1bd; color: #d0f2de; }
+[data-theme="dark"] .board .tile.owned { --tile-bg: #19292f; }
+[data-theme="dark"] .board .tile.owned.mortgaged { background-image: repeating-linear-gradient(-45deg, #ffffff0e 0 3px, transparent 3px 7px); }
+[data-theme="dark"] .board .tile-property .tile-stars { color: #ffd56c; }
+[data-theme="dark"] .board .tile-property .tile-rent { background: #20493f; color: #caffdf; }
+[data-theme="dark"] .board .tile-property .tile-mortgage-value { background: #513e21; color: #ffe29d; }
+[data-theme="dark"] .board-console { background: var(--petrol); }
+[data-theme="dark"] .board-console .control-bar { background: #1c393c; border-color: #405d60; }
+[data-theme="dark"] .board-console .activity { background: var(--field); border-color: var(--edge); }
+[data-theme="dark"] .board-console .text-button { color: #ffda81; }
+@media (min-width: 691px) {
+  [data-theme="dark"] .board-play .city-art { background: var(--petrol); }
+  [data-theme="dark"] .board-lobby .board-console::before { background-color: #baa798; background-blend-mode: multiply; }
+}

@@ -1,0 +1,323 @@
+import assert from 'node:assert/strict'
+import { execFile, spawn } from 'node:child_process'
+import type { ChildProcess } from 'node:child_process'
+import { once } from 'node:events'
+import { createServer as createHttpServer } from 'node:http'
+import { appendFile, copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises'
+import { createServer } from 'node:net'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { setTimeout as pause } from 'node:timers/promises'
+import test from 'node:test'
+import { promisify } from 'node:util'
+import { io } from 'socket.io-client'
+import type { Socket } from 'socket.io-client'
+import type { LobbyInfo, Result, Session, Snapshot } from '../shared/protocol.ts'
+
+async function registerPort() {
+  const listener = createServer().listen(0, '127.0.0.1')
+  await once(listener, 'listening')
+  const address = listener.address()
+  if (!address || typeof address === 'string') throw new Error('TCP недоступний')
+  await new Promise<void>((resolve, reject) => listener.close(error => error ? reject(error) : resolve()))
+  return address.port
+}
+async function until<T>(check: () => T | undefined | false, timeout = 6000) {
+  const deadline = Date.now() + timeout
+  do {
+    const outcome = check()
+    if (outcome !== undefined && outcome !== false) return outcome
+    await pause(30)
+  } while (Date.now() < deadline)
+  throw new Error('Клієнт не отримав очікуваний стан')
+}
+type Client = { socket: Socket; state?: Snapshot }
+async function request<T>(client: Client, event: string, payload: unknown) {
+  return client.socket.timeout(3500).emitWithAck(event, payload) as Promise<Result<T>>
+}
+async function value<T>(client: Client, event: string, payload: unknown) {
+  const result = await request<T>(client, event, payload)
+  if (!result.ok) throw new Error(result.error)
+  return result.data
+}
+
+for (const host of ['0.0.0.0', '127.0.0.1']) test(`запуск оновленої гри не відкриває попередню версію на ${host}`, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'kvartal-old-server-'))
+  const previous = createHttpServer((_request, response) => {
+    response.writeHead(200, { 'Content-Type': 'application/json' })
+    response.end(JSON.stringify({ game: 'kvartal', local: [] }))
+  }).listen(0, host)
+  t.after(async () => {
+    await new Promise<void>(resolve => previous.close(() => resolve()))
+    await rm(dir, { recursive: true, force: true })
+  })
+  await once(previous, 'listening')
+  const address = previous.address()
+  assert(address && typeof address !== 'string')
+  await assert.rejects(promisify(execFile)(process.execPath, ['server/index.ts'], {
+    env: { ...process.env, PORT: String(address.port), KVARTAL_DB: join(dir, 'game.sqlite') },
+    timeout: 8000,
+  }), { code: 1, stderr: /працює інша версія «Кварталу»/ })
+})
+
+test('меню показує активні лобі, зберігає приватність і підтримує перехід між кімнатами', { timeout: 30000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'kvartal-lobbies-'))
+  const port = await registerPort()
+  const server = spawn(process.execPath, ['server/index.ts'], {
+    env: { ...process.env, PORT: String(port), KVARTAL_DB: join(dir, 'test.sqlite') },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const clients: Client[] = []
+  t.after(async () => {
+    for (const client of clients) client.socket.disconnect()
+    if (server.exitCode === null) {
+      const closed = once(server, 'exit')
+      server.kill()
+      await closed
+    }
+    await rm(dir, { recursive: true, force: true })
+  })
+  await once(server.stdout, 'data')
+  async function connect() {
+    const socket = io('http://127.0.0.1:' + port, { autoConnect: false, transports: ['websocket'] })
+    const client: Client & { list?: LobbyInfo[] } = { socket }
+    clients.push(client)
+    socket.on('lobbies', list => { client.list = list })
+    socket.on('room', snapshot => { client.state = snapshot })
+    socket.connect()
+    await until(() => client.list)
+    return client
+  }
+  const first = await connect()
+  const second = await connect()
+  const menu = await connect()
+  const visitor = await connect()
+  const a = await value<Session>(first, 'create', { name: 'Анна', color: 0, listed: true })
+  const b = await value<Session>(second, 'create', { name: 'Богдан', color: 1, listed: false })
+  await value(first, 'mode', 'blackjack')
+  await until(() => menu.list?.[0]?.modes[0] === 'blackjack')
+  assert.deepEqual(menu.list, [{ code: a.code, host: 'Анна', seats: 1, modes: ['blackjack'], playing: false }])
+  const profile = { name: 'Ірина', color: 0 }
+  const lobbyJoin = (code: string, spectator = false) => ({ code, profile, spectator, fromList: true })
+  assert.equal((await request(visitor, 'join', lobbyJoin(b.code))).ok, false)
+  await value(second, 'listing', true)
+  await until(() => menu.list?.length === 2)
+  await pause(510)
+  const seat = await value<Session>(visitor, 'join', lobbyJoin(a.code))
+  await until(() => menu.list?.find(item => item.code === a.code)?.seats === 2)
+  assert.deepEqual(first.state?.room.players.map(p => p.color), [0, 1])
+  assert.equal((await request(visitor, 'listing', false)).ok, false)
+  await value(visitor, 'detach', null)
+  await until(() => visitor.list?.length === 2)
+  await pause(510)
+  await value(visitor, 'join', lobbyJoin(b.code))
+  await value(visitor, 'detach', null)
+  await value(visitor, 'resume', seat.token)
+  await value(first, 'action', { type: 'ready', ready: true })
+  await value(visitor, 'action', { type: 'ready', ready: true })
+  await value(first, 'action', { type: 'start' })
+  await until(() => menu.list?.find(item => item.code === a.code)?.playing)
+  const viewer = await value<Session>(menu, 'join', lobbyJoin(a.code, true))
+  assert.equal(viewer.playerId, null)
+  await value(menu, 'detach', null)
+  first.socket.disconnect()
+  visitor.socket.disconnect()
+  await until(() => menu.list?.length === 1 && menu.list[0].code === b.code)
+  await value(second, 'listing', false)
+  await until(() => menu.list?.length === 0)
+})
+
+test('шість гравців і глядач синхронізують партію та відновлюють її після рестарту', { timeout: 35000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'kvartal-test-'))
+  const server = resolve('server/index.ts')
+  const page = join(dir, 'dist', 'index.html')
+  const port = await registerPort()
+  const url = `http://127.0.0.1:${port}`
+  const clients: Client[] = []
+  let child: ChildProcess | undefined
+  async function stop() {
+    if (child?.exitCode === null && child.signalCode === null) {
+      const ended = once(child, 'exit')
+      child.kill()
+      await ended
+    }
+  }
+  t.after(async () => {
+    for (const client of clients) client.socket.disconnect()
+    await stop()
+    await rm(dir, { recursive: true, force: true })
+  })
+  async function run() {
+    let output = ''
+    child = spawn(process.execPath, [server], {
+      cwd: dir,
+      env: { ...process.env, PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    })
+    child.stdout!.on('data', (chunk: Buffer) => { output += chunk.toString() })
+    child.stderr!.on('data', (chunk: Buffer) => { output += chunk.toString() })
+    await until(() => {
+      if (child?.exitCode !== null) throw new Error(output)
+      return output.includes('Збереження')
+    }, 12000)
+  }
+  async function connect() {
+    const socket = io(url, { autoConnect: false, reconnection: false, transports: ['websocket'] })
+    const client: Client = { socket }
+    clients.push(client)
+    socket.on('room', (snapshot: Snapshot) => { client.state = snapshot })
+
+    socket.connect()
+    await until(() => socket.connected)
+    return client
+  }
+  await mkdir(join(dir, 'dist'))
+  await copyFile('dist/index.html', page)
+  await run()
+  const startPage = await fetch(url)
+  assert.equal(startPage.status, 200)
+  assert.match(await startPage.text(), /Квартал/)
+  const host = await connect()
+  const first = await value<Session>(host, 'create', { name: 'Організатор', color: 0 })
+  // A new client build on disk must not cause a false port conflict.
+  const build = async () => (await (await fetch(url + '/api/info')).json()).build
+  const before = await build()
+  await appendFile(page, '\n<!-- updated client -->')
+  assert.notEqual(await build(), before)
+  const duplicate = await promisify(execFile)(process.execPath, [server], {
+    cwd: dir,
+    env: { ...process.env, PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
+    timeout: 8000,
+  })
+  assert.match(duplicate.stdout, /КВАРТАЛ уже працює/)
+  assert.equal(duplicate.stderr, '')
+  assert.equal((await fetch(url + '/api/info')).status, 200)
+  const code = first.code
+  const seats = [first]
+  for (let color = 1; color < 6; color++) {
+    const client = await connect()
+    assert.deepEqual(await value(client, 'usedColors', code), Array.from({ length: color }, (_, i) => i))
+    const session = await value<Session>(client, 'join', {
+      code, profile: { name: 'Гравець ' + color, color }, spectator: false,
+    })
+    seats.push(session)
+  }
+  const observer = await connect()
+  assert.deepEqual(await value(observer, 'usedColors', code), [0, 1, 2, 3, 4, 5])
+  const watcher = await value<Session>(observer, 'join', {
+    code, profile: { name: 'Спостерігач', color: 0 }, spectator: true,
+  })
+  assert.equal(watcher.playerId, null)
+  const grant = { type: 'grant', to: seats[1].playerId!, amount: 140 }
+  assert.equal((await request(observer, 'cardAction', grant)).ok, false)
+  assert.equal((await request(clients[1], 'cardAction', grant)).ok, false)
+  await value(host, 'cardAction', grant)
+  await value(host,'cardAction',{...grant,to:first.playerId})
+  await value(host,'poker',{type:'sit',buy:40})
+  assert.equal((await request(host,'poker',{type:'deal'})).ok,false)
+  await value(clients[1],'poker',{type:'sit',buy:40})
+  await value(host,'poker',{type:'deal'})
+  const hand = await until(()=>clients[1].state?.poker?.hand?.seats[1].hand)
+  assert.equal(hand.length, 2)
+  await until(()=>host.state?.balances?.[grant.to] === 100)
+  assert.equal(clients[1].state?.balances, undefined)
+  assert.equal(observer.state?.cardGame, undefined)
+  assert.equal(host.state?.poker?.hand?.seats[1].hand.length,0)
+  const watchedPoker = await until(()=>observer.state?.poker?.hand)
+  assert.equal(watchedPoker.seats.flatMap(p=>p.hand).length,0)
+  assert.equal('poker' in observer.state!.room,false)
+  for(const c of [host,clients[1]]) await value(c,'blackjack',{type:'sit',buy:10})
+  await value(host,'blackjack',{type:'deal'})
+  await until(()=>observer.state?.blackjack?.hand)
+  assert.equal('blackjack' in observer.state!.room,false)
+  assert.equal(observer.state?.blackjack?.hand?.board.length,0)
+  if (observer.state?.blackjack?.hand?.deadline) assert.equal(observer.state.blackjack.hand.seats[0].hand.length,1)
+  await until(()=>clients[1].state?.blackjack?.hand)
+  await value(observer,'mode','miner')
+  await value(clients[1],'mode','durak')
+  await until(()=>host.state?.room.players[1].modes.includes('durak'))
+  assert.deepEqual(host.state!.room.viewers,[{name:'Спостерігач',mode:'miner'}])
+  assert.equal((await request(observer,'durak',{type:'sit',buy:10})).ok,false)
+  for(const c of [host,clients[1]]) await value(c,'durak',{type:'sit',buy:10})
+  await value(host,'durak',{type:'deal'})
+  const watchedDurak=await until(()=>observer.state?.durak?.hand)
+  assert.equal('durak' in observer.state!.room,false)
+  assert.equal(watchedDurak.seats.flatMap(p=>p.hand).length,0)
+  const myCards=await until(()=>clients[1].state?.durak?.hand?.seats[1].hand)
+  assert.equal(myCards.length,6)
+  await value(clients[1],'mode','board')
+  await until(()=>host.state?.room.players[1].modes.includes('board'))
+  const savedBalance = clients[1].state?.cardGame?.balance
+  assert.equal('cardGames' in observer.state!.room, false)
+  assert.equal((await request(observer, 'join', { code, profile: { name: 'Сьомий', color: 1 }, spectator: false })).ok, false)
+  const state = await until(() => host.state?.room.players.length === 6 && host.state.room.spectators === 1 && host.state.room)
+  assert.equal(state.players.length, 6)
+  assert.equal((await request(host, 'action', { type: 'start' })).ok, false)
+  const rules = { ...state.rules, startCash: 1600, turnSeconds: 45 }
+  await value(host, 'action', { type: 'rules', rules })
+  assert.equal((await request(clients[1], 'action', { type: 'rules', rules })).ok, false)
+  for (const client of clients.slice(0, 6)) await value(client, 'action', { type: 'ready', ready: true })
+  await value(host, 'action', { type: 'start' })
+  const started = await until(() => observer.state?.room.status === 'playing' && observer.state.room)
+  assert.equal(started.players.every(player => player.cash === 1600), true)
+  assert.equal('decks' in started, false)
+  const activeId = started.players[started.turn].id
+  const active = clients[seats.findIndex(session => session.playerId === activeId)]
+  const offTurn = clients.find((client, i) => i < 6 && client !== active)!
+  assert.equal((await request(offTurn, 'action', { type: 'roll' })).ok, false)
+  assert.equal((await request(observer, 'action', { type: 'roll' })).ok, false)
+  assert.equal((await request(observer, 'action', { type: 'roulette', color: 'red', stake: 10 })).ok, false)
+  assert.equal((await request(active, 'action', { type: 'roulette', color: 'red', stake: 10 })).ok, false)
+  await value(active, 'action', { type: 'roll' })
+  await value(observer, 'chat', 'Гарної гри!')
+  const played = await until(() => host.state?.room.rollNumber === 1 && host.state.room.chat.length > 0 && host.state.room)
+  assert.equal(played.dice!.every(die => Number.isInteger(die) && die >= 1 && die <= 6), true)
+  for (const client of clients) {
+    const view = await until(() => client.state?.room.rollNumber === 1 && client.state.room.chat.length > 0 && client.state.room)
+    assert.deepEqual(view.dice, played.dice)
+    assert.deepEqual(view.players, played.players)
+    assert.equal(view.chat.at(-1)?.text, 'Гарної гри!')
+  }
+  const original = clients[1]
+  original.socket.disconnect()
+  await until(() => host.state?.room.players.find(member => member.id === seats[1].playerId)?.online === false)
+  const reopened = await connect()
+  await value(reopened, 'resume', seats[1].token)
+  await until(() => reopened.state?.you === seats[1].playerId)
+  const badToken = (seats[1].token[0] === 'A' ? 'B' : 'A') + seats[1].token.slice(1)
+  assert.equal((await request(await connect(), 'resume', badToken)).ok, false)
+  await stop()
+  await run()
+  const restoredHost = await connect()
+  const restoredObserver = await connect()
+  await value(restoredHost, 'resume', first.token)
+  await value(restoredObserver, 'resume', watcher.token)
+  const restoredGuest = await connect()
+  await value(restoredGuest, 'resume', seats[1].token)
+  assert.deepEqual(await until(()=>restoredGuest.state?.poker?.hand?.seats[1].hand), hand)
+  assert.deepEqual(restoredGuest.state?.durak?.hand?.seats[1].hand,myCards)
+  assert.equal(restoredGuest.state?.cardGame?.balance, savedBalance)
+  const restored = await until(() => restoredHost.state?.room)
+  assert.equal(restored.status, 'playing')
+  assert.equal(restored.rollNumber, 1)
+  assert.deepEqual(restored.dice, played.dice)
+  assert.equal(restored.roulette, null)
+  assert.deepEqual(restored.assets, played.assets)
+  assert.deepEqual(restored.players.map(({ online: _online, modes: _modes, ...player }) => player), played.players.map(({ online: _online, modes: _modes, ...player }) => player))
+  assert.deepEqual(restored.logs, played.logs)
+  assert.deepEqual(restored.chat, played.chat)
+  assert.equal(await until(() => restoredObserver.state?.room.spectators), 1)
+  await value(restoredHost, 'leave', null)
+  const remaining = await until(() => restoredGuest.state?.room.host === seats[1].playerId && restoredGuest.state)
+  assert.equal(remaining.room.players.find(p => p.id === first.playerId)?.withdrawn, true)
+  assert.equal(remaining.room.status, 'playing')
+  for (const table of [remaining.poker, remaining.blackjack, remaining.durak]) {
+    assert.ok(!table?.waiting.some(seat => seat.id === first.playerId))
+    const h = table?.hand
+    if (h?.deadline) assert.notEqual(h.seats[h.turn]?.id, first.playerId)
+  }
+  assert.equal((await request(restoredHost, 'resume', first.token)).ok, false)
+  await value(restoredGuest, 'leave', null)
+  await until(() => restoredObserver.state?.room.players.filter(p => p.withdrawn).length === 2)
+})
+

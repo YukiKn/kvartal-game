@@ -1,0 +1,78 @@
+import { randomInt, randomUUID } from 'node:crypto'
+import { z } from 'zod'
+import type { CardGameState, CardGameView, PlayingCard, RoomState } from '../shared/protocol.ts'
+import { cashOut } from '../shared/cards.ts'
+export { blackjackValue } from '../shared/cards.ts'
+import { GameError } from './game.ts'
+
+const bet = z.number().int().min(1).max(100_000)
+export const cardActionSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('grant'), to: z.uuid(), amount: z.number().int().min(1).max(100_000) }).strict(),
+  z.object({type:z.literal('minerStart'),bet,count:z.number().int().min(1).max(5)}).strict(),
+  z.object({type:z.literal('minerPick'),index:z.number().int().min(0).max(24),revision:z.uuid()}).strict(),
+  z.object({type:z.literal('minerCash'),revision:z.uuid()}).strict(),
+])
+export type CardAction = z.infer<typeof cardActionSchema>
+const suits = ['♠', '♥', '♦', '♣'] as const
+export function deck(min = 2): PlayingCard[] {
+  const cards = suits.flatMap(suit => Array.from({ length: 15 - min }, (_, i) => ({ rank: min + i, suit })))
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1)
+    ;[cards[i], cards[j]] = [cards[j], cards[i]]
+  }
+  return cards
+}
+function requireGame(ok: unknown, message: string): asserts ok {
+  if (!ok) throw new GameError(message)
+}
+function takeBet(game: CardGameState, amount: number) {
+  requireGame(game.balance >= amount, 'Недостатньо ігрової валюти. Попросіть організатора поповнити баланс.')
+  game.balance -= amount
+}
+export {bestPoker, compareScores} from '../shared/poker.ts'
+export function applyCardAction(room: RoomState, playerId: string, action: CardAction) {
+  const player = room.players.find(item => item.id === playerId)
+  requireGame(player, 'Гравець недоступний.')
+  room.cardGames ??= {}
+  if (action.type === 'grant') {
+    requireGame(room.host === playerId, 'Тільки організатор може видавати валюту.')
+    requireGame(room.players.some(item => item.id === action.to && !item.withdrawn), 'Гравця не знайдено.')
+    const recipient = room.cardGames[action.to] ??= { balance: 0 }
+    requireGame(recipient.balance + action.amount <= 1_000_000_000, 'Перевищено ліміт балансу.')
+    recipient.balance += action.amount
+    return
+  }
+  const game = room.cardGames[playerId] ??= { balance: 0 }
+  if (action.type === 'minerStart') {
+    requireGame(game.miner?.status !== 'playing','Спершу завершіть раунд.')
+    takeBet(game,action.bet)
+    const tiles = Array.from({length:25},(_,i)=>i)
+    const mines = Array.from({length:action.count},()=>tiles.splice(randomInt(tiles.length),1)[0])
+    game.miner = {bet:action.bet,mines,safe:[],status:'playing',revision:randomUUID(),payout:0}
+  } else if (action.type === 'minerCash' || action.type === 'minerPick') {
+    const m = game.miner
+    requireGame(m?.status==='playing' && m.revision===action.revision,'Раунд уже змінився.')
+    if (action.type==='minerPick') {
+      requireGame(!m.safe.includes(action.index),'Клітинка вже відкрита.')
+      m.revision = randomUUID()
+      if (m.mines.includes(action.index)) {
+        m.hit = action.index
+        m.status = 'lost'
+        return
+      }
+      m.safe.push(action.index)
+      if (m.safe.length < 25-m.mines.length) return
+    }
+    requireGame(m.safe.length,'Відкрийте хоча б одну клітинку.')
+    m.status = 'won'
+    m.payout = cashOut(m.bet,m.mines.length,m.safe.length)
+    game.balance += m.payout
+  }
+}
+export function cardView(game?: CardGameState): CardGameView | undefined {
+  if (!game) return undefined
+  const { balance, miner } = game
+  return { balance,
+    miner: miner && {...miner, count:miner.mines.length, mines:miner.status==='playing'?undefined:miner.mines},
+  }
+}

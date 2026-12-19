@@ -1,0 +1,577 @@
+import { spawn } from 'node:child_process'
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { createConnection } from 'node:net'
+import { networkInterfaces } from 'node:os'
+import { dirname, resolve } from 'node:path'
+import express from 'express'
+import { Server } from 'socket.io'
+import type { Socket } from 'socket.io'
+import { z } from 'zod'
+import { actionSchema, codeSchema, profileSchema } from '../shared/validation.ts'
+import type { LobbyInfo, PublicRoom, Result, RoomState, Session, Snapshot } from '../shared/protocol.ts'
+import { displayMoneyInText } from '../shared/money.ts'
+import { applyAction, createRoom, GameError, log, playerFor, tick, withdrawPlayer } from './game.ts'
+import { applyCardAction, cardActionSchema, cardView } from './cardGames.ts'
+import { blackjackAction, blackjackSchema, blackjackTick, blackjackView, pokerAction, pokerSchema, pokerView, pokerTick, removePokerPlayer } from './poker.ts'
+import { durakAction, durakSchema, durakTick, durakView, finishAbandonedDurak } from './durak.ts'
+import { modeLabels, type GameMode } from '../shared/protocol.ts'
+import { openStore } from './store.ts'
+
+const defaultPort = 3011
+const requestedPort = Number(process.env.PORT ?? defaultPort)
+if (!Number.isInteger(requestedPort) || requestedPort < 1 || requestedPort > 65535) {
+  throw new Error('PORT має бути числом від 1 до 65535.')
+}
+let port = requestedPort
+function localAddresses(activePort: number) {
+  return Object.entries(networkInterfaces()).flatMap(([adapter, interfaces]) =>
+    (interfaces ?? []).filter(address => address.family === 'IPv4' && !address.internal
+      && !address.address.startsWith('169.254.')).map(address => ({
+      url: `http://${address.address}:${activePort}`, adapter, vpn: /radmin/i.test(adapter),
+    })))
+    .sort((a, b) => Number(b.vpn) - Number(a.vpn))
+}
+const production = !process.argv.includes('--dev')
+const dist = resolve('dist')
+const index = resolve(dist, 'index.html')
+if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
+// Server modules stay in memory, whereas Express serves the latest client build from disk.
+const runtime = createHash('sha256')
+for (const file of ['../package.json', 'index.ts', 'game.ts', 'poker.ts', 'durak.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
+  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/validation.ts']) {
+  runtime.update(readFileSync(new URL(file, import.meta.url)))
+}
+function currentBuild() {
+  return runtime.copy().update(production ? readFileSync(index) : 'dev').digest('hex').slice(0, 16)
+}
+const web = express()
+web.disable('x-powered-by')
+web.use((_request, response, next) => {
+  response.set('X-Content-Type-Options', 'nosniff')
+  response.set('Referrer-Policy', 'no-referrer')
+  if (production) response.set('Content-Security-Policy',
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+  next()
+})
+web.get('/api/info', (_request, response) => {
+  const networks = localAddresses(port)
+  response.set('Cache-Control', 'no-store').json({ game: 'kvartal', build: currentBuild(), local: networks.map(item => item.url), networks })
+})
+if (production) {
+  web.use(express.static(dist, { setHeaders(response, path) {
+    if (path === index || !path.startsWith(resolve(dist, 'assets'))) response.setHeader('Cache-Control', 'no-store')
+  } }))
+} else {
+  const { createServer: viteServer } = await import('vite')
+  const vite = await viteServer({ server: { middlewareMode: true, allowedHosts: true }, appType: 'spa' })
+  web.use(vite.middlewares)
+}
+const dbPath = resolve(process.env.KVARTAL_DB ?? 'data/kvartal.sqlite')
+mkdirSync(dirname(dbPath), { recursive: true })
+const store = openStore(dbPath)
+const http = createServer(web)
+const io = new Server(http, {
+  maxHttpBufferSize: 8_192,
+  allowRequest: (request, accept) => {
+    try {
+      const origin = request.headers.origin
+      accept(null, !origin || new URL(origin).host === request.headers.host)
+    } catch {
+      accept(null, false)
+    }
+  },
+})
+type Identity = { code: string; player: string | null; name: string }
+const maxSpectators = 50
+const alphabet = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+const digest = (token: string) => createHash('sha256').update(token).digest('hex')
+const roomSockets = (code: string) => {
+  const ids = io.sockets.adapter.rooms.get(code) ?? []
+  return [...ids].map(id => io.sockets.sockets.get(id)!).filter(Boolean)
+}
+const onlinePlayers = (code: string) => new Set<string>(roomSockets(code).flatMap(socket =>
+  socket.data.identity?.player ? [socket.data.identity.player] : []))
+function publicRoom(room: RoomState): PublicRoom {
+  const { decks: _decks, sequence: _sequence, players, cardGames: _cardGames, poker: _poker, blackjack: _blackjack, durak: _durak, ...state } = room
+  const modes = new Map<string,Set<GameMode>>()
+  const viewers = new Map<string,PublicRoom['viewers'][number]>()
+  for (const socket of roomSockets(room.code)) {
+    const member = socket.data.identity as Identity
+    const mode:GameMode = socket.data.mode ?? 'board'
+    if (member.player) {
+      const current = modes.get(member.player) ?? new Set<GameMode>()
+      modes.set(member.player,current.add(mode))
+    } else viewers.set(socket.data.hash,{name:member.name,mode})
+  }
+  return {
+    ...state,
+    card: state.card && { ...state.card, detail: displayMoneyInText(state.card.detail) },
+    deckCounts: [_decks[0].length, _decks[1].length],
+    logs: publicHistory(room.code, Number.MAX_SAFE_INTEGER),
+    chat: store.history(room.code, 'chat', Number.MAX_SAFE_INTEGER, 80),
+    players: players.map(({ passes, ...player }) => ({ ...player, passes: passes.length, online:modes.has(player.id), modes:Array.from(modes.get(player.id) ?? []) })),
+    spectators:viewers.size, viewers:[...viewers.values()],
+  }
+}
+function publicHistory(code: string, before: number) {
+  return store.history(code, 'log', before, 80).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
+}
+function refreshSeats(state: RoomState) {
+  for (const t of [state.poker,state.blackjack,state.durak]) if (t) t.waiting = t.waiting.filter(p=>(state.cardGames?.[p.id]?.balance ?? 0)>=p.buy)
+}
+// Keep each committed stack until the hand pays out. A departed seat uses
+// the existing timeout action immediately, without blocking the other players.
+function resolveDepartures(room: RoomState, now: number) {
+  const present = new Set(room.players.filter(p => !p.withdrawn).map(p => p.id))
+  finishAbandonedDurak(room, present)
+  const playing = new Set<string>()
+  for (const [table, timeout] of [[room.poker, pokerTick], [room.blackjack, blackjackTick], [room.durak, durakTick]] as const) {
+    if (!table) continue
+    table.waiting = table.waiting.filter(p => present.has(p.id))
+    const hand = table.hand
+    if (!hand?.deadline) continue
+    if (!hand.seats.some(p => present.has(p.id))) {
+      delete table.hand
+      continue
+    }
+    for (let n = 0; n < 36 && hand.deadline && !present.has(hand.seats[hand.turn].id); n++) {
+      hand.deadline = now
+      timeout(room, now)
+    }
+    if (hand.deadline) for (const seat of hand.seats) playing.add(seat.id)
+  }
+  for (const id of Object.keys(room.cardGames ?? {})) {
+    if (!present.has(id) && !playing.has(id)) delete room.cardGames![id]
+  }
+}
+// Keep only short descriptions of live rooms. A saved game is private until
+// the host opts in, and a spectator alone cannot keep its listing alive.
+const menuChannel = 'kvartal:menu'
+const lobbies = new Map<string, LobbyInfo>()
+function showDirectory(socket: Socket) {
+  void socket.join(menuChannel)
+  socket.emit('lobbies', [...lobbies.values()])
+}
+function updateDirectory(room: PublicRoom) {
+  const host = room.players.find(p => p.id === room.host)
+  const members = room.players.filter(p => !p.withdrawn)
+  const online = members.filter(p => p.online)
+  if (!room.listed || !host || room.status === 'finished' || !online.length) {
+    if (!lobbies.delete(room.code)) return
+  } else {
+    const modes = [...new Set([...host.modes, ...online.flatMap(p => p.modes)])]
+    const entry: LobbyInfo = {
+      code: room.code, host: host.name, modes, seats: members.length, playing: room.status === 'playing',
+    }
+    if (JSON.stringify(lobbies.get(room.code)) === JSON.stringify(entry)) return
+    lobbies.set(room.code, entry)
+  }
+  io.to(menuChannel).emit('lobbies', [...lobbies.values()])
+}
+function broadcast(room: RoomState) {
+  const view = publicRoom(room)
+  updateDirectory(view)
+  for (const socket of roomSockets(room.code)) {
+    const you = socket.data.identity?.player ?? null
+    const snapshot: Snapshot = { room: view, you, durak:durakView(room,you), poker: pokerView(room,you), blackjack: blackjackView(room,you), serverTime: Date.now(), cardGame: you ? cardView(room.cardGames?.[you]) : undefined,
+      balances: you === room.host ? Object.fromEntries(room.players.map(p => [p.id, room.cardGames?.[p.id]?.balance ?? 0])) : undefined }
+    socket.emit('room', snapshot)
+  }
+}
+function detach(socket: Socket) {
+  const previous = socket.data.identity as Identity | undefined
+  if (!previous) return
+  void socket.leave(previous.code)
+  delete socket.data.mode
+  delete socket.data.identity
+  delete socket.data.hash
+  const room = store.get(previous.code)
+  if (room) broadcast(room)
+  if (socket.connected) showDirectory(socket)
+}
+function bind(socket: Socket, hash: string, identity: Identity, room: RoomState) {
+  if (socket.data.identity?.code !== identity.code) detach(socket)
+  void socket.leave(menuChannel)
+  socket.data.hash = hash
+  socket.data.identity = identity
+  void socket.join(identity.code)
+  broadcast(room)
+}
+function requireValue<T>(value: T | undefined | null, error: string): T {
+  if (value === undefined || value === null) throw new GameError(error)
+  return value
+}
+function mint(room: RoomState, player: string | null, name: string) {
+  const token = randomBytes(32).toString('base64url')
+  const hash = digest(token)
+  store.save(room)
+  store.addSession(hash, room.code, player, name)
+  return { session: { code: room.code, token, playerId: player } satisfies Session, hash, identity: { code: room.code, player, name }, room }
+}
+const createSchema = profileSchema.extend({ listed: z.boolean().optional() })
+const joinSchema = z.object({
+  code: codeSchema, profile: profileSchema, spectator: z.boolean(), fromList: z.boolean().optional(),
+}).strict()
+const resumeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const chatSchema = z.string().trim().min(1).max(280).regex(/^[^\p{C}]+$/u)
+const historySchema = z.object({ channel: z.enum(['log', 'chat']), before: z.number().int().positive() }).strict()
+
+io.on('connection', socket => {
+  showDirectory(socket)
+  const last = new Map<string, number>()
+  let windowStart = Date.now()
+  let calls = 0
+  function handle<I, O>(event: string, schema: z.ZodType<I>, fn: (value: I) => O, cooldown = 0) {
+    socket.on(event, (raw: unknown, respond?: (result: Result<O>) => void) => {
+      if (typeof respond !== 'function') return
+      const now = Date.now()
+      if (now - windowStart > 1000) { windowStart = now; calls = 0 }
+      if (++calls > 24 || now - (last.get(event) ?? 0) < cooldown) {
+        respond({ ok: false, error: 'Забагато запитів. Спробуйте за мить.' })
+        return
+      }
+      last.set(event, now)
+      const parsed = schema.safeParse(raw)
+      if (!parsed.success) { respond({ ok: false, error: 'Перевірте введені дані та спробуйте ще раз.' }); return }
+      try {
+        respond({ ok: true, data: fn(parsed.data) })
+      } catch (error) {
+        if (!(error instanceof GameError)) console.error(error)
+        respond({ ok: false, error: error instanceof GameError ? error.message : 'Помилка сервера. Спробуйте ще раз.' })
+      }
+    })
+  }
+  function identity() {
+    return requireValue(store.session(socket.data.hash ?? ''), 'Увійдіть до кімнати.')
+  }
+  handle('create', createSchema, ({ listed, ...profile }) => {
+    const member = store.transaction(() => {
+      let code: string
+      do {
+        code = Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
+      } while (store.get(code))
+      const player = playerFor(randomUUID(), profile)
+      const room = createRoom(code, player, Date.now())
+      room.listed = listed === true
+      return mint(room, player.id, player.name)
+    })
+    bind(socket, member.hash, member.identity, member.room)
+    return member.session
+  }, 500)
+  handle('usedColors', codeSchema, code => store.get(code)?.players.map(player => player.color) ?? [], 150)
+  handle('listing', z.boolean(), listed => {
+    const member = identity()
+    const room = store.transaction(() => {
+      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      if (state.host !== member.player) throw new GameError('Видимість лобі змінює організатор.')
+      if (state.status === 'finished') throw new GameError('Партію завершено.')
+      state.listed = listed
+      store.save(state)
+      return state
+    })
+    broadcast(room)
+  })
+  handle('join', joinSchema, ({ code, profile, spectator, fromList }) => {
+    const member = store.transaction(() => {
+      const room = requireValue(store.get(code), 'Кімнату не знайдено. Перевірте код.')
+      if (fromList && (!room.listed || room.status === 'finished' || !onlinePlayers(code).size))
+        throw new GameError('Лобі вже недоступне. Виберіть інше зі списку.')
+      if (spectator) {
+        if (roomSockets(code).filter(item => !item.data.identity?.player).length >= maxSpectators) throw new GameError('Досягнуто ліміту глядачів.')
+        return mint(room, null, profile.name)
+      }
+      if (room.status !== 'lobby') throw new GameError('Партія вже почалася. Підключіться як глядач.')
+      if (room.players.length >= 6) throw new GameError('Усі місця зайняті. Підключіться як глядач.')
+      const occupied = new Set(room.players.map(player => player.color))
+      if (occupied.has(profile.color)) {
+        if (!fromList) throw new GameError('Цей колір зайнятий. Виберіть інший.')
+        profile.color = [0,1,2,3,4,5].find(color => !occupied.has(color))!
+      }
+      const player = playerFor(randomUUID(), profile)
+      room.players.push(player)
+      if (room.players.length === 1) room.host = player.id
+      log(room, `${player.name} приєднується до кімнати.`, 'room', Date.now())
+      return mint(room, player.id, player.name)
+    })
+    bind(socket, member.hash, member.identity, member.room)
+    return member.session
+  }, 500)
+  handle('resume', resumeSchema, token => {
+    const hash = digest(token)
+    const member = requireValue(store.session(hash), 'Сесію не знайдено.')
+    const room = store.transaction(() => {
+      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      const now = Date.now()
+      if (member.player && !onlinePlayers(member.code).size) {
+        for (const table of [state.poker,state.blackjack,state.durak]) {
+          if (table?.hand?.deadline && table.hand.deadline<=now) {
+            table.hand.deadline = now+60000
+            store.save(state)
+          }
+        }
+      }
+      if (member.player && onlinePlayers(member.code).size === 0 && state.deadline !== null && state.deadline <= now) {
+        state.deadline = now + 1000 * (state.phase === 'auction' ? state.rules.auctionSeconds : state.rules.turnSeconds)
+        store.save(state)
+      }
+      return state
+    })
+    bind(socket, hash, member, room)
+    return { code: member.code, token, playerId: member.player } satisfies Session
+  })
+  handle('mode', z.enum(Object.keys(modeLabels) as GameMode[]), mode => {
+    const member = identity()
+    if (socket.data.mode === mode) return
+    socket.data.mode = mode
+    const room = store.get(member.code)
+    if (room) broadcast(room)
+  })
+  handle('detach', z.null(), () => { detach(socket) })
+  handle('leave', z.null(), () => {
+    const member = identity()
+    const hash = socket.data.hash as string
+    store.transaction(() => {
+      const room = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      if (member.player) {
+        const now = Date.now()
+        withdrawPlayer(room, member.player, onlinePlayers(room.code), now)
+        resolveDepartures(room, now)
+        store.save(room)
+      }
+      store.removeSession(hash)
+    })
+    for (const connection of roomSockets(member.code)) if (connection.data.hash === hash) {
+      if (connection !== socket) connection.emit('left', member.code)
+      detach(connection)
+    }
+  })
+  handle('action', actionSchema, action => {
+    const member = identity()
+    const player = requireValue(member.player, 'Глядачі можуть лише спостерігати й спілкуватися.')
+    const room = store.transaction(() => {
+      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      applyAction(state, player, action, Date.now(), onlinePlayers(member.code))
+      if (action.type === 'removeOffline') {
+        removePokerPlayer(state,action.id)
+        removePokerPlayer(state,action.id,'blackjack')
+        removePokerPlayer(state,action.id,'durak')
+        store.removePlayerSession(state.code, action.id)
+        if (state.cardGames) delete state.cardGames[action.id]
+      }
+      store.save(state)
+      return state
+    })
+    broadcast(room)
+  })
+  function tableMove<T>(action:T, play:(state:RoomState,player:string,action:T,online:Set<string>,now:number)=>void) {
+    const member = identity()
+    const player = requireValue(member.player, 'Глядачі не беруть участі у роздачі.')
+    const room = store.transaction(() => {
+      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      const now = Date.now()
+      play(state,player,action,onlinePlayers(state.code),now)
+      resolveDepartures(state, now)
+      refreshSeats(state)
+      store.save(state)
+      return state
+    })
+    broadcast(room)
+  }
+  handle('durak', durakSchema, action => tableMove(action,durakAction))
+  handle('blackjack', blackjackSchema, action => tableMove(action,blackjackAction))
+  handle('poker', pokerSchema, action => tableMove(action,pokerAction))
+  handle('cardAction', cardActionSchema, action => {
+    const member = identity()
+    const player = requireValue(member.player, 'Глядачі не можуть грати в карти.')
+    const room = store.transaction(() => {
+      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      applyCardAction(state, player, action)
+      refreshSeats(state)
+      store.save(state)
+      return state
+    })
+    broadcast(room)
+  })
+  handle('chat', chatSchema, message => {
+    const member = identity()
+    const room = store.transaction(() => {
+      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      const player = state.players.find(item => item.id === member.player)
+      state.chat.push({ id: ++state.sequence, at: Date.now(), name: player?.name ?? member.name, color: player?.color ?? null, text: message })
+      store.save(state)
+      return state
+    })
+    broadcast(room)
+  }, 350)
+  handle('history', historySchema, ({ channel, before }) => {
+    const member = identity()
+    return channel === 'log' ? publicHistory(member.code, before) : store.history(member.code, channel, before, 80)
+  }, 180)
+  socket.on('disconnect', () => detach(socket))
+})
+
+function loopbackBusy(candidate: number, host: string) {
+  return new Promise<boolean>(resolve => {
+    const socket = createConnection({ host, port: candidate })
+    function finish(busy: boolean) {
+      socket.destroy()
+      resolve(busy)
+    }
+    socket.once('connect', () => finish(true))
+    socket.once('error', () => finish(false))
+    socket.setTimeout(750, () => finish(true))
+  })
+}
+
+function bindPort(candidate: number) {
+  return new Promise<void>((resolve, reject) => {
+    function onError(error: NodeJS.ErrnoException) {
+      http.off('listening', onListen)
+      reject(error)
+    }
+    function onListen() {
+      http.off('error', onError)
+      resolve()
+    }
+    http.once('error', onError)
+    http.once('listening', onListen)
+    http.listen(candidate, '0.0.0.0')
+  })
+}
+
+async function existingGame(candidate: number): Promise<'same' | 'different' | false> {
+  const root = `http://127.0.0.1:${candidate}`
+  const options = { signal: AbortSignal.timeout(1500), redirect: 'error' as const }
+  try {
+    const health = await fetch(root + '/api/info', options)
+    if (!health.ok || !health.headers.get('content-type')?.includes('application/json')) return false
+    const info: unknown = await health.json()
+    if (!info || typeof info !== 'object') return false
+    if ('game' in info) {
+      if (info.game !== 'kvartal') return false
+      return 'build' in info && info.build === currentBuild() ? 'same' : 'different'
+    }
+    // Earlier releases exposed only the address list on this endpoint.
+    if (!('local' in info) || !Array.isArray(info.local)) return false
+    const home = await fetch(root, options)
+    return home.ok && (await home.text()).includes('<title>Квартал — міська стратегія</title>') ? 'different' : false
+  } catch {
+    return false
+  }
+}
+
+async function tryPort(candidate: number) {
+  // A wildcard IPv4 bind can succeed alongside a loopback-only listener on
+  // Windows. The browser may then hit that other process via localhost.
+  const [ipv4, ipv6] = await Promise.all([
+    loopbackBusy(candidate, '127.0.0.1'), loopbackBusy(candidate, '::1'),
+  ])
+  if (ipv6) return false // This server only listens on IPv4.
+  if (ipv4) return existingGame(candidate)
+  try {
+    await bindPort(candidate)
+    return 'started' as const
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code !== 'EADDRINUSE') throw error
+    return existingGame(candidate)
+  }
+}
+
+function announce(reused: boolean) {
+  const address = `http://localhost:${port}`
+  console.log(reused ? `\nКВАРТАЛ уже працює  ·  ${address}` : `\nКВАРТАЛ  ·  ${address}`)
+  for (const local of localAddresses(port)) console.log(`${local.vpn ? 'Radmin VPN' : local.adapter}  ·  ${local.url}`)
+  if (!reused) console.log('Збереження  ·  ' + dbPath)
+  console.log('')
+  if (process.platform === 'win32' && process.argv.includes('--open')) {
+    const open = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', address], {
+      stdio: 'ignore', windowsHide: true, detached: true,
+    })
+    open.on('error', () => console.log('Відкрийте посилання у браузері  ·  ' + address))
+    open.unref()
+  }
+}
+
+async function start() {
+  const autoPort = process.env.PORT === undefined
+  const lastPort = autoPort ? defaultPort + 10 : requestedPort
+  const portFile = dbPath + '.port'
+  // When the original port becomes available again, a second click should
+  // still return to the server hosting the active room on a fallback port.
+  if (autoPort && existsSync(portFile)) {
+    const previous = Number(readFileSync(portFile, 'utf8'))
+    if (Number.isInteger(previous) && previous > defaultPort && previous <= lastPort
+        && await existingGame(previous) === 'same' && !await loopbackBusy(previous, '::1')) {
+      port = previous
+      announce(true)
+      return false
+    }
+  }
+  for (port = requestedPort; port <= lastPort; port++) {
+    try {
+      const existing = await tryPort(port)
+      if (existing === 'same') {
+        announce(true)
+        return false
+      }
+      if (existing !== 'started') {
+        const reason = existing === 'different' ? `На порту ${port} працює інша версія «Кварталу».` : `Порт ${port} зайнято іншою програмою.`
+        if (port === lastPort) {
+          console.error(reason + ' Звільніть порт або змініть PORT.')
+          process.exitCode = 1
+          return false
+        }
+        console.log(reason + ` Перевіряємо порт ${port + 1}.`)
+        continue
+      }
+      if (autoPort && (port !== defaultPort || existsSync(portFile))) {
+        try { writeFileSync(portFile, String(port)) }
+        catch { console.warn('Не вдалося записати порт для повторного запуску.') }
+      }
+      announce(false)
+      return true
+    } catch (error) {
+      console.error(`Не вдалося запустити сервер на порту ${port}. ${(error as Error).message}`)
+      process.exitCode = 1
+      return false
+    }
+  }
+  console.error(`Не вдалося знайти вільний порт. Змініть PORT або звільніть порт ${requestedPort}.`)
+  process.exitCode = 1
+  return false
+}
+
+if (await start()) {
+  const timer = setInterval(() => {
+    const now = Date.now()
+    for (const code of store.due(now)) {
+      if (!onlinePlayers(code).size) continue
+      try {
+        const updated = store.transaction(() => {
+          const state = store.get(code)
+          if (!state) return undefined
+          const bjChanged = blackjackTick(state,now)
+          const dChanged = durakTick(state,now)
+          const changed = pokerTick(state, now) || bjChanged || dChanged
+          if (!tick(state, now) && !changed) return undefined
+          if (changed) resolveDepartures(state, now)
+          store.save(state)
+          return state
+        })
+        if (updated) broadcast(updated)
+      } catch (error) {
+        console.error('Таймер кімнати', code, error)
+      }
+    }
+  }, 300)
+  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
+    process.once(signal, () => {
+      clearInterval(timer)
+      void io.close(() => { store.close(); process.exit(0) })
+    })
+  }
+} else {
+  store.close()
+}

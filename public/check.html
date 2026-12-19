@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Перевірка зв’язку · Квартал</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;background:#0b191c;color:#f4f4e9;font:16px/1.5 system-ui,sans-serif}
+    main{width:min(490px,94%);margin:7vh auto;padding:clamp(16px,5vw,30px);background:#172b30;border-radius:18px;border:1px solid #335156}
+    header{font-weight:750;color:#f5bb3d}h1{font-size:24px;line-height:1.15;margin:15px 0 7px}
+    p,small{color:#c3d7d2}small{overflow-wrap:anywhere}section{margin:22px 0}
+    div{display:flex;justify-content:space-between;gap:12px;padding:12px 0;border-bottom:1px solid #365055}
+    b{color:#f5bb3d;text-align:right}b.ok{color:#87eab7}b.failed{color:#ffac94}
+    a,button{display:inline-block;font:inherit;font-weight:700;border-radius:8px;padding:10px 15px;text-decoration:none;margin:5px 5px 0 0}
+    a{color:#103234;background:#f5bb3d}button{background:transparent;border:1px solid #62857c;color:inherit;cursor:pointer}
+  </style>
+</head>
+<body>
+  <main>
+    <header>Квартал</header>
+    <h1>Перевірка зв’язку</h1>
+    <small id="address"></small>
+    <section aria-live="polite">
+      <div>Сторінка хоста <b class="ok">Відкрилась</b></div>
+      <div>Сервер гри <b id="server">Перевіряємо…</b></div>
+      <div>Ігровий зв’язок <b id="live">Перевіряємо…</b></div>
+      <p id="result">Якщо перевірка зависла, оновіть сторінку або відкрийте її в іншому браузері.</p>
+    </section>
+    <a id="game" href="/">Відкрити гру</a>
+    <button id="again" type="button">Повторити</button>
+    <noscript>Увімкніть JavaScript для гри та перевірки з’єднання.</noscript>
+  </main>
+  <script src="/check.js"></script>
+</body>
+</html>

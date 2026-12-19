@@ -1,0 +1,13 @@
+import { createRoot } from 'react-dom/client'
+import '@fontsource-variable/manrope'
+import '@fontsource-variable/geologica'
+import './styles.css'
+import './stage.css'
+import './theme.css'
+import './ownership.css'
+import App from './App.tsx'
+import './field.css'
+import './lobbies.css'
+
+createRoot(document.getElementById('root')!).render(<App />)
+

@@ -1,0 +1,217 @@
+[
+  {
+    "cell": 1,
+    "label": "Вареники ТУТ",
+    "source": "https://varenykytut.com/",
+    "asset": "https://varenykytut.com/wp-content/uploads/2020/03/varenyky-tut-red-logo.png",
+    "description": "Фірмовий знак сайту."
+  },
+  {
+    "cell": 3,
+    "label": "Галя Балувана",
+    "file": "3-brand.svg",
+    "source": "https://www.galia-baluvana.com/",
+    "asset": "https://www.galia-baluvana.com/images/logo.svg",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 5,
+    "label": "Дія",
+    "file": "5-brand.png",
+    "source": "https://diia.gov.ua/",
+    "asset": "https://diia.gov.ua/themes/diia/assets/images/favicon/favicon-96x96.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 6,
+    "label": "100 r.a.d.s. bar",
+    "source": "https://lviv.virtual.ua/ua/object/421710/100renthen-Pub.html",
+    "asset": "https://virtual.ua/images/preview/421716/",
+    "description": "Фірмова вивіска львівського пабу."
+  },
+  {
+    "cell": 8,
+    "label": "Бра Кабанос",
+    "file": "8-brand.png",
+    "source": "https://kabanos.choiceqr.com/",
+    "asset": "https://cdn-media.choiceqr.com/prod-eat-kabanos/logo/thumbnail_baObQQJ-lNBYGnE-UiAhMLR_F-a-z.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 9,
+    "label": "Добрий друг",
+    "file": "9-brand.png",
+    "source": "https://goodfriend.net.ua/",
+    "asset": "https://goodfriend.net.ua/wp-content/uploads/2023/01/logo_bili2.png,Mce_.Fc3t-f6Iur.png.pagespeed.ce.Fc3t-f6Iur.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 11,
+    "label": "Клуб Нульовий",
+    "source": "https://artwizard.io/lviv/e/ekspeditsiia-do-muzichnogo-prostoru-nulovyi-20260710",
+    "asset": "https://artwizard.io/cdn-cgi/imagedelivery/nEFkEwcLfsgJlYjxGEgkpQ/4819563e-def3-4110-0a98-62d93080fe00/public",
+    "description": "Напис nulovyi з афіші події «Експедиція до музичного простору NULOVYI». Дизайн з оригінальної публікації.",
+    "file": "8.webp"
+  },
+  {
+    "cell": 12,
+    "label": "Планета Кіно",
+    "source": "https://planetakino.ua/",
+    "asset": "https://planetakino.ua/favicon.ico",
+    "description": "Фірмовий знак сайту.",
+    "file": "21.webp"
+  },
+  {
+    "cell": 13,
+    "label": "Atlas Festival / Atlas Weekend",
+    "source": "https://atlasfestival.com/",
+    "asset": "https://atlasfestival.com/logo.svg",
+    "description": "Фірмовий знак сайту."
+  },
+  {
+    "cell": 14,
+    "label": "!FEST",
+    "source": "https://www.fest.lviv.ua/",
+    "asset": "https://www.fest.lviv.ua/image.php?imageid=59",
+    "description": "Фірмовий знак сайту."
+  },
+  {
+    "cell": 15,
+    "label": "Резерв+",
+    "file": "15-brand.png",
+    "source": "https://reserveplus.mod.gov.ua/",
+    "asset": "https://reserveplus.mod.gov.ua/_astro/reserve-logo-512x512.DqZuFVTD.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 16,
+    "label": "Сільпо",
+    "source": "https://silpo.ua/",
+    "asset": "https://static.silpo.ua/content/Logotype.svg?v=1797094800",
+    "description": "Фірмовий знак сайту."
+  },
+  {
+    "cell": 18,
+    "label": "АТБ",
+    "source": "https://www.atbmarket.com/",
+    "asset": "https://www.atbmarket.com/images/svg/logo.svg",
+    "description": "Фірмовий знак сайту."
+  },
+  {
+    "cell": 19,
+    "label": "NOVUS",
+    "file": "19-brand.svg",
+    "source": "https://novus.ua/",
+    "asset": "https://novus.ua/static/version1796744230/frontend/D2/novus/uk_UA/images/logo.svg",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 21,
+    "label": "Bolt",
+    "file": "21-brand.svg",
+    "source": "https://bolt.eu/en/company/brand/",
+    "asset": "https://assets.homepage.bolt.eu/1.27.21/public/common-assets/bolt-logo-white.svg",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 23,
+    "label": "Uklon",
+    "file": "23-brand.png",
+    "source": "https://branding.uklon.com.ua/",
+    "asset": "https://framerusercontent.com/images/dsdKre8WIABNRNv94UtBaShIXU.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 24,
+    "label": "Таксі 838",
+    "file": "24-brand.png",
+    "source": "https://apps.apple.com/ua/app/id1148856166",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/db/87/9d/db879de3-0e88-e98c-e2ad-b7d3159697e4/AppIcon-0-0-1x_U007epad-0-1-0-85-220.jpeg/256x256bb.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 25,
+    "label": "Helsi",
+    "file": "25-brand.svg",
+    "source": "https://helsi.me/",
+    "asset": "https://helsi.me/",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 26,
+    "label": "monobank",
+    "source": "https://monobank.ua/",
+    "asset": "https://monobank.ua/assets/icon-CZao4z2I.png",
+    "description": "Фірмовий знак сайту."
+  },
+  {
+    "cell": 27,
+    "label": "ПриватБанк",
+    "source": "https://privatbank.ua/",
+    "asset": "https://privatbank.ua/sites/pb/img/favicon/favicon-192x192.png",
+    "description": "Фірмовий знак сайту."
+  },
+  {
+    "cell": 28,
+    "label": "Мультиплекс",
+    "file": "28-brand.svg",
+    "source": "https://multiplex.ua/",
+    "asset": "https://multiplex.ua/img/logo.svg",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 29,
+    "label": "Ощадбанк",
+    "file": "29-brand.png",
+    "source": "https://apps.apple.com/ua/app/id1571479928",
+    "asset": "https://is1-ssl.mzstatic.com/image/thumb/Purple211/v4/d7/37/a4/d737a4eb-687a-14b3-b4d8-7439f617ef26/AppIcon-0-0-1x_U007emarketing-0-8-0-85-220.png/256x256bb.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 31,
+    "label": "Київстар",
+    "source": "https://kyivstar.ua/",
+    "asset": "https://kyivstar.ua/favicon.ico",
+    "description": "Фірмовий знак сайту.",
+    "file": "29.webp"
+  },
+  {
+    "cell": 32,
+    "label": "lifecell",
+    "file": "32-brand.svg",
+    "source": "https://www.lifecell.ua/uk/",
+    "asset": "https://www.lifecell.ua/images/logo/Logo-lifecell-blue.svg",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 34,
+    "label": "Vodafone",
+    "file": "34-brand.svg",
+    "source": "https://www.vodafone.ua/",
+    "asset": "https://www.vodafone.ua/assets/logos/vf-red-logo.svg",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 35,
+    "label": "ЄОселя",
+    "file": "35-brand.png",
+    "source": "https://ukrfinzhytlo.in.ua/e-oselia/",
+    "asset": "https://ukrfinzhytlo.in.ua/wp-content/uploads/2023/01/yeOselia-small-8966-1.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  },
+  {
+    "cell": 37,
+    "label": "Український католицький університет",
+    "source": "https://ucu.edu.ua/about/identity/",
+    "asset": "https://s3.eu-central-1.amazonaws.com/ucu.edu.ua/wp-content/uploads/2017/04/05165828/logo.svg",
+    "description": "Прозорий фірмовий знак з офіційних матеріалів."
+  },
+  {
+    "cell": 39,
+    "label": "KSE",
+    "file": "39-brand.png",
+    "source": "https://kse.ua/dlya-media/brand-guide/",
+    "asset": "https://kse.ua/kse-media/wp-content/uploads/2026/09/15081703/cropped-web-app-manifest-512x512-3-1-192x192.png",
+    "description": "Оригінальний знак із сайту, меню або сторінки застосунку."
+  }
+]

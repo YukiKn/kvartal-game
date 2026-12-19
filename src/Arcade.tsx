@@ -1,0 +1,339 @@
+import { useEffect, useMemo, useState } from 'react'
+import { ArrowRight, Bomb, Gem, Check, Coins, Dice5, HandCoins, Layers, Link2, Crown, Users, Eye, LockKeyhole, Spade, Sparkles, TramFront, Wallet } from 'lucide-react'
+import { modeLabels, type DurakView } from '../shared/protocol.ts'
+import type { DurakAction } from '../server/durak.ts'
+import { possibleRanks, madeCards } from '../shared/poker.ts'
+import { colors } from '../shared/board.ts'
+import { TokenIcon } from './Icons.tsx'
+import type { CardGameView, PlayingCard, PublicRoom, PokerView } from '../shared/protocol.ts'
+import type { PokerAction, BlackjackAction } from '../server/poker.ts'
+import type { CardAction } from '../server/cardGames.ts'
+import { multiplier, cashOut, beats, blackjackValue, matches, pokerNames } from '../shared/cards.ts'
+import { Modal } from './Panels.tsx'
+import { CardPrint, Cavern, Crystal, ScoreArc, CardFan } from './TableArt.tsx'
+import './arcade.css'
+import './tables.css'
+
+export const modes = {
+  board: ['Квартал', Dice5],
+  durak: ['Дурень', Layers],
+  poker: ['Покер', Spade],
+  blackjack: ['Блекджек', Coins],
+  miner: ['Мінер', Gem],
+} as const
+export type Mode = keyof typeof modes
+type CardsMode = Exclude<Mode, 'board'>
+export type CardAct = (action: CardAction) => Promise<boolean>
+const titles = { poker: 'Техаський холдем', durak: 'Підкидний дурень', blackjack: 'Блекджек', miner: 'Мінер' }
+const rules = {
+  poker: ['Зберіть найсильнішу п’ятірку з двох власних і п’яти спільних карт.', 'Виберіть, скільки фішок узяти за стіл. За столом має бути від двох до шести гравців кімнати. Блайнди — 1 і 2 фішки. Знак D позначає дилера.', 'Чек пропускає хід без доплати, кол зрівнює ставку. Для рейзу вкажіть загальну ставку в цьому колі. Ол-ін ставить увесь залишок за столом. Пас завершує вашу участь у роздачі.', 'На хід є 60 секунд. Далі спрацьовує чек або пас. Після роздачі залишок і виграш повертаються на баланс. Для нової роздачі сядьте за стіл знову.'],
+  durak: ['Грають 2–6 людей з однаковою ставкою. Першим атакує власник найменшого козиря.', 'Бийте старшою картою тієї ж масті або козирем. Козир можна побити лише старшим козирем.', 'Підкидайте за рангами на столі або пасуйте. Ліміт — шість карт і не більше, ніж у захисника на початку атаки.', 'Після відбою захисник атакує. Якщо забирає карти, пропускає хід. На рішення є 60 секунд.', 'Коли колода скінчиться, позбудьтеся карт. Останній із картами програє, решта ділять банк. Якщо після вичерпання колоди та сама позиція повториться тричі, буде нічия. За нічиєї ставки повертаються.'],
+  blackjack: ['Зберіть більше очок за інших гравців, не перевищивши 21. Перший учасник задає однакову ставку для всіх.', 'Туз дає 1 або 11 очок. Валет, дама й король дають по 10. Блекджек із двох карт сильніший за 21 з трьох і більше.', 'Банк ділять найкращі руки. Якщо перебір у всіх, ставки повертаються. Через 60 секунд без дії гравець зупиняється.'],
+  miner: ['Відкривайте клітинки без мін, щоб підвищити множник.', 'Натисніть «Забрати», щоб отримати ставку з множником. Сума округлюється вниз до цілої фішки.', 'Міна на будь-якому ході завершує раунд без виплати. Остання безпечна клітинка зараховує виграш автоматично.'],
+}
+export function ArcadeRules({mode}: {mode: Exclude<Mode, 'board'>}) {
+  return <div className="club-rules"><h3>{titles[mode]}</h3>{rules[mode].map(line => <p key={line}>{line}</p>)}</div>
+}
+export function ModeTabs({mode, change, turn}: {mode: Mode; change: (mode: Mode) => void; turn: boolean}) {
+  return <nav className="game-modes" aria-label="Режими гри">{(Object.keys(modes) as Mode[]).map(id => {
+    const [label, Icon] = modes[id]
+    return <button key={id} type="button" aria-pressed={mode === id} onClick={() => change(id)}>
+      <Icon size={18}/>{label}{id === 'board' && turn && <i aria-label="Ваш хід"/>}</button>
+  })}</nav>
+}
+
+const rankText = (rank: number) => ['J','Q','K','A'][rank - 11] ?? String(rank)
+function Face({card,made}: {card?: PlayingCard;made?:boolean}) {
+  if (!card) return <span className="pc back"><TramFront /></span>
+  const corner = <span aria-hidden="true">{rankText(card.rank)}<small>{card.suit}</small></span>
+  return <span role="img" aria-label={rankText(card.rank)+card.suit} className={'pc' + (made?' made':'') + ('♥♦'.includes(card.suit) ? ' red' : '')}>{corner}<CardPrint card={card}/>{corner}</span>
+}
+function Hand({cards = [], hidden = 0,made}: {cards?: PlayingCard[]; hidden?: number;made?:Set<PlayingCard>}) {
+  return <div className="pc-row">{cards.map(c => <Face key={c.rank+c.suit} card={c} made={made?.has(c)}/>)}
+    {Array.from({length: hidden}, (_,i) => <Face key={i}/>)}</div>
+}
+function Showcase({mode}: {mode: CardsMode}) {
+  if (mode==='miner') return <div className="jewel-art"><Crystal/><Crystal/><Crystal/></div>
+  return <CardFan mode={mode}/>
+}
+export function Preview({mode, help}: {mode: CardsMode; help:()=>void}) {
+  return <div key={mode} className={'felt preview felt-'+mode}>
+    {mode==='miner' && <Cavern/>}<Showcase mode={mode}/>
+    <div className="preview-copy">
+      <h2>{titles[mode]}</h2>
+      <p>{rules[mode][0]}</p>
+      <button type="button" className="preview-rules" onClick={help}>Правила гри <ArrowRight size={16}/></button>
+    </div>
+  </div>
+}
+
+const examples = ['A♠ J♥ 9♦ 6♣ 2♠','Q♠ Q♥ 9♦ 6♣ 2♠','K♠ K♥ 8♣ 8♦ 3♠','7♦ 7♠ 7♥ K♣ 2♠','9♠ 8♥ 7♦ 6♣ 5♠',
+  'A♦ J♦ 8♦ 4♦ 2♦','9♣ 9♦ 9♥ 5♠ 5♥','K♠ K♥ K♦ K♣ 2♣','9♥ 8♥ 7♥ 6♥ 5♥','A♠ K♠ Q♠ J♠ 10♠']
+const descriptions = ['Без іншої комбінації','Дві одного рангу','Дві різні пари','Три одного рангу','П’ять рангів поспіль','П’ять однієї масті','Трійка й пара','Чотири одного рангу','Стріт однієї масті','Від 10 до туза однієї масті']
+function Guide({h,you}: {h?:LiveHand;you:string|null}) {
+  const me=h?.seats.find(p=>p.id===you)
+  const rank=me?.rank
+  const next=useMemo(()=>me && h?.deadline && !me.folded ? possibleRanks([...me.hand,...h.board]) : new Set<number>(),[h,me])
+  return <aside className="club-aside guide"><h3><Spade size={18}/> Комбінації</h3>
+    {me && <div className="guide-key"><LockKeyhole size={13}/> Лише ви бачите свою руку
+      {!!next.size && <span>◆ Можливо з наступною картою</span>}</div>}
+    {examples.map((example,i) => <div key={i} aria-current={i === rank} className={'poker-combo'+(i === rank ? ' current' : '')}>
+      <div><strong>{pokerNames[i]} {next.has(i) && <em aria-label="Можливо з наступною картою">◆</em>} {i === rank && <Check size={14} aria-label="Ваша комбінація"/>}</strong><small>{descriptions[i]}</small></div>
+      <span>{example.split(' ').map(card => <b key={card} className={/[♥♦]/.test(card)?'red':''}>{card.slice(0,-1)}<i>{card.slice(-1)}</i></b>)}</span>
+    </div>).reverse()}</aside>
+}
+function Roster({room,you,mode}:{room:PublicRoom;you:string|null;mode:Mode}) {
+  return <section className="club-roster" aria-label="Лобі">
+    <strong><Users size={16}/> Лобі · {room.players.filter(p=>p.online).length}/{room.players.filter(p=>!p.withdrawn).length}</strong>
+    {room.players.filter(p=>!p.withdrawn).map(p=><div key={p.id} className={!p.online?'away':p.modes.includes(mode)?'here':''}>
+      <span style={{color:colors[p.color]}}><TokenIcon token={p.token} size={19}/></span>
+      <div><b>{p.name}{you===p.id && ' · Ви'} {p.id===room.host && <Crown size={12} aria-label="Організатор"/>}</b>
+      <small>{p.online?p.modes.map(id=>modeLabels[id]).join(' / '):'Поза мережею'}</small></div>
+    </div>)}
+    {room.viewers.map((v,i)=><div key={i}><Eye size={16}/><div><b>{v.name}</b><small>Глядач · {modeLabels[v.mode]}</small></div></div>)}
+  </section>
+}
+
+type DurakRound = NonNullable<DurakView['hand']>
+function DurakField({h,you,send,busy}:{h:DurakRound;you:string|null;send:PokerProps['send'];busy:boolean}) {
+  const me=h.seats.find(p=>p.id===you)
+  const mine=!!me && me===h.seats[h.turn]
+  const defending=h.turn===h.defender
+  return <>
+    <div className="opponents">{h.seats.map((p,i)=>p===me?null:
+      <div key={p.id} className={'p-seat'+(h.turn===i?' acting':'')}>
+        <strong>{p.name}</strong>
+        <Hand hidden={Math.min(p.count,3)}/>
+        <b>{p.payout?'+'+fmt(p.payout):'Карт · '+p.count}</b>
+        <small>{!h.deadline ? p.payout ? p.count?'Розраховано':'Без карт' : 'Програш' : !p.count && !h.deckCount?'Без карт':i===h.defender?h.taking?'Бере':'Захист':i===h.attacker?'Атака':'Підкидає'}</small>
+      </div>)}</div>
+    <div className="durak-center">
+      <div className="stock"><div className="draw-stack">{h.deckCount>1 && <Face/>}
+        {h.bottom ? <Face card={h.bottom}/> : <span className="pc slot">{h.trump}</span>}</div>
+        <b>Козир {h.trump} · {h.deckCount}</b></div>
+      <div className="trick-pairs">{h.piles.length ? h.piles.map(pair=><div className="durak-pair" key={pair[0].rank+pair[0].suit}>
+        {pair.map(card=><Face key={card.rank+card.suit} card={card}/>)}</div>) :
+        <span>{h.deadline ? mine?'Виберіть карту':h.seats[h.attacker].name+' атакує':'Партію завершено'}</span>}</div>
+      <div className="stock discard"><div className="discard-stack">
+        {h.discardCount ? Array.from({length:Math.min(5,h.discardCount)},(_,i)=>
+          <div key={h.discardCount+'-'+i} style={{transform:'translateY('+(-i*1.6)+'px) rotate('+[5,-8,9,-4,3][i]+'deg)'}}><Face/></div>) : <span className="pc slot">♠</span>}
+        </div><b>Відбій · {h.discardCount}</b></div>
+    </div>
+    {me && <div className="seat durak-self">
+      <small>Ви · Карт у руці — {me.count}{me.payout?' · +'+fmt(me.payout):''}</small>
+      <div className="pc-row playable">{me.hand.map((card,index)=>{
+        const valid=mine && (defending ? beats(card,h.piles.at(-1)![0],h.trump) : !h.piles.length || matches(card,h.piles))
+        return <button key={card.rank+card.suit} disabled={busy || !valid} onClick={()=>void send({type:'play',index,revision:h.revision})}
+          aria-label={rankText(card.rank)+card.suit}><Face card={card}/></button>
+      })}</div>
+    </div>}
+  </>
+}
+function DurakDock({h,you,send,busy,offset}:{h:DurakRound;you:string|null;send:PokerProps['send'];busy:boolean;offset:number}) {
+  const current=h.seats[h.turn]
+  const mine=current?.id===you
+  const defending=h.turn===h.defender
+  return <>
+    <div className="club-status" role="status">{h.message}
+      {h.deadline && <b>{mine?'Ваш хід':'Ходить '+current.name} · <PokerTimer until={h.deadline} offset={offset}/></b>}
+    </div>
+    {mine && <div className="club-actions">
+      <span>{defending?'Відбийте карту або заберіть усе':h.piles.length?'Підкиньте карту або пропустіть хід':'Атакуйте будь-якою картою'}</span>
+      {defending ? <button className="button secondary" disabled={busy} onClick={()=>void send({type:'take',revision:h.revision})}>Забрати карти</button>
+        : !!h.piles.length && <button className="button primary" disabled={busy} onClick={()=>void send({type:'pass',revision:h.revision})}>{h.taking || h.seats.length>2?'Пас':'Бито'}</button>}
+    </div>}
+  </>
+}
+
+type PokerProps = {bj:boolean;isDurak:boolean;durak?:DurakView; room:PublicRoom; you:string|null; table?:PokerView; balance:number; busy:boolean; offset:number
+  send:(a:PokerAction|BlackjackAction|DurakAction)=>Promise<boolean>; error:string; invite:()=>void; grant:()=>void}
+type LiveHand = NonNullable<PokerView['hand']>
+
+function PokerTimer({until,offset}:{until:number;offset:number}) {
+  const [now,setNow] = useState(Date.now)
+  useEffect(()=>{
+    const timer = setInterval(()=>setNow(Date.now()),250)
+    return ()=>clearInterval(timer)
+  },[])
+  const seconds = Math.max(0,Math.ceil((until-now-offset)/1000))
+  return <span className={seconds<=10?'urgent-poker':''}>{seconds} с</span>
+}
+function Moves({hand:h,send,busy}:{hand:LiveHand;send:PokerProps['send'];busy:boolean}) {
+  const p = h.seats[h.turn]
+  const max = p.street+p.stack
+  const min = Math.min(max,h.price+h.minRaise)
+  const due = Math.min(p.stack,h.price-p.street)
+  const [amount,setAmount] = useState(String(min))
+  const move = (move:'check'|'fold'|'call'|'allIn')=>void send({type:'move',move,revision:h.revision})
+  return <div className="moves">
+    {h.canRaise && min < max && <form onSubmit={e=>{e.preventDefault();void send({type:'raise',to:Number(amount),revision:h.revision})}}>
+      <label>{h.price?'Рейз до':'Ставка'} <input type="number" min={min} max={max} required value={amount} onChange={e=>setAmount(e.target.value)}/></label>
+      <input aria-label="Розмір ставки" type="range" min={min} max={max} value={Math.max(min,Number(amount))} onChange={e=>setAmount(e.target.value)}/>
+      <button className="button primary" disabled={busy}>{h.price?'Підвищити':'Поставити'} · {fmt(Number(amount))}</button>
+    </form>}
+    <div className="club-actions">
+      <button className="button secondary" disabled={busy} onClick={()=>move('fold')}>Пас</button>
+      <button className="button primary" disabled={busy} onClick={()=>move(due?'call':'check')}>{due ? (due===p.stack ? 'Кол ол-ін ' : 'Кол ')+fmt(due) : 'Чек'}</button>
+      {h.canRaise && <button className="button secondary" disabled={busy} onClick={()=>move('allIn')}>Ол-ін · {fmt(p.stack)}</button>}
+    </div>
+  </div>
+}
+
+function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,error,invite,grant}:PokerProps) {
+  const equal=bj || isDurak
+  const dh=isDurak?durak?.hand:undefined
+  const waiting = (isDurak?durak:table)?.waiting ?? []
+  const h = table?.hand
+  const me = h?.seats.find(p=>p.id===you)
+  const made = !bj && me && !me.folded && h ? madeCards([...me.hand,...h.board]) : undefined
+  const joined = waiting.some(w=>w.id===you)
+  const online = (id:string)=>room.players.find(p=>p.id===id)?.online
+  const ready = waiting.filter(p=>online(p.id)).length
+  const [buy,setBuy] = useState<string>()
+  const max = Math.min(balance,100000)
+  const fixed = equal && waiting.length>0
+  const value = fixed ? String(waiting[0].buy) : buy ?? String(Math.min(equal?10:100,max))
+  const turn = h?.seats[h.turn]
+  const host = room.host===you
+  const opponents = h?.seats.filter(p=>p!==me) ?? []
+  const pot = h?.seats.reduce((sum,p)=>sum+p.total,0) ?? 0
+  return <div className="club-play">
+    <section className={'felt multiplayer '+(isDurak?'felt-durak':bj?'felt-blackjack':'felt-poker holdem')}>
+      {dh ? <DurakField h={dh} you={you} busy={busy} send={send}/> : !h ? <><Showcase mode={isDurak?'durak':bj?'blackjack':'poker'}/><h2>{isDurak?'Дурень':bj?'Блекджек':'Покер'} із друзями</h2>
+        <p>2–6 гравців · {equal?'Спільний банк':'Блайнди 1 / 2 ◎'}</p>
+        <button className="invite-poker" onClick={invite}><Link2 size={16}/> Запросити друзів · {room.code}</button>
+      </> : <>
+        <div className="opponents">{opponents.map(p=><div key={p.id} className={'p-seat'+(turn===p?' acting':'')+(p.folded?' folded':'')+(p.payout?' paid':'')}>
+          <strong>{!bj && p===h.seats[h.button] && <i>D</i>} {p.name}{!online(p.id) && ' · офлайн'}</strong>
+          {bj ? <Hand cards={p.hand} hidden={Number(!h.showdown)}/> : <Hand hidden={p.folded?0:2}/>}
+          {!bj && !!p.street && <span className="seat-bet"><i/>{fmt(p.street)}</span>}
+          <b>{bj ? blackjackValue(p.hand)+(h.showdown?' оч.':' + ?') : fmt(h.deadline?p.stack:p.stack+p.payout)}</b>
+          <small>{p.folded?'Пас':p.payout?'+'+fmt(p.payout):p.action || (p.stack?'Очікує':'Ол-ін')}</small>
+        </div>)}</div>
+        <div className="community">
+          <strong key={pot}><span className="pot-chips" aria-hidden="true"><i/><i/><i/></span>Банк {fmt(pot)}</strong>
+          {bj ? <ScoreArc value={me ? blackjackValue(me.hand) : 0}/> : <><div className="pc-row">{h.board.map(card=><Face key={card.rank+card.suit} card={card} made={made?.has(card)}/>)}{Array.from({length:5-h.revealed},(_,i)=><span key={i} className="pc slot">♠</span>)}</div>
+          <div className="streets">{['Префлоп','Флоп','Терн','Ривер'].map((name,i)=>
+            <span key={name} aria-current={h.revealed===[0,3,4,5][i]?'step':undefined} className={h.revealed>=[0,3,4,5][i]?'dealt':''}>{name}</span>)}</div></>}
+        </div>
+        {me && <div className={'seat my-seat'+(turn===me?' acting':'')+(me.payout?' paid':'')}><Hand cards={me.hand} made={made}/>
+          {bj ? <small>Ви · {blackjackValue(me.hand)} оч. · {h.deadline ? turn===me?'Ваш хід':me.action : 'Виплата '+fmt(me.payout)}</small> : <small>{h.seats[h.button]===me?'Ⓓ ':''}Ви · {me.folded?'Пас':pokerNames[me.rank!]} · {h.deadline?'Стек '+fmt(me.stack):'Повернуто '+fmt(me.stack+me.payout)}</small>}
+        </div>}
+      </>}
+    </section>
+    <div className="club-dock poker-dock">
+      {error && <div className="inline-error" role="alert">{error}</div>}
+      {h && <div className="club-status" role="status">{h.message}
+        {h.deadline && turn && <b>{turn===me?'Ваш хід':'Ходить '+turn.name} · <PokerTimer until={h.deadline} offset={offset}/></b>}
+      </div>}
+      {dh && <DurakDock h={dh} you={you} busy={busy} send={send} offset={offset}/>}
+      {dh?.deadline ? null : h?.deadline ? <>
+        {me && !bj && <div className="street-info">На столі від вас {fmt(me.street)} · Поточна ставка {fmt(h.price)}</div>}
+        {me===turn && (bj ? <div className="club-actions">
+          <button className="button secondary" disabled={busy} onClick={()=>void send({type:'stop',revision:h.revision})}>Зупинитися</button>
+          <button className="button primary" disabled={busy} onClick={()=>void send({type:'hit',revision:h.revision})}>Взяти карту</button>
+        </div> : <Moves key={h.revision} hand={h} busy={busy} send={send}/>)}
+        {!me && <p>Можна сісти за стіл після цієї роздачі.</p>}
+      </> : <>
+        <div className="waiting"><b>{h || dh?'Наступна роздача':'За столом'} · {ready}/6</b>
+          {waiting.map(p=><span key={p.id}>{room.players.find(player=>player.id===p.id)?.name} · {fmt(p.buy)}{!online(p.id)&&' · офлайн'}</span>)}
+          {!waiting.length && !equal && <span>Блайнди 1 / 2 ◎</span>}
+        </div>
+        {!you ? <p>Ви спостерігаєте за столом.</p> : joined ?
+          <div className="club-actions"><button className="button secondary" disabled={busy} onClick={()=>void send({type:'stand'})}>Встати зі столу</button>
+            {ready<2 && <button className="button primary" onClick={invite}>Запросити друзів</button>}</div>
+          : balance<(fixed?Number(value):equal?1:2) ? <div className="empty-wallet">{host?<button className="button primary" onClick={grant}>Поповнити баланс</button>:'Попросіть організатора видати вам фішки.'}</div>
+          : <form className="buy-in" onSubmit={e=>{e.preventDefault();void send({type:'sit',buy:Number(value)})}}>
+            <label>{equal?'Ставка':'Взяти за стіл'} <input type="number" readOnly={fixed} required min={equal?1:2} max={max} value={value} onChange={e=>setBuy(e.target.value)}/></label>
+            {!fixed && <button type="button" className="quick" onClick={()=>setBuy(String(max))}>Макс.</button>}
+            <button className="button primary" disabled={busy}>Сісти за стіл</button>
+          </form>}
+        {(joined || host) && ready>=2 && <button className="button primary" disabled={busy} onClick={()=>void send({type:'deal'})}>Почати роздачу <ArrowRight size={17}/></button>}
+      </>}
+    </div>
+  </div>
+}
+
+type Props = {durak?:DurakView;table?:PokerView; offset:number; send:PokerProps['send']; mode: CardsMode; room: PublicRoom; you: string | null; game?: CardGameView; balances?: Record<string,number>
+  pending: boolean; act: CardAct; invite: () => void; error: string; clear: () => void}
+const fmt = (n: number) => n.toLocaleString('uk-UA') + ' ◎'
+export function Arcade({durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, error, clear}: Props) {
+  const [wallet, setWallet] = useState(false)
+  const [target, setTarget] = useState(you ?? '')
+  const [amount, setAmount] = useState('100')
+  const [receipt, setReceipt] = useState('')
+  const host = room.host === you
+  const recipient = room.players.find(p=>p.id === target && !p.withdrawn)
+  const balance = game.balance
+  const grant = () => {clear(); setReceipt(''); setWallet(true)}
+  return <>
+    <header className="club-head"><h1>{titles[mode]}</h1>
+      <button className="club-invite" onClick={invite} title="Запросити друзів"><Link2 size={16}/> {room.code}</button>
+      {you && <strong><Wallet size={17}/>{fmt(balance)}</strong>}
+      {host && <button className="button secondary" onClick={grant}><HandCoins size={17}/> Видати фішки</button>}
+    </header>
+    <Roster room={room} you={you} mode={mode}/>
+    <div className="club-layout">{mode==='miner' ? <Miner game={game} act={act} pending={pending} you={you} error={wallet?'':error} host={host} grant={grant}/> :
+      <SharedTable isDurak={mode==='durak'} durak={durak} bj={mode==='blackjack'} room={room} you={you} table={table} balance={balance} busy={pending}
+      offset={offset} send={send} error={wallet?'':error} invite={invite} grant={grant}/>}
+    {mode === 'poker' ? <Guide h={table?.hand} you={you}/> : <aside className="club-aside">
+      <h3><Sparkles size={18}/> Як грати</h3>
+      {mode === 'durak' && durak?.hand && <div className="trump">Козир <b>{durak.hand.trump}</b> · Банк {fmt(durak.hand.bet*durak.hand.seats.length)}</div>}
+      {rules[mode].map((line,i)=><div className="club-tip" key={line}><b>{i+1}</b><p>{line}</p></div>)}
+      <small>Фішки спільні для всіх додаткових ігор у цій кімнаті.</small>
+    </aside>}</div>
+    {wallet && host && <Modal title="Видати фішки" close={()=>{clear(); setWallet(false)}}>
+      <form className="club-wallet" onSubmit={async e=>{
+        e.preventDefault()
+        if (recipient && await act({type:'grant',to:recipient.id,amount:Number(amount)})) setReceipt(recipient.name+' отримує '+fmt(Number(amount)))
+      }}>
+        <label className="field">Гравець<select required value={target} onChange={e=>{setTarget(e.target.value); setReceipt('')}}>
+          {room.players.filter(p=>!p.withdrawn).map(p=><option key={p.id} value={p.id}>{p.name}{p.id===you?' (ви)':''} · {fmt(balances?.[p.id] ?? 0)}</option>)}
+        </select></label>
+        <label className="field">Кількість фішок<input required min={1} max={100000} type="number" value={amount} onChange={e=>{setReceipt('');setAmount(e.target.value)}}/></label>
+        {error && <div className="inline-error">{error}</div>}
+        {receipt && <p role="status"><Check size={17}/> {receipt}</p>}
+        <button className="button primary" disabled={pending || !recipient}>Видати {fmt(Number(amount))}</button>
+      </form></Modal>}
+  </>
+}
+
+function Miner({game,act,pending,you,error,host,grant}: {game:CardGameView;act:CardAct;pending:boolean;you:string|null;error:string;host:boolean;grant:()=>void}) {
+  const m = game.miner
+  const playing = m?.status==='playing'
+  const [bet,setBet] = useState(String(Math.min(game.balance || 10,10)))
+  const [count,setCount] = useState(m?.count ?? 3)
+  const n = m?.safe.length ?? 0
+  const factor = (k:number)=>'×'+multiplier(m?.count ?? count,k).toFixed(2).replace('.',',')
+  return <section className="club-play">
+    <div className="felt miner-felt felt-miner">
+      <Cavern/>
+      <div className="miner-score"><span><Bomb size={18}/> {m?.count ?? count}</span>
+        <strong>{m?.status==='lost'?'Міна!':factor(n)}</strong><span><Crystal/> {n} / {25-(m?.count ?? count)}</span></div>
+      <progress className="miner-progress" value={n} max={25-(m?.count ?? count)} aria-label="Знайдено кристалів"/>
+      <div className="miner-grid">{Array.from({length:25},(_,index)=>{
+        const safe = m?.safe.includes(index)
+        const mine = m?.mines?.includes(index)
+        return <button key={index} type="button" className={safe?'found':mine?index===m?.hit?'blast':'mine':''}
+          aria-label={'Клітинка '+(index+1)+(safe?' · кристал':mine?' · міна':'')} disabled={pending || !playing || safe}
+          onClick={()=>m && void act({type:'minerPick',index,revision:m.revision})}>
+          {safe ? <Crystal/> : mine ? <Bomb/> : <span className="rock-cut" aria-hidden="true"/>}
+        </button>
+      })}</div>
+      <p role="status">{playing ? 'Ставка '+fmt(m.bet)+' · Наступна клітинка '+factor(n+1) :
+        m?.status==='won'?'Зараховано '+fmt(m.payout):m?.status==='lost'?'Втрачено '+fmt(m.bet):'Виберіть ставку та кількість мін'}</p>
+    </div>
+    <div className="club-dock">
+      {error && <div className="inline-error">{error}</div>}
+      {!you ? <p>Увійдіть як гравець.</p> : playing ?
+        <button className="button primary" disabled={!n || pending} onClick={()=>void act({type:'minerCash',revision:m.revision})}>
+          Забрати {fmt(cashOut(m.bet,m.count,n))}
+        </button> : !game.balance ? host ? <button className="button primary" onClick={grant}>Поповнити баланс</button>:<p>Попросіть організатора видати вам фішки.</p> :
+        <form className="buy-in" onSubmit={e=>{e.preventDefault();void act({type:'minerStart',bet:Number(bet),count})}}>
+          <label>Ставка <input type="number" min={1} max={Math.min(100000,game.balance)} required value={bet} onChange={e=>setBet(e.target.value)}/></label>
+          <label>Міни <select value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,2,3,4,5].map(k=><option key={k}>{k}</option>)}</select></label>
+          <button className="button primary" disabled={pending}>Почати · {fmt(Number(bet))}</button>
+        </form>}
+    </div>
+  </section>
+}

@@ -1,0 +1,107 @@
+import { DatabaseSync } from 'node:sqlite'
+import { mortgageDurationTurns } from '../shared/board.ts'
+import { tokenIds } from '../shared/city.ts'
+import type { Entry, Message, RoomState } from '../shared/protocol.ts'
+
+export function openStore(path: string) {
+  const db = new DatabaseSync(path)
+  db.exec(`
+    PRAGMA journal_mode = WAL;
+    PRAGMA foreign_keys = ON;
+    PRAGMA busy_timeout = 3000;
+    CREATE TABLE IF NOT EXISTS rooms (
+      code TEXT PRIMARY KEY,
+      state TEXT NOT NULL,
+      deadline INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS rooms_deadline ON rooms(deadline) WHERE deadline IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS sessions (
+      hash TEXT PRIMARY KEY,
+      code TEXT NOT NULL REFERENCES rooms(code),
+      player TEXT,
+      name TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS history (
+      code TEXT NOT NULL REFERENCES rooms(code),
+      id INTEGER NOT NULL,
+      channel TEXT NOT NULL,
+      payload TEXT NOT NULL,
+      PRIMARY KEY (code, id)
+    );
+    CREATE INDEX IF NOT EXISTS history_channel ON history(code, channel, id);
+  `)
+  const getRoom = db.prepare('SELECT state FROM rooms WHERE code = ?')
+  const setRoom = db.prepare(`INSERT INTO rooms VALUES (?, ?, ?)
+    ON CONFLICT(code) DO UPDATE SET state = excluded.state, deadline = excluded.deadline`)
+  const append = db.prepare('INSERT INTO history VALUES (?, ?, ?, ?)')
+  const read = db.prepare('SELECT payload FROM history WHERE code = ? AND channel = ? AND id < ? ORDER BY id DESC LIMIT ?')
+  const getSession = db.prepare('SELECT code, player, name FROM sessions WHERE hash = ?')
+  const sessionInsert = db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)')
+  const sessionDelete = db.prepare('DELETE FROM sessions WHERE hash = ?')
+  const removePlayer = db.prepare('DELETE FROM sessions WHERE code = ? AND player = ?')
+  const due = db.prepare('SELECT code FROM rooms WHERE deadline <= ?')
+  return {
+    close: () => db.close(),
+    transaction<T>(fn: () => T): T {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const value = fn()
+        db.exec('COMMIT')
+        return value
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+    },
+    get(code: string): RoomState | undefined {
+      const row = getRoom.get(code)
+      if (!row) return undefined
+      const room = JSON.parse(String(row.state)) as RoomState
+      // Return the committed stake once when migrating an unfinished solo game.
+      for (const wallet of Object.values(room.cardGames ?? {})) {
+        const previous = wallet as typeof wallet & Partial<Record<'poker'|'blackjack'|'durak',{status:string;bet:number}>>
+        if (previous.durak?.status === 'playing') wallet.balance += previous.durak.bet
+        delete previous.durak
+        if (previous.blackjack?.status === 'playing') wallet.balance += previous.blackjack.bet
+        delete previous.blackjack
+        if (previous.poker?.status === 'playing') wallet.balance += previous.poker.bet
+        delete previous.poker
+      }
+      room.turnNumber ??= room.status === 'playing' ? 1 : 0
+      room.rules.roulette ??= true
+      room.roulette ??= null
+      room.rouletteUsed ??= false
+      room.pendingDeck ??= null
+      if (typeof room.card?.deck !== 'number') room.card = null
+      room.roller ??= null
+      room.rentCharge ??= null
+      room.builtThisTurn ??= false
+      for (const player of room.players) {
+        player.token ??= tokenIds[player.color] ?? tokenIds[0]
+        if ('rentBonus' in player) delete player.rentBonus
+      }
+      for (const asset of Object.values(room.assets)) {
+        if (!asset.mortgaged) continue
+        asset.mortgagedAtTurn ??= room.turnNumber
+        asset.mortgageReleaseTurn = asset.mortgagedAtTurn + mortgageDurationTurns + 1
+      }
+      return room
+    },
+    save(room: RoomState) {
+      const { logs, chat, ...state } = room
+      const deadlines = [state.deadline, state.poker?.hand?.deadline, state.blackjack?.hand?.deadline, state.durak?.hand?.deadline].filter((d): d is number => d != null)
+      setRoom.run(state.code, JSON.stringify({ ...state, logs: [], chat: [] }), deadlines.length ? Math.min(...deadlines) : null)
+      for (const entry of logs) append.run(state.code, entry.id, 'log', JSON.stringify(entry))
+      for (const entry of chat) append.run(state.code, entry.id, 'chat', JSON.stringify(entry))
+    },
+    history<C extends 'log' | 'chat'>(code: string, channel: C, before: number, limit: number) {
+      return read.all(code, channel, before, limit).reverse()
+        .map(row => JSON.parse(String(row.payload)) as (C extends 'log' ? Entry : Message))
+    },
+    session: (hash: string) => getSession.get(hash) as { code: string; player: string | null; name: string } | undefined,
+    addSession: (hash: string, code: string, player: string | null, name: string) => sessionInsert.run(hash, code, player, name),
+    removePlayerSession: (code: string, player: string) => removePlayer.run(code, player),
+    removeSession: (hash: string) => sessionDelete.run(hash),
+    due: (now: number) => due.all(now).map(row => String(row.code)),
+  }
+}

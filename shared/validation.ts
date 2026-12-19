@@ -1,0 +1,39 @@
+import { z } from 'zod'
+import { rouletteColors, rouletteMaximum, tokenIds } from './city.ts'
+
+export const rulesSchema = z.object({
+  startCash: z.number().int().min(500).max(5000),
+  salary: z.number().int().min(0).max(1000),
+  turnSeconds: z.number().int().min(30).max(240),
+  auctionSeconds: z.number().int().min(10).max(90),
+  auctions: z.boolean(),
+  parkPot: z.boolean(),
+  evenBuilding: z.boolean(),
+  roulette: z.boolean().default(true),
+})
+export const profileSchema = z.object({
+  name: z.string().trim().min(1).max(24).regex(/^[^\p{C}]+$/u),
+  color: z.number().int().min(0).max(5),
+  token: z.enum(tokenIds).default(tokenIds[0]),
+}).strict()
+export const codeSchema = z.string().trim().toUpperCase().regex(/^[A-Z0-9]{5}$/)
+const cell = z.number().int().min(0).max(39)
+const amount = z.number().int().min(0).max(1_000_000)
+const id = z.uuid()
+const type = <T extends string>(value: T) => z.object({ type: z.literal(value) }).strict()
+const propertyAction = <T extends string>(value: T) => type(value).extend({ cell })
+const bundle = z.object({ cash: amount, cells: z.array(cell).max(28), passes: z.number().int().min(0).max(2) }).strict()
+export const actionSchema = z.discriminatedUnion('type', [
+  type('profile').extend({ profile: profileSchema }),
+  type('ready').extend({ ready: z.boolean() }),
+  type('rules').extend({ rules: rulesSchema }),
+  type('removeOffline').extend({ id }), type('start'), type('roll'), type('buy'), type('decline'), type('end'),
+  type('draw').extend({ deck: z.union([z.literal(0), z.literal(1)]) }),
+  type('roulette').extend({ color: z.enum(rouletteColors), stake: z.number().int().min(1).max(rouletteMaximum) }),
+  type('skipRoulette'),
+  type('jailPay'), type('jailCard'), type('bankrupt'),
+  propertyAction('build'), propertyAction('sell'), propertyAction('sellGroup'), propertyAction('mortgage'), propertyAction('redeem'),
+  type('bid').extend({ amount }), type('pass'),
+  type('trade').extend({ to: id, offer: bundle, want: bundle, counter: id.optional() }),
+  type('accept').extend({ id }), type('reject').extend({ id }),
+])

@@ -1,0 +1,540 @@
+import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
+  Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff } from 'lucide-react'
+import { board, colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
+import type { Cell } from '../shared/board.ts'
+import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
+import type { Action, Entry, LobbyInfo, Message, PublicRoom, Session, Trade } from '../shared/protocol.ts'
+import { VictorySummary } from './BoardEffects.tsx'
+import { useBoardSounds } from './sound.ts'
+import { GameBoard } from './Board.tsx'
+import { LogoFilters } from './Icons.tsx'
+import { CellDirectory } from './CellDirectory.tsx'
+import { ThemePicker } from './ThemePicker.tsx'
+import { CardDetail, DeckShelf, deckNames, Roulette } from './CityTable.tsx'
+import { Activity, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
+  RulesContent, RulesForm, SessionHints, Timer, TradeForm, TradeNotice } from './Panels.tsx'
+import type { Act, Profile } from './Panels.tsx'
+import { lastSession, roomFromUrl, savedSession, spectatorFromUrl, useConnection } from './connection.ts'
+import { useFieldScreen } from './useFieldScreen.ts'
+import { Invite } from './Invite.tsx'
+import { LobbyDirectory } from './LobbyDirectory.tsx'
+import { Arcade, ArcadeRules, ModeTabs, Preview } from './Arcade.tsx'
+import type { Mode, CardAct } from './Arcade.tsx'
+
+type Panel = 'help' | 'rules' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
+function copyText(text: string) {
+  if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text)
+  const input = document.createElement('textarea')
+  input.value = text
+  input.className = 'clipboard-buffer'
+  const parent = document.querySelector('dialog[open]') ?? document.body
+  parent.append(input)
+  input.select()
+  const copied = document.execCommand('copy')
+  input.remove()
+  return copied ? Promise.resolve() : Promise.reject(new Error('Копіювання недоступне.'))
+}
+function ActionBar({ room, you, act, pending, open, offset }: {
+  room?: PublicRoom; you: string | null; act: Act; pending: boolean; open: (panel: Panel) => void; offset: number
+}) {
+  const [bid, setBid] = useState('')
+  const self = room?.players.find(player => player.id === you)
+  const current = room?.players[room.turn]
+  const winner = room?.players.find(player => player.id === room.winner)
+  const isTurn = self?.id === current?.id && Boolean(self)
+  const active = room?.status === 'playing'
+  const auction = room?.auction
+  const rentCharge = active ? room.rentCharge : null
+  const rentOwner = rentCharge && room?.players.find(player => player.id === rentCharge.owner)
+  const rentPayer = rentCharge && room?.players.find(player => player.id === rentCharge.payer)
+  const click = (type: Action['type']) => () => void act({ type } as Action)
+  useEffect(() => { setBid('') }, [auction?.cell, auction?.price, auction?.leader])
+  let title = 'Квартал'
+  let detail = ''
+  let actions: ReactNode
+  if (room?.status === 'lobby') {
+    title = 'Очікування гравців'
+    detail = 'Позначте готовність, коли всі приєднаються.'
+    const canStart = room.players.length >= 2 && room.players.every(player => player.ready && player.online)
+    if (self) actions = <>
+      <button className={`button ${self.ready ? 'secondary' : 'primary'}`} disabled={pending}
+        onClick={() => void act({ type: 'ready', ready: !self.ready })}><Check size={16} /> {self.ready ? 'Скасувати готовність' : 'Позначити готовність'}</button>
+      {room.host === you && <button className={`button ${self.ready ? 'primary' : 'secondary'}`} disabled={pending || !canStart}
+        onClick={click('start')}><ArrowRight size={16} /> Почати партію</button>}
+    </>
+    else detail = 'Ви спостерігаєте за кімнатою.'
+  } else if (room?.status === 'finished') {
+    title = `Переміг гравець ${winner?.name ?? '—'}`
+    detail = 'Партія завершена. Її події залишаються в журналі.'
+    actions = <button className="button secondary" onClick={() => open('victory')}><Trophy size={16} /> Підсумки партії</button>
+  } else if (active && current) {
+    title = isTurn ? 'Ваш хід' : `Хід · ${current.name}`
+    detail = 'Очікуємо на кидок кубиків.'
+    if (room.phase === 'auction' && auction) {
+      const leader = room.players.find(player => player.id === auction.leader)
+      const minBid = minimumBid(board[auction.cell], auction.price)
+      title = `Аукціон · ${board[auction.cell].name}`
+      detail = leader ? `${leader.name} лідирує зі ставкою ${money(auction.price)}.` : `Перша ставка від ${money(minBid)}.`
+      if (self && !self.bankrupt && !auction.passed.includes(self.id) && auction.leader !== self.id) {
+        actions = <><form className="bid-form" onSubmit={event => { event.preventDefault(); void act({ type: 'bid', amount: fromCrowns(Number(bid)) }) }}>
+          <input type="number" required step={crownStep} min={toCrowns(minBid)} max={toCrowns(self.cash)} placeholder={String(toCrowns(minBid))}
+            aria-label="Ставка в кронах" value={bid} onChange={event => setBid(event.target.value)} />
+          <button className="button primary" disabled={pending || self.cash < minBid}><Gavel size={16} /> Ставка</button>
+        </form><button className="button secondary" disabled={pending} onClick={click('pass')}>Пас</button></>
+      }
+    } else if (room.phase === 'draw' && room.pendingDeck !== null) {
+      detail = isTurn ? `Витягніть картку з колоди «${deckNames[room.pendingDeck]}».`
+        : `Очікуємо на картку з колоди «${deckNames[room.pendingDeck]}».`
+    } else if (room.phase === 'roulette') {
+      detail = isTurn
+        ? board[current.position].kind === 'casino' ? 'Казино дає право на одну ставку.' : 'Картка «Рулетка» дає право на одну ставку.'
+        : `${current.name} вирішує, чи робити ставку.`
+      if (isTurn) actions = <>
+        <button className="button primary" disabled={pending || self!.cash < 1} onClick={() => open(board[current.position].kind === 'casino' ? 'casino' : 'roulette')}>
+          <Target size={17} /> Відкрити рулетку
+        </button>
+        <button className="button secondary" disabled={pending} onClick={click('skipRoulette')}>Пропустити</button>
+      </>
+    } else if (room.phase === 'buy') {
+      const cell = board[current.position]
+      const shortfall = 'price' in cell ? Math.max(0, cell.price - current.cash) : 0
+      detail = `${cell.name}${isTurn && shortfall ? ' · бракує ' + money(shortfall) : ''}`
+      if (isTurn && 'price' in cell) actions = <>
+        {shortfall > 0 && <button className="button secondary" disabled={pending} onClick={() => open('mortgagePurchase')}>
+          <LockKeyhole size={16} /> Заставити компанії
+        </button>}
+        <button className="button primary" disabled={pending || shortfall > 0} onClick={click('buy')}>Купити за {money(cell.price)}</button>
+        <button className="button secondary" disabled={pending} onClick={click('decline')}>{room.rules.auctions ? <Gavel size={16} /> : null}
+          {room.rules.auctions ? 'На аукціон' : 'Відмовитись'}</button>
+      </>
+    } else if (room.phase === 'debt' && room.debt) {
+      detail = rentCharge ? 'Поповніть баланс, щоб погасити борг.' : `${room.debt.reason} · до сплати ${money(room.debt.amount)}`
+      if (isTurn) actions = <>
+        <button className="button secondary" onClick={() => open('assets')}><Building2 size={16} /> Моя власність</button>
+        <button className="button danger" disabled={pending} onClick={() => open('bankrupt')}>Оголосити банкрутство</button>
+      </>
+    } else if (room.phase === 'manage') {
+      detail = room.extra ? 'Дубль дає право кинути ще раз.' : rentCharge ? '' : board[current.position].name
+      if (isTurn) actions = <button className="button primary" disabled={pending} onClick={click('end')}>
+        {room.extra ? 'До додаткового кидка' : 'Завершити хід'} <ArrowRight size={16} /></button>
+    } else if (room.phase === 'roll') {
+      if (current.jailed) detail = 'Для виходу сплатіть збір, використайте перепустку або викиньте дубль.'
+      if (isTurn) actions = <>
+        {self?.jailed && <><button className="button secondary" disabled={pending || self.cash < 50} onClick={click('jailPay')}><LockKeyhole size={15} /> Сплатити {money(50)}</button>
+        {self.passes > 0 && <button className="button secondary" disabled={pending} onClick={click('jailCard')}><Ticket size={15} /> Перепустка</button>}</>}
+        <button className="button primary" disabled={pending} onClick={click('roll')}><Dice5 size={18} /> Кинути кубики</button>
+      </>
+    }
+    if (isTurn && room.phase !== 'auction' && room.phase !== 'draw' && room.phase !== 'roulette') actions = <>{actions}<button className="button secondary trade-button"
+      disabled={pending} onClick={() => open('trade')}><ArrowLeftRight size={16} /> Обмін</button></>
+  }
+  return <section className="control-bar" aria-label="Поточні дії">
+    <div className="control-main">
+      {winner ? <span className="trophy"><Trophy size={23} /></span> : <Dice result={room?.dice} n={room?.rollNumber} />}
+      <div className="turn-info"><h2>{title}</h2>{detail && <p>{detail}</p>}</div>
+      {active && <Timer room={room} offset={offset} />}
+    </div>
+    {rentCharge && <div className={`rent-charge${rentCharge.paid ? '' : ' rent-debt'}`} role="status">
+      <div><strong>{rentChargeLabel(rentCharge)}</strong>
+        <small>{board[rentCharge.cell].name} · {rentPayer?.name} → {rentOwner?.name}</small></div>
+      <b>{money(rentCharge.amount)}</b>
+    </div>}
+    {actions && <div className="action-group control-actions">{actions}</div>}
+  </section>
+}
+
+export default function App() {
+  const connection = useConnection()
+  const { snapshot, connected, restoring, error, setError } = connection
+  const room = snapshot?.room
+  const you = snapshot?.you ?? null
+  const self = room?.players.find(player => player.id === you)
+  const sounds = useBoardSounds(room, you)
+  const [tradeTarget, setTradeTarget] = useState<string>()
+  const [tradeDraft, setTradeDraft] = useState<Trade>()
+  const [tradeView, setTradeView] = useState<string>()
+  const [entryChoice, setMode] = useState<'create' | 'join' | 'browse' | undefined>(roomFromUrl() ? 'join' : 'browse')
+  const mode = entryChoice ?? 'create'
+  const [listed, setListed] = useState(true)
+  const [gameMode, setGameMode] = useState<Mode>(()=> {
+    const id = new URLSearchParams(location.search).get('game')
+    return id==='poker' || id==='blackjack' || id==='miner' || id==='durak' ? id : 'board'
+  })
+  const screen = useFieldScreen()
+  const pokerHand = snapshot?.poker?.hand
+  const pokerTurn = !!you && pokerHand?.seats[pokerHand.turn]?.id === you
+  const durakHand = snapshot?.durak?.hand
+  const bjHand = snapshot?.blackjack?.hand
+  useEffect(()=>{
+    const next = new URL(location.href)
+    if (gameMode !== 'board') next.searchParams.set('game',gameMode)
+    else next.searchParams.delete('game')
+    history.replaceState(null,'',next)
+  },[gameMode])
+  const [profile, setProfile] = useState<Profile>(initialProfile)
+  const [code, setCode] = useState(roomFromUrl)
+  const [spectator, setSpectator] = useState(spectatorFromUrl)
+  const [taken, setTaken] = useState<number[]>([])
+  const [panel, setPanel] = useState<Panel>()
+  const [ownerSelection, setOwnerSelection] = useState<{ room: string; player: string }>()
+  const ownerFocus = ownerSelection && room && room.code === ownerSelection.room && room.players.some(player =>
+    player.id === ownerSelection.player && !player.bankrupt) && Object.values(room.assets).some(asset =>
+    asset.owner === ownerSelection.player) ? ownerSelection.player : undefined
+  function focusOwner(player: string) {
+    if (!room) return
+    setOwnerSelection(ownerFocus === player ? undefined : { room: room.code, player })
+    if (matchMedia('(max-width: 690px)').matches) {
+      document.querySelector('.table-column')?.scrollIntoView({
+        block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+      })
+    }
+  }
+  const [cell, setCell] = useState<Cell>()
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState('')
+  const formName = useRef<HTMLFormElement>(null)
+  const previousRoom = lastSession()
+  const joining = !room && mode === 'join' && !spectator && !restoring && connected && /^[A-Z0-9]{5}$/.test(code)
+  const { rpc } = connection
+  useEffect(()=>{
+    if (connected && room?.code) void rpc('mode',gameMode).catch(()=>{})
+  },[rpc,connected,room?.code,gameMode,you])
+  useEffect(() => {
+    setTaken([])
+    if (!joining) return
+    let cancelled = false
+    const delay = setTimeout(() => {
+      rpc<number[]>('usedColors', code).then(used => {
+        if (!cancelled) setTaken(used)
+      }).catch(() => {
+        // The join request checks the colour again when the player submits.
+      })
+    }, 180)
+    return () => { cancelled = true; clearTimeout(delay) }
+  }, [joining, code, rpc])
+  const freeColor = colors.findIndex((_, index) => !taken.includes(index))
+  const entryProfile = joining && taken.includes(profile.color) && freeColor >= 0
+    ? { ...profile, color: freeColor } : profile
+  useEffect(() => {
+    function searchField(event: KeyboardEvent) {
+      if (gameMode !== 'board' || event.key !== '/' || event.ctrlKey || event.altKey || event.metaKey || event.defaultPrevented) return
+      if (event.target instanceof Element && event.target.closest('input, textarea, select, [contenteditable], dialog')) return
+      if (document.querySelector('dialog[open]')) return
+      event.preventDefault()
+      setPanel('cells')
+      setError('')
+    }
+    window.addEventListener('keydown', searchField)
+    return () => window.removeEventListener('keydown', searchField)
+  }, [setError, gameMode])
+  useEffect(() => {
+    if (!notice) return
+    const timeout = setTimeout(() => setNotice(''), 3000)
+    return () => clearTimeout(timeout)
+  }, [notice])
+  async function exitRoom(permanent: boolean) {
+    if (await run(() => connection.exit(permanent))) {
+      screen.restore()
+      setCode('')
+      setMode('browse')
+      setSpectator(false)
+      close()
+    }
+  }
+  const lastRoomCode = useRef(room?.code)
+  useEffect(() => {
+    if (lastRoomCode.current && !room) {
+      setCell(undefined)
+      setPanel(undefined)
+      setOwnerSelection(undefined)
+    }
+    lastRoomCode.current = room?.code
+  }, [room])
+  function changeProfile(next: Profile) {
+    setProfile(next)
+    localStorage.setItem('kvartal-profile', JSON.stringify(next))
+  }
+  function show(next: Panel) {
+    setCell(undefined)
+    setError('')
+    if (next === 'trade') { setTradeTarget(undefined); setTradeDraft(undefined) }
+    if (next === 'profile' && self) setProfile({ name: self.name, color: self.color, token: self.token })
+    setPanel(next)
+  }
+  function negotiate(playerId: string) {
+    const existing = room?.trades.find(trade => (trade.from === you && trade.to === playerId) || (trade.to === you && trade.from === playerId))
+    if (existing) {
+      setTradeView(existing.id)
+      show('tradeView')
+    } else {
+      show('trade')
+      setTradeTarget(playerId)
+    }
+  }
+  function counterOffer(trade: Trade) {
+    show('trade')
+    setTradeTarget(trade.from)
+    setTradeDraft(trade)
+  }
+  function inspect(next: Cell) {
+    setPanel(undefined)
+    setError('')
+    setCell(next)
+  }
+  function close() { setPanel(undefined); setCell(undefined); setError('') }
+  async function run(operation: () => Promise<unknown>) {
+    if (busy) return false
+    setError('')
+    setBusy(true)
+    try { await operation(); return true }
+    catch (failure) { setError((failure as Error).message); return false }
+    finally { setBusy(false) }
+  }
+  const act: Act = action => run(() => connection.rpc('action', action))
+  const cardAct: CardAct = action => run(() => connection.rpc('cardAction', action))
+  async function enterLobby(lobby: LobbyInfo, target: Mode, watch: boolean) {
+    if (!profile.name.trim()) {
+      formName.current?.querySelector<HTMLInputElement>('[autocomplete="nickname"]')?.focus()
+      setError('Введіть своє ім’я.')
+      return
+    }
+    if (await run(() => connection.attach('join', {
+      code: lobby.code, profile: { ...profile, name: profile.name.trim() }, spectator: watch, fromList: true,
+    }))) setGameMode(target)
+  }
+  async function resumeLobby(session: Session, target: Mode) {
+    if (await run(() => connection.resume(session))) setGameMode(target)
+  }
+  async function submit() {
+    if (mode === 'browse') return
+    const session = mode === 'join' ? savedSession(code, spectator) : undefined
+    if (session) return run(() => connection.resume(session))
+    if (!profile.name.trim()) {
+      formName.current?.querySelector<HTMLInputElement>('[autocomplete="nickname"]')?.focus()
+      setError('Введіть своє ім’я.')
+      return false
+    }
+    const data = { ...entryProfile, name: profile.name.trim() }
+    return run(() => mode === 'create' ? connection.attach('create', { ...data, listed })
+      : connection.attach('join', { code, profile: data, spectator }))
+  }
+  async function copy(text: string) {
+    try { await copyText(text); setError(''); setNotice('Скопійовано'); return true }
+    catch { show('invite'); setError('Виділіть і скопіюйте посилання вручну.'); return false }
+  }
+  async function older(channel: 'log' | 'chat', before: number) {
+    try { return await connection.rpc<(Entry | Message)[]>('history', { channel, before }) }
+    catch (failure) { setError((failure as Error).message); throw failure }
+  }
+  const lobby = room?.status === 'lobby'
+  const statusText = !room ? 'Локальна гра' : lobby ? 'Кімната очікування' : room.status === 'finished' ? 'Партію завершено' : `Раунд ${room.round}`
+  const viewedOffer = room?.trades.find(trade => trade.id === tradeView)
+  const inactive = busy || !connected
+  const sideReminders = screen.expanded && gameMode === 'board'
+  const reminders = <div className="turn-reminders">
+      {gameMode !== 'board' && room?.status === 'playing' && <button className="board-reminder" onClick={()=>setGameMode('board')}>
+        Квартал · {room.players[room.turn]?.id === you ? 'Ваш хід' : 'Ходить '+room.players[room.turn]?.name} <Timer room={room} offset={connection.clock.current}/> <ArrowRight size={16}/></button>}
+      {gameMode !== 'poker' && pokerTurn && <button className="board-reminder" onClick={()=>setGameMode('poker')}>Покер · Ваш хід <ArrowRight size={16}/></button>}
+      {gameMode !== 'durak' && you && durakHand?.seats[durakHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('durak')}>Дурень · Ваш хід <ArrowRight size={16}/></button>}
+      {gameMode !== 'blackjack' && you && bjHand?.seats[bjHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('blackjack')}>Блекджек · Ваш хід <ArrowRight size={16}/></button>}
+  </div>
+
+  return <>
+    <a className="skip-game" href="#play-area" onClick={event => {
+      event.preventDefault()
+      document.getElementById('play-area')?.focus()
+    }}>Перейти до гри</a>
+    <LogoFilters />
+    <header className={`topbar${room ? ' play-topbar' : ''}`}><div className="topbar-inner">
+      <button type="button" className="brand" onClick={() => room && show('exit')} title={room ? 'До головного меню' : 'Квартал'}>
+        <span className="brand-mark"><TramFront size={25} strokeWidth={2.2} /></span>
+        <strong>Квартал</strong>
+      </button>
+      <div className="top-actions">
+        <span className={`network ${connected ? '' : 'offline'}`} title={connected ? 'Сервер у мережі' : 'З’єднання…'}>
+          {connected ? <i /> : <WifiOff size={15} />}<span>{connected ? 'У мережі' : 'З’єднання…'}</span></span>
+        {gameMode === 'board' && <button type="button" className="directory-toggle" aria-label="Пошук по полю" aria-keyshortcuts="/" title="Пошук по полю (/)" onClick={() => show('cells')}>
+          <Search size={18} /><span>Пошук по полю</span><kbd>/</kbd>
+        </button>}
+        {room && room.host===you && <button className="host-toggle" aria-label="Підказка хосту · Radmin VPN" title="Підказка хосту · Radmin VPN" onClick={()=>show('invite')}>
+          <Link2 size={17}/><span>Підказка хосту</span>
+        </button>}
+        <ThemePicker />
+        <button type="button" className="icon-button sound-toggle" aria-label={sounds.enabled ? 'Вимкнути звуки' : 'Увімкнути звуки'}
+          aria-pressed={sounds.enabled} title={sounds.enabled ? 'Вимкнути звуки' : 'Увімкнути звуки'} onClick={sounds.toggle}>
+          {sounds.enabled ? <Volume2 size={19} /> : <VolumeX size={19} />}
+        </button>
+        <button type="button" className="icon-button header-help" onClick={() => show('help')} aria-label="Допомога" title="Правила гри"><CircleHelp size={20} /></button>
+        <button type="button" className="icon-button field-screen" aria-label={screen.label} title={screen.label}
+          onClick={screen.toggle} aria-pressed={screen.expanded}>
+          {screen.expanded ? <Minimize2 size={19}/> : <Maximize2 size={19}/>}<span>{screen.label}</span>
+        </button>
+        {room && <button type="button" className="icon-button exit-game" onClick={() => show('exit')} aria-label="Вийти з гри" title="Вийти з гри">
+          <LogOut size={19}/><span>Вийти</span>
+        </button>}
+      </div>
+    </div></header>
+
+    <main id="play-area" tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}`}>
+      {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
+        <span>Сайт відкрився, але гра не підключилась. <a style={{color:'inherit'}} href={'/check.html'+location.search}>Перевірити зв’язок із хостом</a></span></div>}
+      {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
+      <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
+        turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
+      {!sideReminders && reminders}
+      {room && gameMode !== 'board' ?
+        <Arcade key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances}
+          durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
+          pending={inactive} act={cardAct} invite={()=>show('invite')} error={error} clear={()=>setError('')}/> :
+      <div className="layout">
+        <div className={`table-column${room ? ' in-room' : ''}`}>
+          {gameMode !== 'board' ? <Preview mode={gameMode} help={()=>show('help')}/> : <GameBoard key={room?.code} room={room} you={you} ownerFocus={ownerFocus} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => {
+            const deck = tile.kind === 'chance' ? 0 : tile.kind === 'civic' ? 1 : null
+            if (!inactive && deck !== null && room?.phase === 'draw' && room.pendingDeck === deck && room.players[room.turn]?.id === you) {
+              void act({ type: 'draw', deck })
+            } else if (tile.kind === 'casino' && room) show('casino')
+            else inspect(tile)
+          }}>
+            {room && <>
+              <div className="board-console-head">
+                <div className="console-brand"><Flag size={18} /><strong>{statusText}</strong></div>
+                {room.status === 'playing' && self && !self.bankrupt && <button className="balance-link" type="button"
+                  onClick={() => show('assets')} aria-label={`Моя власність. Баланс ${money(self.cash)}`} title="Моя власність">
+                  <Building2 size={16} /> {money(self.cash)}
+                </button>}
+                <button type="button" className="room-chip" onClick={() => void copy(room.code)} aria-label={`Скопіювати код кімнати ${room.code}`}>
+                  <b>{room.code}</b><Copy size={14} />
+                </button>
+              </div>
+              {!lobby && <DeckShelf room={room} you={you} act={act} inactive={inactive} inspect={() => show('card')} />}
+              <ActionBar room={room} you={you} act={act} pending={inactive} open={show} offset={connection.clock.current} />
+              <Activity room={room} connected={connected}
+                send={text => run(() => connection.rpc('chat', text))} history={older} />
+            </>}
+          </GameBoard>}
+        </div>
+        <aside className="sidebar">
+          {sideReminders && reminders}
+          {!room ? <>
+            <section className="panel entry-panel">
+              <h1>{mode === 'create' ? 'Нова партія' : mode === 'browse' ? 'Виберіть лобі' : 'Вхід за кодом'}</h1>
+              {gameMode !== 'miner' ? <SessionHints /> : <div className="mini-features"><span><UserRound size={15}/> Гра на фішки</span></div>}
+              <div className="entry-tabs" aria-label="Дія з кімнатою">
+                <button type="button" aria-pressed={mode === 'create'} onClick={() => { setMode('create'); setError('') }}><Plus size={15} /> Створити</button>
+                <button type="button" aria-pressed={mode === 'browse'} aria-label="Лобі" onClick={() => { setMode('browse'); setError('') }}>
+                  <Users size={15} /> Лобі {!!connection.lobbies?.length && <span className="lobby-count">{connection.lobbies.length}</span>}
+                </button>
+                <button type="button" aria-pressed={mode === 'join'} onClick={() => { setMode('join'); setError('') }}><Link2 size={15} /> За кодом</button>
+              </div>
+              <form ref={formName} onSubmit={event => { event.preventDefault(); void submit() }}>
+                {mode === 'join' && <label className="field">Код кімнати<input placeholder="Наприклад, K7M4Q" maxLength={5}
+                  autoComplete="off" value={code} required pattern="[A-Z0-9]{5}"
+                  onChange={event => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>}
+                <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || (mode === 'join' && !spectator)} />
+                {mode === 'create' && <label className="check-line listing-choice">
+                  <input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />
+                  Показувати в списку лобі
+                </label>}
+                {mode === 'join' && <label className="check-line"><input type="checkbox" checked={spectator}
+                  onChange={event => setSpectator(event.target.checked)} /><Eye size={15} /> Увійти як глядач</label>}
+                {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
+                {mode === 'browse' ? <LobbyDirectory rooms={connection.lobbies} gameMode={gameMode}
+                  disabled={inactive || restoring} join={enterLobby} resume={resumeLobby} /> :
+                <button className="button primary entry-submit" disabled={inactive || restoring}>
+                  {restoring ? 'Відновлюємо сесію…' : mode === 'create' ? 'Створити кімнату' : 'Увійти до кімнати'} <ArrowRight size={18} />
+                </button>}
+              </form>
+              {previousRoom && mode !== 'browse' && <button type="button" className="text-button resume-link" disabled={inactive || restoring}
+                onClick={() => void run(() => connection.resume(previousRoom))}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button>}
+            </section>
+            {gameMode === 'board' && <button className="guide-link" type="button" onClick={() => show('help')}>
+              <CircleHelp size={19} /> Як грати в «Квартал» <ArrowUpRight size={16} />
+            </button>}
+          </> : <>
+            <Players room={room} you={you} act={act} pending={inactive} negotiate={negotiate} owned={() => show('assets')}
+              ownerFocus={ownerFocus} focusOwner={focusOwner} />
+            <section className="panel room-panel">
+              <div className="panel-head"><h2><Link2 size={19} /> Кімната</h2><span className="room-code">{room.code}</span></div>
+              <div className="room-buttons">
+                <button type="button" className="button secondary" onClick={() => show('invite')}><Link2 size={16} /> Запросити друзів</button>
+                {lobby && self && <button type="button" className="icon-button" aria-label="Мій профіль" title="Мій профіль"
+                  onClick={() => show('profile')}><UserRound size={18} /></button>}
+                {lobby && room.host === you && <button type="button" className="icon-button" aria-label="Налаштування правил" title="Налаштування правил"
+                  onClick={() => show('rules')}><Settings2 size={19} /></button>}
+              </div>
+              {lobby && <p>{!self ? 'Ви в режимі спостерігача.' : 'Для старту потрібно щонайменше двоє готових гравців.'}</p>}
+            </section>
+            {room.trades.filter(trade => trade.from === you || trade.to === you).map(trade =>
+              <TradeNotice key={trade.id} room={room} trade={trade} you={you} pending={inactive} act={act} counter={() => counterOffer(trade)} />)}
+            {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
+          </>}
+        </aside>
+      </div>
+      }
+    </main>
+
+    {(panel || cell) && <Modal key={cell?.id ?? panel} close={close} title={cell ? 'Картка клітинки' : ({
+      help: 'Правила гри', rules: 'Налаштування правил', profile: 'Мій профіль', trade: tradeDraft ? 'Зустрічна пропозиція' : 'Обмін', tradeView: 'Умови обміну', victory: 'Підсумки партії',
+      assets: 'Моя власність', invite: 'Запросити друзів', bankrupt: 'Банкрутство', exit: 'Вийти з гри', leave: 'Залишити кімнату?', cells: 'Клітинки поля', roulette: 'Рулетка', casino: 'Казино', card: 'Картка події', mortgagePurchase: 'Застава для купівлі',
+    } as const)[panel!]}>
+      {cell && <PropertyCard cell={cell} room={room} you={you} act={act} pending={inactive} />}
+      {panel === 'mortgagePurchase' && room && <MortgagePurchase room={room} you={you} act={act}
+        pending={inactive} owned={() => show('assets')} close={close} />}
+      {panel === 'victory' && room && <VictorySummary room={room} />}
+      {(panel === 'roulette' || panel === 'casino') && room && <Roulette room={room} you={you} act={act} inactive={inactive} />}
+      {panel === 'card' && room && <CardDetail room={room} />}
+      {panel === 'help' && (gameMode === 'board' ? <RulesContent rules={room?.rules} /> : <ArcadeRules mode={gameMode}/>)}
+      {panel === 'rules' && room && <RulesForm rules={room.rules} save={async rules => {
+        const ok = await act({ type: 'rules', rules })
+        if (ok) close()
+        return ok
+      }} />}
+      {panel === 'profile' && room && <form className="profile-form" onSubmit={async event => {
+        event.preventDefault()
+        if (await act({ type: 'profile', profile })) close()
+      }}><ProfileFields profile={profile} change={changeProfile} used={room.players.filter(player => player.id !== you).map(player => player.color)} />
+      <button className="button primary" disabled={inactive}><Check size={17} /> Зберегти профіль</button></form>}
+      {panel === 'tradeView' && room && (viewedOffer ? <TradeNotice room={room} trade={viewedOffer} you={you} pending={inactive}
+        act={async action => { const ok = await act(action); if (ok) close(); return ok }} counter={() => counterOffer(viewedOffer)} />
+        : <p>Цю пропозицію вже змінено або закрито.</p>)}
+      {panel === 'trade' && room && you && <TradeForm key={tradeDraft?.id ?? tradeTarget ?? 'new'}
+        room={room} you={you} pending={inactive} targetId={tradeTarget} counter={tradeDraft} send={async action => {
+        const ok = await act(action)
+        if (ok) close()
+        return ok
+      }} />}
+      {(panel === 'cells' || panel === 'assets') && <CellDirectory room={room} you={you} ownOnly={panel === 'assets'}
+        act={act} pending={inactive} clearError={() => setError('')} />}
+      {panel === 'invite' && room && <>
+        {room.host === you && room.status !== 'finished' && <label className="check-line listing-choice">
+          <input type="checkbox" checked={!!room.listed} disabled={inactive}
+            onChange={event => void run(() => rpc('listing', event.target.checked))}/>
+          Показувати в списку лобі
+        </label>}
+        <Invite code={room.code} game={gameMode} host={room.host===you} connected={connected} copy={copy}/>
+      </>}
+      {panel === 'bankrupt' && <><p>Ви передасте активи кредитору або банку й завершите участь у цій партії.</p>
+        <button className="button danger" disabled={inactive} onClick={async () => { if (await act({ type: 'bankrupt' })) close() }}>Підтвердити банкрутство</button></>}
+      {panel === 'exit' && room && <>
+        <p>{self ? 'У меню ви зможете повернутися за це місце. Поки вас немає, гра триває.' : 'Ви зможете повернутися до перегляду з меню.'}</p>
+        <div className="action-group">
+          <button className="button primary" disabled={inactive} onClick={() => void exitRoom(false)}>До меню</button>
+          <button className="button secondary" disabled={inactive} onClick={() => self ? show('leave') : void exitRoom(true)}>
+            {self ? 'Залишити кімнату' : 'Завершити перегляд'}
+          </button>
+        </div></>}
+      {panel === 'leave' && room && self && <>
+        <p>Ви втратите місце й фішки в усіх режимах цієї кімнати. Повернутися за це місце буде неможливо.</p>
+        {room.status === 'playing' && !self.bankrupt && <p>Ви вибудете з «Кварталу». Майно отримає банк або ваш кредитор.</p>}
+        {room.host === you && room.players.some(p => p.id !== you && !p.withdrawn) && <p>Інший гравець стане організатором.</p>}
+        <div className="action-group">
+          <button className="button secondary" disabled={busy} onClick={close}>Залишитися</button>
+          <button className="button danger" disabled={inactive} onClick={() => void exitRoom(true)}>Вийти остаточно</button>
+        </div></>}
+      {error && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
+    </Modal>}
+    {notice && <div className="toast" role="status"><Check size={17} /> {notice}</div>}
+  </>
+}
