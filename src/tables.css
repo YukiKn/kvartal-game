@@ -7,7 +7,11 @@
     repeating-linear-gradient(-42deg,#001f2817 0, transparent 1px 4px),
     radial-gradient(ellipse at 50% 38%,var(--cloth-light),var(--cloth-dark) 86%);
 }
-.felt-durak { --cloth-light:#345b7e; --cloth-dark:#10253d; }
+.felt-durak { --cloth-light:#213b50; --cloth-dark:#132b3d; }
+.durak-layout .felt-durak {background:radial-gradient(ellipse at 50% 32%,#20394b 0,#172d3d 58%,#112432 100%);
+  box-shadow:inset 0 0 0 1px #d8c29b20,inset 0 -24px 52px #07172458;}
+.durak-layout .felt-durak::before {inset:9px;border-color:#d2bf9b3b;border-radius:11px;}
+.durak-layout .felt-durak::after {inset:13px;border-color:#d2bf9b1f;border-radius:8px;}
 .felt-blackjack { --cloth-light:#9d4642; --cloth-dark:#481c29; }
 .felt:is(.felt-blackjack,.felt-durak) p { color:#fff3de; }
 .felt-blackjack::before,.felt-blackjack::after { border-radius:52px 52px 42% 42% / 52px 52px 25% 25%; }

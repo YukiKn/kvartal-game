@@ -112,8 +112,10 @@ function move(room:RoomState,h:DurakHand,a:Exclude<Extract<DurakAction,{revision
       if (a.type==='transfer') {
         ensure(h.mode==='transfer','Переведення вимкнене в налаштуваннях.')
         ensure(matches(card,h.piles),'Для переведення потрібна карта того ж рангу.')
-        const target=next(h,h.defender+1)
-        ensure(target!==h.attacker && h.seats[target].hand.length>=h.piles.length+1,'Наступному гравцю бракує карт для переведення.')
+        const target=order(h,h.defender+1).find(i=>i!==h.defender && h.seats[i].hand.length>0)
+        ensure(target!==undefined,'Немає гравця для переведення атаки.')
+        const cardsToDefend=h.piles.filter(pair=>pair.length===1).length+1
+        ensure(h.seats[target].hand.length>=cardsToDefend,`Наступному гравцю потрібно щонайменше ${cardsToDefend} карт для переведення.`)
         p.hand.splice(a.index,1)
         h.piles.push([card])
         h.attacker=h.defender

@@ -15,7 +15,7 @@ const inviteSchema = z.object({ code: z.string().regex(/^[A-Z0-9]{5}$/), game: z
 const adminLoginSchema = z.object({ username: z.string().trim().min(3).max(32), password: z.string().min(1).max(128) }).strict()
 
 export type AuthRole = 'user' | 'admin'
-export type AuthUser = { id: string; email: string | null; username: string | null; role: AuthRole }
+export type AuthUser = { id: string; email: string | null; username: string | null; role: AuthRole; usernameChangeAvailable: boolean }
 export type PlayerAccount = { id?: string; username?: string | null; role?: string } | null | undefined
 export type FirebaseIdentity = { uid: string; email: string; emailVerified: boolean }
 type QueryResult = { rows: any[]; rowCount?: number | null }
@@ -141,6 +141,7 @@ export async function initializeAuthDatabase(db: AuthDatabase, adminUsername?: s
       username TEXT UNIQUE,
       password_hash TEXT,
       role TEXT NOT NULL CHECK (role IN ('user', 'admin')),
+      username_changes INTEGER NOT NULL DEFAULT 0 CHECK (username_changes BETWEEN 0 AND 1),
       email_verified_at TIMESTAMPTZ,
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -160,6 +161,7 @@ export async function initializeAuthDatabase(db: AuthDatabase, adminUsername?: s
     );
     CREATE INDEX IF NOT EXISTS kvartal_auth_sessions_expiry ON kvartal_auth_sessions(expires_at);
     ALTER TABLE kvartal_auth_users ALTER COLUMN password_hash DROP NOT NULL;
+    ALTER TABLE kvartal_auth_users ADD COLUMN IF NOT EXISTS username_changes INTEGER NOT NULL DEFAULT 0;
     CREATE UNIQUE INDEX IF NOT EXISTS kvartal_auth_username_casefold ON kvartal_auth_users (lower(username)) WHERE username IS NOT NULL;
     CREATE TABLE IF NOT EXISTS kvartal_auth_friendships (
       user_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
@@ -259,13 +261,13 @@ function validateOrigin(request: Request, response: Response, next: express.Next
   next()
 }
 
-function publicUser(row: { id: string; email: string | null; username: string | null; role: AuthRole }): AuthUser {
-  return { id: row.id, email: row.email, username: row.username, role: row.role }
+function publicUser(row: { id: string; email: string | null; username: string | null; role: AuthRole; username_changes?: number }): AuthUser {
+  return { id: row.id, email: row.email, username: row.username, role: row.role, usernameChangeAvailable: Number(row.username_changes ?? 0) < 1 }
 }
 
 export async function userForSessionToken(db: AuthDatabase | null, token: string, ready: () => boolean | Promise<boolean>) {
   if (!db || !token || !await ready()) return null
-  const result = await db.query(`SELECT u.id,u.email,u.username,u.role FROM kvartal_auth_sessions s
+  const result = await db.query(`SELECT u.id,u.email,u.username,u.role,u.username_changes FROM kvartal_auth_sessions s
     JOIN kvartal_auth_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()`, [hashToken(token)])
   return result.rows[0] ? publicUser(result.rows[0]) : null
 }
@@ -303,7 +305,7 @@ export function createAuthRouter(options: AuthOptions) {
     try {
       const token = cookieToken(request)
       if (!token) { response.set('Cache-Control', 'no-store').json({ user: null }); return }
-      const result = await db.query(`SELECT u.id, u.email, u.username, u.role
+      const result = await db.query(`SELECT u.id, u.email, u.username, u.role, u.username_changes
         FROM kvartal_auth_sessions s JOIN kvartal_auth_users u ON u.id = s.user_id
         WHERE s.token_hash = $1 AND s.expires_at > NOW()`, [hashToken(token)])
       response.set('Cache-Control', 'no-store').json({ user: result.rows[0] ? publicUser(result.rows[0]) : null })
@@ -323,7 +325,7 @@ export function createAuthRouter(options: AuthOptions) {
         email_verified_at = CASE WHEN $4 THEN COALESCE(kvartal_auth_users.email_verified_at, NOW()) ELSE kvartal_auth_users.email_verified_at END,
         updated_at = NOW()
       WHERE kvartal_auth_users.role = 'user'
-      RETURNING id, email, username, role
+      RETURNING id, email, username, role, username_changes
     `, [identity.uid, emailKey(identity.email), username ?? null, verified])
     if (result.rows[0]) return result.rows[0]
     const existing = await db!.query('SELECT id FROM kvartal_auth_users WHERE email = $1 LIMIT 1', [emailKey(identity.email)])
@@ -408,10 +410,13 @@ export function createAuthRouter(options: AuthOptions) {
     if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
     const parsed = usernameSchema.safeParse(request.body)
     if (!parsed.success) { response.status(400).json({ error: 'Нікнейм має містити 3–20 літер, цифр, дефісів або підкреслень.' }); return }
+    if (user.username === parsed.data.username) { response.set('Cache-Control','no-store').json({ user }); return }
+    if (user.username && !user.usernameChangeAvailable) { response.status(409).json({ error: 'Нікнейм можна змінити лише один раз.' }); return }
     try {
-      const result = await db.query(`UPDATE kvartal_auth_users SET username=$1,updated_at=NOW()
-        WHERE id=$2 AND role='user' RETURNING id,email,username,role`, [parsed.data.username, user.id])
-      if (!result.rows[0]) { response.status(404).json({ error: 'Обліковий запис не знайдено.' }); return }
+      const result = await db.query(`UPDATE kvartal_auth_users SET username=$1,
+          username_changes=username_changes+CASE WHEN username IS NULL THEN 0 ELSE 1 END,updated_at=NOW()
+        WHERE id=$2 AND role='user' AND (username IS NULL OR username_changes<1) RETURNING id,email,username,role,username_changes`, [parsed.data.username, user.id])
+      if (!result.rows[0]) { response.status(409).json({ error: 'Нікнейм уже змінено. Залишити можна лише новий.' }); return }
       response.set('Cache-Control','no-store').json({ user: publicUser(result.rows[0]) })
     } catch (failure) {
       if (failure && typeof failure === 'object' && 'code' in failure && failure.code === '23505') {
@@ -599,7 +604,7 @@ export function createAuthRouter(options: AuthOptions) {
     if (!db || !await options.ready()) { response.status(503).json({ error: 'Панель тимчасово недоступна.' }); return }
     try {
       const token = cookieToken(request)
-      const session = token ? await db.query(`SELECT u.id, u.email, u.username, u.role FROM kvartal_auth_sessions s
+      const session = token ? await db.query(`SELECT u.id, u.email, u.username, u.role, u.username_changes FROM kvartal_auth_sessions s
         JOIN kvartal_auth_users u ON u.id = s.user_id WHERE s.token_hash = $1 AND s.expires_at > NOW()`, [hashToken(token)]) : { rows: [] }
       if (session.rows[0]?.role !== 'admin') { response.status(403).json({ error: 'Потрібен доступ адміністратора.' }); return }
       const stats = await db.query(`SELECT COUNT(*)::int AS users, COUNT(*) FILTER (WHERE email_verified_at IS NOT NULL AND role = 'user')::int AS verified

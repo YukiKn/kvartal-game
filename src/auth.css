@@ -63,6 +63,14 @@
 .auth-account-copy { display: grid; gap: 3px; min-width: 0; }
 .auth-account-copy strong { font-size: 13px; }
 .auth-account-copy span { max-width: 250px; overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
+.auth-section-tabs {width:100%;display:grid;grid-template-columns:1fr 1fr;gap:5px;order:3;padding:4px;border:1px solid var(--edge);border-radius:11px;background:var(--surface-2)}
+.auth-section-tabs button {position:relative;min-height:38px;display:flex;align-items:center;justify-content:center;gap:7px;border:0;border-radius:8px;background:transparent;color:var(--muted);font-size:12px;font-weight:740}
+.auth-section-tabs button[aria-pressed="true"] {background:var(--surface);color:var(--ink);box-shadow:0 1px 4px #0002}
+.auth-section-tabs button i {min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;border-radius:20px;background:#a74a42;color:white;font-size:9px;font-style:normal}
+.auth-username-locked {display:grid;gap:5px;padding:10px 11px;border:1px solid var(--edge);border-radius:9px;background:var(--surface)}
+.auth-username-locked span {color:var(--muted);font-size:11px;font-weight:700}
+.auth-username-locked strong {font-size:14px}
+.auth-username-locked small {color:var(--muted);font-size:10px;font-weight:500}
 .auth-role { margin-left: auto; padding: 5px 7px; border: 1px solid #97784a; border-radius: 6px; color: #ffdda0; font-size: 9px; font-weight: 850; letter-spacing: .1em; }
 .auth-admin-stats { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 5px; }
 .auth-admin-stats > div { display: grid; gap: 3px; padding: 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface-2); }
@@ -78,6 +86,9 @@
 .auth-stat-grid>div small,.auth-stat-grid>p {color:var(--muted);font-size:11px}
 .auth-stat-grid>p {grid-column:1/-1;margin:0;padding:12px;border:1px dashed var(--edge);border-radius:9px}
 .auth-social {width:100%;display:grid;gap:7px;margin-top:4px}
+.auth-notifications {width:100%;display:grid;gap:14px;margin-top:5px}
+.auth-notifications .auth-social {margin-top:0}
+.auth-notification-empty {margin:0;padding:11px;border:1px dashed var(--edge);border-radius:9px;color:var(--muted);font-size:12px}
 .auth-social>header {display:flex;align-items:center;gap:8px}
 .auth-social>header h3 {margin:0;font:700 15px var(--display)}
 .auth-social>header>span {padding:2px 7px;border-radius:20px;background:var(--surface-2);color:var(--muted);font-size:11px}
@@ -120,6 +131,17 @@
 [data-theme="light"] .auth-feedback.success { background: #e7f3e8; color: #21573b; }
 [data-theme="light"] .auth-account-icon { background: #e0f0e5; color: #275640; }
 [data-theme="light"] .auth-role { color: #6d4c13; background: #fff5df; }
+[data-theme="light"] .auth-section-tabs {background:#eef0e9}
+.notification-toast {position:fixed;right:16px;top:clamp(92px,32vh,300px);z-index:60;width:min(360px,calc(100vw - 28px));display:grid;grid-template-columns:22px minmax(0,1fr) 16px;align-items:start;gap:10px;padding:14px;border:1px solid #6d9a83;border-radius:12px;background:#1b342e;color:#f1f2e9;text-align:left;box-shadow:0 12px 34px #0005;animation:notification-arrive .22s ease-out}
+.notification-toast>svg:first-child {color:#d8ba72;margin-top:2px}
+.notification-toast>svg:last-child {color:#b9c8bf}
+.notification-toast span {display:grid;gap:4px;font-size:12px;font-weight:740;line-height:1.45}
+.notification-toast small {color:#b4c9bd;font-size:10px;font-weight:520}
+.notification-toast:hover {border-color:#d6b96e;background:#243c34}
+@keyframes notification-arrive {from {opacity:0;translate:12px 0}to {opacity:1;translate:0 0}}
+@media(max-width:600px) {
+  .notification-toast {top:auto;right:12px;bottom:max(14px,env(safe-area-inset-bottom));width:calc(100vw - 24px)}
+}
 
 .notification-trigger { position:relative;width:40px;height:40px;min-width:40px;display:grid;place-items:center;padding:0;border:1px solid var(--edge);border-radius:9px;background:var(--surface);color:var(--ink); }
 .notification-trigger:hover { border-color:var(--gold);background:var(--surface-2); }

@@ -1,5 +1,19 @@
 import type { PlayingCard } from './protocol.ts'
 
+export type DurakHandOrder = 'suit' | 'rank' | 'dealt'
+
+export function orderDurakHand(cards: readonly PlayingCard[], trump: PlayingCard['suit'], order: DurakHandOrder = 'suit') {
+  const suits: PlayingCard['suit'][] = ['♠', '♥', '♦', '♣']
+  return cards.map((card, index) => ({ card, index })).sort((a, b) => {
+    if (order === 'dealt') return a.index - b.index
+    const aTrump = a.card.suit === trump
+    const bTrump = b.card.suit === trump
+    if (aTrump !== bTrump) return Number(aTrump) - Number(bTrump)
+    if (order === 'rank') return a.card.rank - b.card.rank || suits.indexOf(a.card.suit) - suits.indexOf(b.card.suit)
+    return suits.indexOf(a.card.suit) - suits.indexOf(b.card.suit) || a.card.rank - b.card.rank
+  })
+}
+
 export const pokerNames = ['Старша карта', 'Пара', 'Дві пари', 'Трійка', 'Стріт', 'Флеш', 'Фул-хаус', 'Каре', 'Стріт-флеш', 'Роял-флеш']
 
 export function blackjackValue(cards: PlayingCard[]) {

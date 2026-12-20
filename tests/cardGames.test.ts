@@ -1,6 +1,6 @@
 import { durakAction, durakTick, durakView } from '../server/durak.ts'
 import { possibleRanks, madeCards } from '../shared/poker.ts'
-import { beats } from '../shared/cards.ts'
+import { beats, orderDurakHand } from '../shared/cards.ts'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
@@ -180,6 +180,30 @@ test('дурень · вибір колоди, перевідний режим �
   assert.ok(h.cheatBlocked?.includes(ids[0]))
   assert.ok(h.seats[0].hand.includes(invalid))
   assert.throws(()=>durakAction(room,ids[0],{type:'cheat',revision:h.revision,index:0},online,4),/викрили/)
+})
+test('дурень · сортування руки лишає козирі останніми й переведення враховує лише непобиті атаки',()=>{
+  const hand=[c(12,'♠'),c(9,'♥'),c(6,'♣'),c(8,'♥'),c(7,'♠'),c(10,'♦')]
+  assert.deepEqual(orderDurakHand(hand,'♠').map(item=>item.card),[c(8,'♥'),c(9,'♥'),c(10,'♦'),c(6,'♣'),c(7,'♠'),c(12,'♠')])
+  assert.deepEqual(orderDurakHand(hand,'♠','rank').map(item=>item.card),[c(6,'♣'),c(8,'♥'),c(9,'♥'),c(10,'♦'),c(7,'♠'),c(12,'♠')])
+  assert.deepEqual(orderDurakHand(hand,'♠','dealt').map(item=>item.index),[0,1,2,3,4,5])
+
+  const {room,h,ids,online}=startDurak(3,{durakMode:'transfer'})
+  h.attacker=0;h.defender=1;h.turn=1;h.limit=6
+  h.piles=[[c(7,'♠'),c(8,'♠')],[c(10,'♦')]]
+  h.seats[0].hand=[c(6,'♣'),c(9,'♣'),c(11,'♣')]
+  h.seats[1].hand=[c(10,'♥'),c(13,'♣')]
+  h.seats[2].hand=[c(4,'♣'),c(5,'♦')]
+  durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1)
+  assert.equal(h.defender,2)
+  assert.equal(h.seats[2].hand.length,2)
+  assert.equal(h.piles.length,3)
+
+  const two=startDurak(2,{durakMode:'transfer'})
+  two.h.attacker=0;two.h.defender=1;two.h.turn=1;two.h.limit=6;two.h.piles=[[c(9,'♠')]]
+  two.h.seats[0].hand=[c(9,'♦'),c(11,'♣')]
+  two.h.seats[1].hand=[c(9,'♥'),c(12,'♣')]
+  durakAction(two.room,two.ids[1],{type:'transfer',revision:two.h.revision,index:0},two.online,2)
+  assert.equal(two.h.defender,0)
 })
 test('дурень утрьох · підкидання, приватні руки, відбій і таймер',()=>{
   const {room,ids,h,online,act}=startDurak(3)

@@ -59,13 +59,13 @@ class MemoryAuthDatabase implements AuthDatabase {
       const previousEmail = this.usersByEmail.get(email)
       if ((previousEmail && previousEmail.id !== id) || (previous && previous.role !== 'user') ||
         [...this.users.values()].some(item=>item.id!==id && item.username?.toLowerCase()===String(username).toLowerCase())) return { rows: [] }
-      const user = previous ?? { id, email, username: null, password_hash: null, role: 'user', email_verified_at: null }
+      const user = previous ?? { id, email, username: null, password_hash: null, role: 'user', username_changes: 0, email_verified_at: null }
       user.email = email
       user.username = user.username ?? username
       if (verified) user.email_verified_at = user.email_verified_at ?? new Date()
       this.users.set(id, user)
       this.usersByEmail.set(email, user)
-      return { rows: [{ id: user.id, email: user.email, username: user.username, role: user.role }] }
+      return { rows: [{ id: user.id, email: user.email, username: user.username, role: user.role, username_changes: user.username_changes ?? 0 }] }
     }
     if (text.startsWith('SELECT id FROM kvartal_auth_users WHERE email')) {
       const user = this.usersByEmail.get(values[0])
@@ -83,10 +83,17 @@ class MemoryAuthDatabase implements AuthDatabase {
       this.sessions.set(values[0], { userId: values[1], expiresAt: Date.now() + Number(values[2]) * 3_600_000 })
       return { rows: [] }
     }
-    if (text.startsWith('SELECT u.id,u.email,u.username,u.role FROM kvartal_auth_sessions') || text.startsWith('SELECT u.id, u.email, u.username, u.role FROM kvartal_auth_sessions')) {
+    if ((text.startsWith('SELECT u.id,u.email,u.username,u.role') || text.startsWith('SELECT u.id, u.email, u.username, u.role')) && text.includes('FROM kvartal_auth_sessions')) {
       const session = this.sessions.get(values[0])
       const user = session && session.expiresAt > Date.now() ? this.users.get(session.userId) : null
-      return { rows: user ? [{ id: user.id, email: user.email, username: user.username, role: user.role }] : [] }
+      return { rows: user ? [{ id: user.id, email: user.email, username: user.username, role: user.role, username_changes: user.username_changes ?? 0 }] : [] }
+    }
+    if (text.startsWith('UPDATE kvartal_auth_users SET username=$1, username_changes=')) {
+      const user=this.users.get(values[1])
+      if(!user || (user.username && Number(user.username_changes??0)>=1)) return {rows:[]}
+      if(user.username) user.username_changes=Number(user.username_changes??0)+1
+      user.username=values[0]
+      return {rows:[{id:user.id,email:user.email,username:user.username,role:user.role,username_changes:user.username_changes??0}]}
     }
     if (text.startsWith('SELECT game,played,wins FROM kvartal_auth_game_stats')) return { rows: [] }
     if (text.startsWith('SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships')) return { rows: [] }
@@ -159,7 +166,14 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
   assert.ok(token)
 
   const me = await fetch(`${base}/me`, { headers: { Cookie: `kvartal_auth=${token}` } })
-  assert.deepEqual(await me.json(), { user: { id: 'firebase-user-1', email: 'player@example.com', username: 'PlayerOne', role: 'user' } })
+  assert.deepEqual(await me.json(), { user: { id: 'firebase-user-1', email: 'player@example.com', username: 'PlayerOne', role: 'user', usernameChangeAvailable: true } })
+  const rename = await fetch(`${base}/profile`, { method:'PUT', headers:{'Content-Type':'application/json',Origin:`http://127.0.0.1:${address.port}`,Cookie:`kvartal_auth=${token}`}, body:JSON.stringify({username:'PlayerTwo'}) })
+  assert.equal(rename.status,200)
+  assert.deepEqual((await rename.json() as any).user,{id:'firebase-user-1',email:'player@example.com',username:'PlayerTwo',role:'user',usernameChangeAvailable:false})
+  const renameAgain = await fetch(`${base}/profile`, { method:'PUT', headers:{'Content-Type':'application/json',Origin:`http://127.0.0.1:${address.port}`,Cookie:`kvartal_auth=${token}`}, body:JSON.stringify({username:'PlayerThree'}) })
+  assert.equal(renameAgain.status,409)
+  const keepName = await fetch(`${base}/profile`, { method:'PUT', headers:{'Content-Type':'application/json',Origin:`http://127.0.0.1:${address.port}`,Cookie:`kvartal_auth=${token}`}, body:JSON.stringify({username:'PlayerTwo'}) })
+  assert.equal(keepName.status,200)
   const social = await fetch(`${base}/social`, { headers: { Cookie: `kvartal_auth=${token}` } })
   assert.equal(social.status, 200)
   assert.deepEqual((await social.json() as any).stats, [])
