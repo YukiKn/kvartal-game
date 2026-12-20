@@ -129,10 +129,10 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
   .chat-remove {height:38px;width:34px}
 }
 
-.sidebar .home-chat {padding:13px 14px 14px;gap:10px}
+.home-chat.panel {display:flex;flex-direction:column;min-width:0;padding:13px 14px 14px;gap:10px}
 .home-chat .panel-head {border-bottom:1px solid var(--edge);padding:0 0 11px}
 .home-chat .panel-head h2 {font-size:16px}
-.home-chat .chat-stream {height:clamp(168px,26dvh,264px);padding:0 3px 0 0;overscroll-behavior:auto}
+.home-chat .chat-stream {flex:1;min-height:0;height:auto;padding:0 3px 0 0;overscroll-behavior:auto}
 .home-chat .chat-date {padding:3px 0 6px;display:flex;align-items:center;gap:10px;justify-content:center}
 .home-chat .chat-post {padding:3px 0 9px 41px}
 .home-chat .chat-author .member-icon {width:33px;height:33px;top:6px}
@@ -155,6 +155,5 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
   .sticker-picker button:is(:hover,:focus-visible) .chat-sticker {transform:rotate(5deg) scale(1.07)}
 }
 @media(max-width:700px){
-  .entry-workspace .sidebar .home-chat {margin-top:8px}
   .chat-composer input {font-size:16px}
 }

@@ -63,3 +63,46 @@
   .lobby-action b { font-size: 12px; }
   .lobby-search { gap: 6px; padding-inline: 7px; }
 }
+
+/* Початковий екран із чатом */
+.entry-workspace .layout:has(> .home-chat) {align-items:start}
+.home-chat {height:min(100dvh - 118px,clamp(264px,36dvh,330px));order:-2}
+@media (min-width:691px) {
+  .entry-workspace .layout:has(> .home-chat) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+  }
+  .home-chat {order:0;height:min(415px,100dvh - 122px);min-height:200px}
+  .entry-workspace .home-chat + .table-column {
+    order:1;grid-column:1/-1;width:min(100%,720px);justify-self:center;
+  }
+}
+@media (min-width:1051px) {
+  .topbar:not(.play-topbar):has(+ .entry-workspace .home-chat) .topbar-inner,
+  .workspace.entry-workspace:has(.home-chat) {
+    max-width:min(1620px,100dvh + 700px);
+    padding-inline:clamp(14px,1.6vw,26px);
+  }
+  .entry-workspace .layout:has(> .home-chat) {
+    --chat-width:clamp(270px,22vw,350px);
+    --lobby-width:clamp(306px,25vw,362px);
+    --column-gap:clamp(14px,1.4vw,24px);
+    container-type:inline-size;
+    grid-template-columns:var(--chat-width) minmax(0,1fr) var(--lobby-width);
+    gap:var(--column-gap);
+  }
+  .entry-workspace .home-chat + .table-column {
+    order:0;grid-column:auto;width:100%;
+  }
+  .home-chat {
+    position:sticky;top:16px;
+    --table-height:calc(100cqw - var(--chat-width) - var(--lobby-width) - 2 * var(--column-gap));
+    height:min(100dvh - 116px,max(390px,var(--table-height)));
+  }
+  .club-workspace .home-chat {--table-height:clamp(455px,64vh,680px)}
+  .entry-workspace:has(.home-chat) .entry-panel {--gutter:clamp(14px,calc(10vw - 95px),25px)}
+}
+@media (max-width:690px) {
+  .entry-workspace.club-workspace .layout:has(.home-chat) .sidebar {order:-1}
+  .home-chat.panel {padding:10px 12px;gap:7px}
+  .home-chat .panel-head {padding-bottom:8px}
+}

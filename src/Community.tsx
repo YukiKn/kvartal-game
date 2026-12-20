@@ -279,6 +279,15 @@ function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:stri
     else setUnread(true)
   },[last])
   useEffect(()=>{
+    const el=log.current
+    if(!el)return
+    const resize=new ResizeObserver(()=>{
+      if(bottom.current)el.scrollTop=el.scrollHeight
+    })
+    resize.observe(el)
+    return ()=>resize.disconnect()
+  },[!!data])
+  useEffect(()=>{
     if(!data?.mutedUntil)return
     const timer=setTimeout(retry,Math.max(1000,Date.parse(data.mutedUntil)-Date.now()+100))
     return ()=>clearTimeout(timer)

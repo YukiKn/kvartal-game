@@ -546,6 +546,7 @@ export default function App() {
           durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
           pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/> :
       <div className="layout">
+        {!room && authUser?.username && <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/>}
         <div className={`table-column${room ? ' in-room' : ''}`}>
           {gameMode !== 'board' ? <Preview mode={gameMode} help={()=>show('help')}/> : <GameBoard key={room?.code} room={room} you={you} ownerFocus={ownerFocus} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => {
             const deck = tile.kind === 'chance' ? 0 : tile.kind === 'civic' ? 1 : null
@@ -614,7 +615,6 @@ export default function App() {
               {previousRoom && mode !== 'browse' && <button type="button" className="text-button resume-link" disabled={inactive || restoring}
                 onClick={() => void run(() => connection.resume(previousRoom))}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button>}
             </section>
-            {authUser?.username && <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/>}
             {gameMode === 'board' && <button className="guide-link" type="button" onClick={() => show('help')}>
               <CircleHelp size={19} /> Як грати в «Квартал» <ArrowUpRight size={16} />
             </button>}
