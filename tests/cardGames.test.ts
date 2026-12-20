@@ -1,4 +1,4 @@
-import { durakAction, durakTick, durakView } from '../server/durak.ts'
+import { durakSchema, durakAction, durakTick, durakView } from '../server/durak.ts'
 import { possibleRanks, madeCards } from '../shared/poker.ts'
 import { beats, orderDurakHand } from '../shared/cards.ts'
 import assert from 'node:assert/strict'
@@ -204,6 +204,59 @@ test('дурень · сортування руки лишає козирі ос
   two.h.seats[1].hand=[c(9,'♥'),c(12,'♣')]
   durakAction(two.room,two.ids[1],{type:'transfer',revision:two.h.revision,index:0},two.online,2)
   assert.equal(two.h.defender,0)
+})
+test('дурень · обидві атаки після переведення треба відбити, у довільному порядку',()=>{
+  for (const index of [0,1]) {
+    const {room,h,ids,online,act}=startDurak(2,{durakMode:'transfer'})
+    h.attacker=0;h.defender=1;h.turn=1;h.trump='♣'
+    h.piles=[[c(8,'♠')]]
+    h.seats[0].hand=[c(9,'♠'),c(9,'♥')]
+    h.seats[1].hand=[c(8,'♥'),c(7,'♠')]
+    durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1)
+    act('play',index)
+    assert.equal(h.turn,0)
+    assert.equal(h.piles[index].length,2)
+    assert.equal(h.discard.length,0)
+    act('play')
+    assert.equal(h.discard.length,4)
+    assert.equal(h.piles.length,0)
+  }
+})
+test('дурень · замало карт для переведення, хід і рука не змінюються',()=>{
+  const {room,h,ids,online}=startDurak(2,{durakMode:'transfer'})
+  h.attacker=0;h.defender=1;h.turn=1
+  h.piles=[[c(8,'♠')]]
+  h.seats[0].hand=[c(9,'♠')]
+  h.seats[1].hand=[c(8,'♥'),c(7,'♠')]
+  const before=structuredClone(h)
+  assert.throws(()=>durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1),/щонайменше 2/)
+  assert.deepEqual(h,before)
+})
+test('дурень · викриття повертає шулерську карту з правильної пари після переведення',()=>{
+  const {room,h,ids,online,act}=startDurak(2,{durakMode:'transfer',durakCheaters:true})
+  h.attacker=0;h.defender=1;h.turn=1;h.trump='♣'
+  h.piles=[[c(8,'♠')]]
+  h.seats[0].hand=[c(6,'♦'),c(9,'♥')]
+  h.seats[1].hand=[c(8,'♥'),c(7,'♠')]
+  durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1)
+  durakAction(room,ids[0],{type:'cheat',revision:h.revision,index:0},online,2)
+  durakAction(room,ids[1],{type:'challenge',revision:h.revision},online,3)
+  assert.deepEqual(h.piles,[[c(8,'♠')],[c(8,'♥')]])
+  assert.deepEqual(h.seats[0].hand,[c(9,'♥'),c(6,'♦')])
+  act('play')
+  assert.equal(h.turn,0)
+  assert.ok(durakTick(room,h.deadline!))
+  assert.equal(h.discard.length,0)
+  assert.equal(h.seats[0].hand.some(card=>card.rank===8 && card.suit==='♠'),true)
+})
+test('дурень · 24 карти на чотирьох і доступ до кінця великої руки',()=>{
+  const {room,ids,online}=setup(5)
+  room.arcadeRules={...defaultArcadeRules,durakDeck:24}
+  for(const id of ids.slice(0,4)) durakAction(room,id,{type:'sit',buy:10},online,0)
+  assert.throws(()=>durakAction(room,ids[4],{type:'sit',buy:10},online,0),/колоді/)
+  durakAction(room,ids[0],{type:'deal'},online,0)
+  assert.ok(room.durak!.hand!.seats.every(p=>p.hand.length===6))
+  assert.ok(durakSchema.safeParse({type:'play',revision:randomUUID(),index:40}).success)
 })
 test('дурень утрьох · підкидання, приватні руки, відбій і таймер',()=>{
   const {room,ids,h,online,act}=startDurak(3)

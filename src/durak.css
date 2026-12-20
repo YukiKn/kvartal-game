@@ -1,0 +1,113 @@
+/* Keep the room controls in one row while cards are in play. */
+.workspace.round-workspace {padding-block:10px;display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px}
+.round-workspace .game-mode-picker {margin:0}
+.round-workspace .game-mode-trigger {min-width:0;min-height:38px}
+.round-workspace .game-mode-trigger>span {display:none}
+.round-workspace .round-head {flex:1;margin:0;gap:10px}
+.round-head h1 {font-size:16px;letter-spacing:-.02em}
+.round-workspace>:is(.club-layout,.board-reminder,.inline-error) {flex:0 0 100%;min-width:0}
+.round-workspace .club-play {border:0}
+.durak-layout .felt.dealt {
+  --w:clamp(52px,min(6vw,10dvh),84px);
+  min-height:clamp(490px,100dvh - 138px,930px);padding:24px 0 0;
+  align-items:stretch;gap:8px;border-radius:14px;
+  background:repeating-linear-gradient(42deg,#ffffff05 0, transparent 1px 4px),
+    repeating-linear-gradient(-42deg,#00112314 0,transparent 1px 4px),
+    radial-gradient(ellipse at 50% 40%,#224456,#142f40 66%,#0e2334);
+}
+.dealt .rivals {display:flex;justify-content:space-evenly;gap:4px;padding:0 14px}
+.rival {min-width:0;max-width:150px;flex:1;display:grid;justify-items:center;gap:3px}
+.rival strong {font:600 15px var(--display);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rival small {color:#b5ced5;font-size:12px}
+.rival.acting strong,.rival.acting small {color:#ffd57e}
+.rival-cards {position:relative;--w:clamp(30px,5dvh,44px);margin-bottom:5px}
+.rival-cards .pc-row {gap:0;flex-wrap:nowrap;min-height:calc(var(--w)*1.42)}
+.rival-cards .pc.back {border-width:2px;box-shadow:0 4px 8px #0006,inset 0 0 0 1px #832519}
+.rival-cards .pc+.pc {margin-left:calc(var(--w)*-.68)}
+.rival-cards .pc:first-child:not(:only-child) {transform:rotate(-14deg) translateY(4%)}
+.rival-cards .pc:last-child:not(:only-child) {transform:rotate(14deg) translateY(4%)}
+.rival-cards b {position:absolute;right:-7px;bottom:-4px;min-width:24px;line-height:20px;border-radius:12px;background:#f7e8c9;border:2px solid #132e3e;color:#162d3a;font-size:12px}
+.rival.acting .rival-cards b {background:#ffc54a}
+.dealt .durak-center {flex:1;padding:6px 4%;grid-template-columns:1fr minmax(0,6fr) 1fr}
+.dealt .trick-pairs {border:0;padding:0;gap:14px;font:530 15px var(--display);color:#c6dadd}
+.dealt .stock {gap:14px;font:500 13px var(--display);color:#f0dbad}
+.dealt .draw-stack .back {z-index:1;transform:translateX(-20%) rotate(-6deg)}
+.dealt .draw-stack .back+.pc {transform:translateX(30%) rotate(90deg)}
+.dealt .draw-stack .back+.pc>span:last-child {transform:rotate(180deg)}
+.durak-action-rail {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:8px 18px;padding:0 18px;min-height:48px}
+.durak-action-rail .club-status {color:#d0dee3;font-size:13px;text-wrap:balance}
+.durak-action-rail .club-status b {color:#ffdc90;font-variant-numeric:tabular-nums}
+.durak-action-rail .button {min-height:40px;font-size:13px}
+.cancel-move {border:0;background:none;color:#e3ecee;padding:10px;font-size:13px}
+.durak-self {--w:clamp(76px,min(9vw,14dvh),118px);container-type:inline-size}
+.durak-self .playable {
+  --step:calc(var(--w)*.74);
+  --space:clamp(28px,(100cqw - var(--w)*1.6 - 2px)/var(--intervals),var(--step));
+  display:flex;justify-content:center;justify-content:safe center;align-items:center;
+  padding:16px calc(var(--w)*.30) calc(var(--w)*.29);overflow-x:auto;overscroll-behavior-inline:contain;
+  scrollbar-width:thin;scrollbar-color:#79949d #0e223210;scroll-snap-type:x proximity
+}
+@media(pointer:coarse) { .durak-self .playable {scrollbar-width:none} }
+.durak-self .playable button {flex:none;position:relative;scroll-snap-align:center;opacity:1;touch-action:manipulation}
+.durak-self .playable button+button {margin-left:calc(var(--space) - var(--w))}
+.durak-self .playable button:disabled {cursor:default;opacity:1}
+.durak-self .playable .pc {box-shadow:0 0 0 1px #2222,0 3px 8px #04122066}
+.durak-self .pc>span {font-size:calc(var(--w)*.266)}
+.durak-self .pc>span small {font-size:calc(var(--w)*.235)}
+.durak-self .spread-fan button {transform:translateY(var(--lift)) rotate(var(--angle));transform-origin:50% 95%;font-size:calc(var(--w)*.135)}
+.durak-self .spread-row {--step:calc(var(--w) + 7px);--space:var(--step);padding-inline:12px}
+.durak-self .spread-compact {--step:calc(var(--w)*.44)}
+.durak-self .playable button:focus-visible {outline:3px solid #ffcc60;z-index:2}
+@media(hover:hover) {
+  .durak-self .playable button:enabled:hover {z-index:2;transform:translateY(-9px)}
+}
+.hand-bar {display:flex;align-items:center;justify-content:center;gap:18px;padding:9px 14px max(10px,env(safe-area-inset-bottom));background:#0d2130;border-top:1px solid #c4cfc329}
+.hand-bar strong {font:550 14px var(--display);color:#f1d69b}
+.hand-bar label {display:flex;align-items:center;gap:7px;color:#c1d1d8;font-size:12px}
+.hand-bar label select {background:#183445;border:1px solid #385362;border-radius:8px;color:#fff9ee;font:500 12px var(--display);min-height:36px;padding:4px 8px;width:auto;min-width:0}
+@media(max-width:780px) {
+  .workspace.round-workspace {padding:6px;gap:6px}
+  .round-workspace .round-head {gap:6px;flex-wrap:nowrap}
+  .round-head .button span,.round-head h1,.hand-bar label span {display:none}
+  .round-head .club-invite {padding:5px;gap:4px}
+  .round-workspace .round-head strong {margin:0 0 0 auto;font-size:12px;gap:4px}
+  .round-head .button {padding:7px}
+  .round-workspace .game-mode-trigger {font-size:12px;padding:6px 8px;gap:5px}
+  .durak-layout .felt.dealt {min-height:calc(100dvh - 116px);padding-top:22px;--w:clamp(44px,14vw,64px)}
+  .dealt .durak-center {grid-template-columns:18% minmax(0,1fr) 18%;padding-inline:3%;gap:4px}
+  .dealt .trick-pairs {gap:10px;font-size:13px}
+  .dealt .stock {font-size:10px;--w:clamp(32px,9vw,50px)}
+  .rival strong {font-size:13px}
+  .rival small {font-size:11px}
+  .rivals:has(>:nth-child(4)) .rival-cards {--w:25px}
+  .rivals:has(>:nth-child(4)) strong {font-size:11px}
+  .rivals:has(>:nth-child(4)) small {font-size:10px}
+  .durak-self {--w:clamp(68px,21vw,96px)}
+  .hand-bar {gap:6px;padding-inline:8px;justify-content:space-evenly}
+  .hand-bar strong {font-size:12px}
+  .hand-bar label select {padding:3px;font-size:12px}
+  .durak-action-rail {padding:0 12px;gap:8px}
+  .durak-action-rail .club-actions {flex-wrap:wrap}
+  .durak-action-rail .button {padding:8px 10px}
+}
+@media(max-width:355px) {
+  .round-head .club-invite svg,.round-workspace .game-mode-trigger strong svg {display:none}
+  .hand-bar label select {font-size:11px}
+}
+
+.round-workspace .turn-reminders {order:1;flex-basis:100%;margin:0}
+.round-workspace .durak-layout {order:2}
+.dealt .trick-pairs:has(>:nth-child(5)) {--w:clamp(39px,11vw,70px);gap:9px}
+@media(max-width:780px) {
+  .dealt .trick-pairs:has(>:nth-child(5)) {--w:clamp(36px,11vw,56px)}
+}
+
+.durak-self.split-hand {--w:clamp(60px,17vw,88px)}
+.split-hand .playable {--space:clamp(26px,(100cqw - var(--w)*1.6 - 2px)/var(--intervals),var(--step))}
+.split-hand .playable+.playable {position:relative;margin-top:calc(var(--w)*-.83);padding-top:10px}
+.split-hand .playable:has(:focus-visible) {position:relative;z-index:1}
+@media (max-width:520px) {
+  .durak-action-rail .club-status {gap:6px;font-size:12px}
+  .durak-action-rail .club-status b {font-size:13px}
+  .durak-action-rail .club-actions {gap:6px}
+}

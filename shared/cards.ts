@@ -25,6 +25,12 @@ export function beats(card: PlayingCard, target: PlayingCard, trump: PlayingCard
   return card.suit === target.suit ? card.rank > target.rank : card.suit === trump
 }
 
+// Prefer a same-suit defence when one card can cover several attacks.
+export function defencePair(card: PlayingCard, piles: PlayingCard[][], trump: PlayingCard['suit']) {
+  const open = piles.filter(pair => pair.length === 1 && beats(card, pair[0], trump))
+  return open.find(pair => pair[0].suit === card.suit) ?? open[0]
+}
+
 export function matches(card: PlayingCard, pairs: PlayingCard[][]) {
   return pairs.some(pair => pair.some(item => item.rank === card.rank))
 }

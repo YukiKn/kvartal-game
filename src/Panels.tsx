@@ -413,6 +413,6 @@ export function Timer({ room, offset }: { room: PublicRoom; offset: number }) {
 
 export function SessionHints() {
   return <div className="mini-features"><span><Users size={15} /> 2–6 гравців</span>
-    <span><ShieldCheck size={15} /> Локальна мережа</span></div>
+    <span><ShieldCheck size={15} /> Гра з друзями</span></div>
 }
 export { Banknote, Building2, CircleHelp, Coins, Settings2, Ticket }

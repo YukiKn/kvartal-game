@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
+import { Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
 import { modeLabels } from '../shared/protocol.ts'
 
 export type AuthUser = { id: string; email: string | null; username: string | null; role: 'user' | 'admin'; usernameChangeAvailable?: boolean }
@@ -49,6 +49,8 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
   const [overview, setOverview] = useState<AdminOverview>()
   const [social, setSocial] = useState<SocialData>()
   const [section,setSection]=useState<AuthSection>('profile')
+  const inbox=user?.role==='user' && section==='notifications'
+  const [socialError,setSocialError]=useState('')
   const [friendName, setFriendName] = useState('')
   const [friendNote, setFriendNote] = useState('')
   const [busy, setBusy] = useState(false)
@@ -62,7 +64,14 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
     else if (!open && element.open) element.close()
   }, [open])
 
-  useEffect(()=>{if(open)setSection(initialSection)},[open,initialSection])
+  useEffect(()=>{
+    if(open) {
+      setSection(initialSection)
+      setFriendNote('')
+      setError('')
+      setSocialError('')
+    }
+  },[open,initialSection])
 
   useEffect(() => {
     void request<AuthConfig>('/config').then(setConfig).catch(() => {})
@@ -84,7 +93,9 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
     if (!open || !user || user.role!=='user') { setSocial(undefined); return }
     setUsername(user.username ?? '')
     let active = true
-    const refresh = () => void request<SocialData>('/social').then(data=>{if(active)setSocial(data)}).catch(()=>{})
+    const refresh = () => void request<SocialData>('/social').then(data=>{
+      if(active) {setSocial(data);setSocialError('')}
+    }).catch(failure=>{if(active)setSocialError(describeAuthError(failure))})
     refresh()
     const timer = window.setInterval(refresh,15000)
     return () => { active = false; window.clearInterval(timer) }
@@ -152,7 +163,10 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
     } catch(failure) { setError(describeAuthError(failure)) }
     finally { setBusy(false) }
   }
-  async function reloadSocial() { setSocial(await request<SocialData>('/social')) }
+  async function reloadSocial() {
+    try { setSocial(await request<SocialData>('/social')); setSocialError('') }
+    catch(failure) { setSocialError(describeAuthError(failure)) }
+  }
   async function addFriend(event:FormEvent<HTMLFormElement>) {
     event.preventDefault(); setBusy(true); setError(''); setFriendNote('')
     try { await request('/friends/request',{username:friendName.trim()}); setFriendName(''); setFriendNote('Запит у друзі надіслано.'); await reloadSocial() }
@@ -194,20 +208,22 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
   return <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title" onClose={onClose}>
     <div className="auth-card">
       <header className="auth-header">
-        <div className="auth-title-mark"><ShieldCheck size={19}/></div>
-        <div><span className="auth-eyebrow">Обліковий запис</span><h2 id="auth-title">{user ? user.role==='user'&&section==='notifications'?'Сповіщення':'Ваш профіль' : 'Вхід у «Квартал»'}</h2></div>
+        <div className="auth-title-mark">{inbox?<Bell size={19}/>:<ShieldCheck size={19}/>}</div>
+        <div><span className="auth-eyebrow">Обліковий запис</span><h2 id="auth-title">{user ? inbox?'Сповіщення':'Ваш профіль' : 'Вхід у «Квартал»'}</h2></div>
         <button className="auth-close" type="button" aria-label="Закрити" onClick={onClose}><X size={18}/></button>
       </header>
 
       {user ? <section className="auth-account">
-        <div className="auth-account-icon">{user.role === 'admin' ? <ShieldCheck size={22}/> : <UserRound size={22}/>}</div>
+        {!inbox && <><div className="auth-account-icon">{user.role === 'admin' ? <ShieldCheck size={22}/> : <UserRound size={22}/>}</div>
         <div className="auth-account-copy"><strong>{user.username ? '@'+user.username : user.role === 'admin' ? 'Адміністратор' : 'Профіль без нікнейму'}</strong>
-          <span>{user.email ?? user.username}</span></div>
+          <span>{user.email ?? user.username}</span></div></>}
         {user.role==='user' && <nav className="auth-section-tabs" aria-label="Розділи акаунта">
-          <button type="button" aria-pressed={section==='profile'} onClick={()=>setSection('profile')}><UserRound size={15}/>Профіль</button>
-          <button type="button" aria-pressed={section==='notifications'} onClick={()=>setSection('notifications')}><Send size={15}/>Сповіщення
+          <button type="button" aria-pressed={section==='profile'} onClick={()=>{setSection('profile');setError('');setFriendNote('')}}><UserRound size={15}/>Профіль</button>
+          <button type="button" aria-pressed={section==='notifications'} onClick={()=>{setSection('notifications');setError('');setFriendNote('')}}><Bell size={15}/>Сповіщення
             {!!(social?.incoming.length||social?.invites.length) && <i>{(social?.incoming.length??0)+(social?.invites.length??0)}</i>}</button>
         </nav>}
+        {socialError && <div className="auth-feedback error" role="alert">{socialError}
+          <button type="button" className="button secondary" onClick={()=>void reloadSocial()}>Повторити</button></div>}
         {user.role === 'admin' && <span className="auth-role">ADMIN</span>}
         {user.role === 'admin' && <div className="auth-admin-stats">
           <div><strong>{overview?.users ?? '—'}</strong><span>акаунтів</span></div>
@@ -215,9 +231,9 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
         </div>}
         {user.role==='user' && section==='profile' && <>
           <form className="auth-form auth-profile-form" onSubmit={event=>void updateUsername(event)}>
-            {user.usernameChangeAvailable!==false ? <label>Нікнейм · одну зміну
+            {user.usernameChangeAvailable!==false ? <label>Нікнейм · можна змінити один раз
               <input value={username} onChange={event=>setUsername(event.target.value)} required minLength={3} maxLength={20}
-                pattern="[\p{L}\p{N}_-]{3,20}" title="3–20 літер, цифр, дефісів або підкреслень" autoComplete="nickname" placeholder="Наприклад, MistoFox" />
+                pattern="[\p{L}\p{N}_\-]{3,20}" title="3–20 літер, цифр, дефісів або підкреслень" autoComplete="nickname" placeholder="Наприклад, MistoFox" />
             </label> : <div className="auth-username-locked"><span>Нікнейм</span><strong>@{user.username}</strong><small>Разову зміну вже використано</small></div>}
             {!user.username && <small>Оберіть нікнейм, щоб грати в кімнатах лише для зареєстрованих.</small>}
             {user.usernameChangeAvailable!==false && <button className="auth-submit secondary" disabled={busy || !username.trim() || username.trim()===user.username}><Check size={16}/>{user.username?'Змінити нікнейм':'Зберегти нікнейм'}</button>}
@@ -236,7 +252,8 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
           {friendNote && <p className="auth-feedback success" role="status"><Check size={16}/>{friendNote}</p>}
           {error && <p className="auth-feedback error" role="alert"><CircleAlert size={16}/>{error}</p>}
         </>}
-        {user.role==='user' && section==='notifications' && <div className="auth-notifications">
+        {inbox && <div className="auth-notifications">
+          {!social && !socialError && <p role="status">Завантажуємо сповіщення…</p>}
           <section className="auth-social"><header><h3>Запити в друзі</h3><span>{social?.incoming.length??0}</span></header>
             {social?.incoming.map(item=><div className="auth-social-row is-pending" key={item.id}><span><UserCheck size={15}/>@{item.username} <small>хоче додати вас у друзі</small></span>
               <button type="button" disabled={busy} onClick={()=>void respondFriend(item.id,true)} aria-label={'Прийняти '+item.username}><Check size={16}/></button>
@@ -252,7 +269,7 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
           {friendNote && <p className="auth-feedback success" role="status"><Check size={16}/>{friendNote}</p>}
           {error && <p className="auth-feedback error" role="alert"><CircleAlert size={16}/>{error}</p>}
         </div>}
-        <button type="button" className="auth-submit secondary" disabled={busy} onClick={() => void logout()}><LogOut size={16}/> Вийти</button>
+        {!inbox && <button type="button" className="auth-submit secondary" disabled={busy} onClick={() => void logout()}><LogOut size={16}/> Вийти</button>}
       </section> : <>
         <nav className="auth-tabs" aria-label="Варіант входу">
           <button type="button" aria-pressed={mode === 'login'} onClick={() => choose('login')}>Вхід</button>
@@ -271,7 +288,7 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
               autoComplete={mode === 'register' ? 'email' : 'username'} placeholder="name@example.com" />
           </label>
           {mode==='register' && <label>Унікальний нікнейм
-            <input value={username} onChange={event=>setUsername(event.target.value)} required minLength={3} maxLength={20} pattern="[\p{L}\p{N}_-]{3,20}"
+            <input value={username} onChange={event=>setUsername(event.target.value)} required minLength={3} maxLength={20} pattern="[\p{L}\p{N}_\-]{3,20}"
               autoComplete="nickname" placeholder="Наприклад, MistoFox" />
             <small>3–20 літер, цифр, дефісів або підкреслень</small>
           </label>}</>}
@@ -290,7 +307,7 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
           </button>
         </form>
       </>}
-      <footer className="auth-footer"><ArrowLeft size={14}/>{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Для гри потрібен зареєстрований акаунт'}</footer>
+      {!user && <footer className="auth-footer">{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Для гри потрібен зареєстрований акаунт'}</footer>}
     </div>
   </dialog>
 }

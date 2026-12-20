@@ -1,6 +1,6 @@
 .build-now { width: 100%; margin: 4px 0 14px; }
 .top-actions .icon-button:is(.field-screen, .exit-game) { display: inline-flex; align-items: center; gap: 7px; width: auto; padding-inline: 11px; font-size: 13px; font-weight: 730; }
-.field-expanded .game-modes { display: none; }
+.field-expanded .game-mode-picker { display: none; }
 .field-expanded .topbar { height: 48px; }
 .field-expanded .workspace { padding: 6px; }
 .field-expanded .club-workspace { max-width: 1350px; }
@@ -74,3 +74,35 @@
 
 .skip-game { position:fixed; top:6px; left:12px; z-index:50; transform:translateY(-160%); padding:12px; background:var(--gold); color:#10282b; border-radius:6px; font-weight:750; }
 .skip-game:focus { transform:none; }
+
+.topbar .game-mode-picker {margin:0 auto 0 24px}
+.topbar .game-mode-trigger {min-width:0;background:#ffffff0d;border-color:#ffffff3d;color:#d4e1df;gap:12px;padding-inline:12px}
+.topbar .game-mode-trigger strong {color:white}
+.topbar .game-mode-trigger:hover {background:#ffffff1c}
+.game-mode-menu button:first-child {grid-column:1/-1}
+.topbar .top-actions .notification-trigger,.topbar .top-actions .account-trigger {color:#f4f5ef;border-color:#ffffff30;background:#ffffff0d}
+.topbar .top-actions :is(.notification-trigger,.account-trigger):hover {background:#ffffff20}
+@media(max-width:1130px) {
+  .topbar:not(.play-topbar) .network:not(.offline),.topbar .directory-toggle :is(kbd,span) {display:none}
+  .topbar .game-mode-picker {margin-left:12px}
+  .topbar .game-mode-trigger>span {display:none}
+  .topbar .account-trigger {max-width:120px}
+}
+@media(max-width:920px) {
+  .topbar .brand strong {display:none}
+  .topbar .top-actions {gap:3px}
+  .topbar .account-trigger {width:38px;min-width:38px;padding:0}
+  .topbar .account-trigger>span {display:none}
+}
+@media(max-width:600px) {
+  .topbar:not(.play-topbar):has(.game-mode-picker) {height:auto}
+  .topbar:not(.play-topbar) .topbar-inner {flex-wrap:wrap;min-height:56px;padding-block:8px;row-gap:7px}
+  .topbar .game-mode-picker {order:3;width:100%;margin:0}
+  .topbar .game-mode-trigger {width:100%;min-height:36px}
+  .topbar .game-mode-trigger>span {display:block}
+  .topbar .game-mode-menu {width:100%}
+}
+@media(max-width:380px) {
+  .topbar .top-actions :is(.account-trigger,.notification-trigger,.icon-button,.directory-toggle,.field-screen,.exit-game) {min-width:30px;width:30px;padding:0}
+  .topbar .top-actions {gap:1px}
+}

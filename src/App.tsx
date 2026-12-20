@@ -157,6 +157,7 @@ export default function App() {
   const [siteNotifications, setSiteNotifications] = useState<SiteNotifications>({friendRequests:[],invites:[]})
   const seenNotificationIds = useRef<Set<string> | null>(null)
   const [notificationToast,setNotificationToast]=useState('')
+  const [notificationRefresh,refreshNotifications]=useState(0)
   useEffect(() => {
     let active = true
     void fetch('/api/auth/me').then(response => response.ok ? response.json() : { user: null })
@@ -167,6 +168,7 @@ export default function App() {
     if (!authUser || authUser.role !== 'user') {
       setSiteNotifications({friendRequests:[],invites:[]})
       seenNotificationIds.current = null
+      setNotificationToast('')
       return
     }
     let active = true
@@ -205,7 +207,7 @@ export default function App() {
       window.removeEventListener('focus', onFocus)
       document.removeEventListener('visibilitychange', onFocus)
     }
-  }, [authUser?.id,authUser?.role])
+  }, [authUser?.id,authUser?.role,notificationRefresh])
   const room = snapshot?.room
   const you = snapshot?.you ?? null
   const self = room?.players.find(player => player.id === you)
@@ -333,7 +335,7 @@ export default function App() {
     setCell(undefined)
     setError('')
     if (next === 'trade') { setTradeTarget(undefined); setTradeDraft(undefined) }
-    if (next === 'profile' && self) setProfile({ name: self.name, color: self.color, token: self.token })
+    if (next === 'profile' && self) setProfile({ name: authUser?.username ?? self.name, color: self.color, token: self.token })
     setPanel(next)
   }
   function negotiate(playerId: string) {
@@ -367,7 +369,7 @@ export default function App() {
   }
   const act: Act = action => run(() => connection.rpc('action', action))
   const cardAct: CardAct = action => run(() => connection.rpc('cardAction', action))
-  const openAuth=(section:'profile'|'notifications'='profile')=>{setAuthSection(section);setAuthOpen(true)}
+  const openAuth=(section:'profile'|'notifications'='profile')=>{if(section==='notifications')setNotificationToast('');setAuthSection(section);setAuthOpen(true)}
   async function enterLobby(lobby: LobbyInfo, target: Mode, watch: boolean) {
     const registeredPlayer = authUser?.role === 'user' && !!authUser.username
     if ((!watch || lobby.registeredOnly) && !registeredPlayer) {
@@ -452,26 +454,32 @@ export default function App() {
       {gameMode !== 'blackjack' && you && bjHand?.seats[bjHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('blackjack')}>Блекджек · Ваш хід <ArrowRight size={16}/></button>}
   </div>
 
+  const modePicker = <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
+        turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
   return <>
     <a className="skip-game" href="#play-area" onClick={event => {
       event.preventDefault()
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
-    <AuthDialog open={authOpen} user={authUser} initialSection={authSection} onClose={() => setAuthOpen(false)} onUser={handleAuthUser}
+    <AuthDialog open={authOpen} user={authUser} initialSection={authSection} onClose={() => {
+      setAuthOpen(false)
+      if (authOpen && authUser?.role==='user') refreshNotifications(n=>n+1)
+    }} onUser={handleAuthUser}
       roomCode={room?.status==='finished'?undefined:room?.code} game={gameMode} registeredOnly={room?.registeredOnly} onInvite={invite=>void receiveInvite(invite)} />
     <header className={`topbar${room ? ' play-topbar' : ''}`}><div className="topbar-inner">
       <button type="button" className="brand" onClick={() => room && show('exit')} title={room ? 'До головного меню' : 'Квартал'}>
         <span className="brand-mark"><TramFront size={25} strokeWidth={2.2} /></span>
         <strong>Квартал</strong>
       </button>
+      {!room && modePicker}
       <div className="top-actions">
         <span className={`network ${connected ? '' : 'offline'}`} title={connected ? 'Сервер у мережі' : 'З’єднання…'}>
           {connected ? <i /> : <WifiOff size={15} />}<span>{connected ? 'У мережі' : 'З’єднання…'}</span></span>
         {gameMode === 'board' && <button type="button" className="directory-toggle" aria-label="Пошук по полю" aria-keyshortcuts="/" title="Пошук по полю (/)" onClick={() => show('cells')}>
           <Search size={18} /><span>Пошук по полю</span><kbd>/</kbd>
         </button>}
-        {room && room.host===you && <button className="host-toggle" aria-label="Підказка хосту · Radmin VPN" title="Підказка хосту · Radmin VPN" onClick={()=>show('invite')}>
+        {room && gameMode==='board' && room.host===you && <button className="host-toggle" aria-label="Підказка хосту · Radmin VPN" title="Підказка хосту · Radmin VPN" onClick={()=>show('invite')}>
           <Link2 size={17}/><span>Підказка хосту</span>
         </button>}
         <button type="button" className={`account-trigger${authUser?.role === 'admin' ? ' is-admin' : ''}`} onClick={() => openAuth()}
@@ -501,12 +509,11 @@ export default function App() {
       </div>
     </div></header>
 
-    <main id="play-area" tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}`}>
+    <main id="play-area" tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}${gameMode==='durak' && durakHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
         <span>Сайт відкрився, але гра не підключилась. <a style={{color:'inherit'}} href={'/check.html'+location.search}>Перевірити зв’язок із хостом</a></span></div>}
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
-      <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
-        turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
+      {room && modePicker}
       {!sideReminders && reminders}
       {room && gameMode !== 'board' ?
         <Arcade key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances}
@@ -543,14 +550,13 @@ export default function App() {
           {sideReminders && reminders}
           {!room ? <>
             <section className="panel entry-panel">
-              <h1>{mode === 'create' ? 'Нова партія' : mode === 'browse' ? 'Виберіть лобі' : 'Вхід за кодом'}</h1>
+              <h1>{mode === 'create' ? 'Нова партія' : mode === 'browse' ? 'Гра з друзями' : 'Вхід за кодом'}</h1>
               {(authUser?.role !== 'user' || !authUser.username) && <div className="entry-account-callout">
-                <div className="entry-account-icon"><ShieldCheck size={19}/></div>
-                <div><strong>{authUser?.role === 'user' ? 'Задайте нікнейм перед грою' : 'Для гри потрібен акаунт'}</strong>
-                  <span>{authUser?.role === 'user' ? 'Збережіть у профілі унікальний нікнейм.' : 'Увійдіть або створіть акаунт, щоб приєднуватися до партій.'}</span></div>
-                <button type="button" className="button secondary" onClick={()=>openAuth()}><LogIn size={16}/>{authUser?.role === 'user' ? 'Профіль' : 'Увійти'}</button>
+                <div><strong>{authUser?.role === 'user' ? 'Задайте нікнейм перед грою' : 'Увійдіть, щоб грати'}</strong>
+                  <span>{authUser?.role === 'user' ? 'Збережіть у профілі унікальний нікнейм.' : 'Можна створити новий акаунт.'}</span></div>
+                <button type="button" className="button primary" onClick={()=>openAuth()}><LogIn size={16}/>{authUser?.role === 'user' ? 'Профіль' : 'Увійти'}</button>
               </div>}
-              {gameMode !== 'miner' ? <SessionHints /> : <div className="mini-features"><span><UserRound size={15}/> Гра на фішки</span></div>}
+              {authUser?.username && (gameMode !== 'miner' ? <SessionHints /> : <div className="mini-features"><span><UserRound size={15}/> Гра на фішки</span></div>)}
               <div className="entry-tabs" aria-label="Дія з кімнатою">
                 <button type="button" aria-pressed={mode === 'create'} onClick={() => { setMode('create'); setError('') }}><Plus size={15} /> Створити</button>
                 <button type="button" aria-pressed={mode === 'browse'} aria-label="Лобі" onClick={() => { setMode('browse'); setError('') }}>
@@ -630,7 +636,7 @@ export default function App() {
       {panel === 'profile' && room && <form className="profile-form" onSubmit={async event => {
         event.preventDefault()
         if (await act({ type: 'profile', profile })) close()
-      }}><ProfileFields profile={profile} change={changeProfile} used={room.players.filter(player => player.id !== you).map(player => player.color)} />
+      }}><ProfileFields profile={profile} readOnlyName={!!authUser?.username} change={changeProfile} used={room.players.filter(player => player.id !== you).map(player => player.color)} />
       <button className="button primary" disabled={inactive}><Check size={17} /> Зберегти профіль</button></form>}
       {panel === 'tradeView' && room && (viewedOffer ? <TradeNotice room={room} trade={viewedOffer} you={you} pending={inactive}
         act={async action => { const ok = await act(action); if (ok) close(); return ok }} counter={() => counterOffer(viewedOffer)} />
@@ -672,8 +678,8 @@ export default function App() {
       {error && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
     </Modal>}
     {notice && <div className="toast" role="status"><Check size={17} /> {notice}</div>}
-    {notificationToast && <button type="button" className="notification-toast" role="status" onClick={()=>{openAuth('notifications');setNotificationToast('')}}>
-      <Bell size={18}/><span>{notificationToast}<small>Натисніть, щоб переглянути</small></span><X size={16} aria-hidden="true"/>
-    </button>}
+    {notificationToast && <div className="notification-toast" role="status"><button type="button" onClick={()=>openAuth('notifications')}>
+      <Bell size={18}/><span>{notificationToast}<small>Натисніть, щоб переглянути</small></span>
+    </button><button type="button" aria-label="Закрити сповіщення" onClick={()=>setNotificationToast('')}><X size={16}/></button></div>}
   </>
 }

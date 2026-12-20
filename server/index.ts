@@ -400,6 +400,8 @@ io.on('connection', socket => {
       if(state.host!==member.player) throw new GameError('Додаткові правила змінює організатор.')
       if(state.status!=='lobby' || [state.durak?.hand?.deadline,state.poker?.hand?.deadline,state.blackjack?.hand?.deadline].some(Boolean))
         throw new GameError('Додаткові правила можна змінювати лише до початку роздач.')
+      if (rules.durakDeck===24 && (state.durak?.waiting.length ?? 0)>4)
+        throw new GameError('За столом понад чотири гравці. Оберіть колоду на 36 або 52 карти.')
       state.arcadeRules={...defaultArcadeRules,...rules}
       store.save(state)
       return state

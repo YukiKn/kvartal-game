@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { DurakHand, DurakTable, DurakView, RoomState } from '../shared/protocol.ts'
-import { beats, matches } from '../shared/cards.ts'
+import { defencePair, matches } from '../shared/cards.ts'
 import { deck } from './cardGames.ts'
 import { GameError } from './game.ts'
 import { removePokerPlayer } from './poker.ts'
@@ -10,7 +10,7 @@ export const durakSchema = z.discriminatedUnion('type',[
   z.object({type:z.literal('sit'),buy:z.number().int().min(1).max(100000)}).strict(),
   z.object({type:z.literal('stand')}).strict(),
   z.object({type:z.literal('deal')}).strict(),
-  z.object({type:z.literal('play'),revision:z.uuid(),index:z.number().int().min(0).max(35)}).strict(),
+  z.object({type:z.literal('play'),revision:z.uuid(),index:z.number().int().min(0).max(51)}).strict(),
   z.object({type:z.literal('transfer'),revision:z.uuid(),index:z.number().int().min(0).max(51)}).strict(),
   z.object({type:z.literal('cheat'),revision:z.uuid(),index:z.number().int().min(0).max(51)}).strict(),
   z.object({type:z.literal('challenge'),revision:z.uuid()}).strict(),
@@ -89,6 +89,8 @@ export function finishAbandonedDurak(room:RoomState,present:Set<string>) {
     settleDurak(room,h,remaining,'Гравець залишив кімнату')
 }
 function offerThrow(room:RoomState,h:DurakHand,now:number) {
+  // A transfer may leave several attacks for the same defender.
+  if (!h.taking && h.piles.some(pair=>pair.length===1)) return turn(h,h.defender,now)
   const i=order(h,h.attacker).find(i=>i!==h.defender && h.seats[i].hand.length && !h.passed.includes(i))
   if (i===undefined || h.piles.length>=h.limit) return finishTrick(room,h,now)
   turn(h,i,now)
@@ -108,25 +110,27 @@ function move(room:RoomState,h:DurakHand,a:Exclude<Extract<DurakAction,{revision
     const card=p.hand[a.index]
     ensure(card,'Цієї карти немає в руці.')
     if (defending) {
-      const pair=h.piles.at(-1)!
+      const pair=defencePair(card,h.piles,h.trump)
       if (a.type==='transfer') {
         ensure(h.mode==='transfer','Переведення вимкнене в налаштуваннях.')
-        ensure(matches(card,h.piles),'Для переведення потрібна карта того ж рангу.')
+        ensure(h.piles.length<6,'За один хід можна атакувати лише шістьма картами.')
+        ensure(matches(card,h.piles.filter(pair=>pair.length===1)),'Для переведення потрібна карта того ж рангу.')
         const target=order(h,h.defender+1).find(i=>i!==h.defender && h.seats[i].hand.length>0)
         ensure(target!==undefined,'Немає гравця для переведення атаки.')
-        const cardsToDefend=h.piles.filter(pair=>pair.length===1).length+1
+        const covered=h.piles.filter(pair=>pair.length===2).length
+        const cardsToDefend=h.piles.length-covered+1
         ensure(h.seats[target].hand.length>=cardsToDefend,`Наступному гравцю потрібно щонайменше ${cardsToDefend} карт для переведення.`)
         p.hand.splice(a.index,1)
         h.piles.push([card])
         h.attacker=h.defender
         h.defender=target
-        h.limit=Math.min(6,h.seats[target].hand.length)
+        h.limit=Math.min(6,h.seats[target].hand.length+covered)
         h.passed=[]
         h.taking=false
         h.message=p.name+' переводить атаку на '+h.seats[target].name
         return turn(h,target,now)
       }
-      const legal=beats(card,pair[0],h.trump)
+      const legal=!!pair
       if (a.type==='cheat') {
         ensure(h.cheaters && !legal,'Шулерська карта тут не потрібна або вимкнена.')
         beginCheat(room,h,p,card,true,now)
@@ -158,7 +162,7 @@ function beginCheat(room:RoomState,h:DurakHand,p:DurakHand['seats'][number],card
   ensure(!h.cheatBlocked?.includes(p.id),'Вас уже викрили. Шулерство заблоковане до кінця роздачі.')
   ensure((h.cheatUses?.[p.id] ?? 0)<3,'Ви вже використали всі спроби шулерства.')
   p.hand.splice(p.hand.indexOf(card),1)
-  if (defending) h.piles.at(-1)!.push(card)
+  if (defending) h.piles.find(pair=>pair.length===1)!.push(card)
   else h.piles.push([card])
   h.cheatUses ??= {}
   h.cheatUses[p.id]=(h.cheatUses[p.id] ?? 0)+1
@@ -204,7 +208,7 @@ export function durakAction(room:RoomState,id:string,a:DurakAction,online:Set<st
     ensure(id!==pending.by && h.seats.some(seat=>seat.id===id && seat.hand.length>0),'Викрити може лише інший гравець за столом.')
     const cheater=h.seats.find(seat=>seat.id===pending.by)
     ensure(cheater,'Гравця не знайдено.')
-    const pile=pending.defending?h.piles.at(-1):h.piles.at(-1)
+    const pile=h.piles.find(pair=>pair.some(c=>c.rank===pending.card.rank && c.suit===pending.card.suit))
     const index=pile?.findIndex(card=>card.rank===pending.card.rank && card.suit===pending.card.suit) ?? -1
     if (index>=0) pile!.splice(index,1)
     if (!pending.defending && h.piles.at(-1)?.length===0) h.piles.pop()
@@ -224,6 +228,7 @@ export function durakAction(room:RoomState,id:string,a:DurakAction,online:Set<st
   ensure(!h?.deadline,'Триває роздача.')
   if (a.type==='stand') return removePokerPlayer(room,id,'durak')
   if (a.type==='sit') {
+    ensure(t.waiting.length<Math.floor((room.arcadeRules?.durakDeck ?? 36)/6),'У колоді замало карт для ще одного гравця. Оберіть більшу колоду.')
     ensure(!t.waiting.some(p=>p.id===id),'Ви вже за столом.')
     ensure(!t.waiting.length || t.waiting[0].buy===a.buy,'Ставка столу змінилася.')
     ensure((room.cardGames?.[id]?.balance ?? 0)>=a.buy,'Недостатньо фішок.')
@@ -235,6 +240,7 @@ export function durakAction(room:RoomState,id:string,a:DurakAction,online:Set<st
   ensure(ready.length>=2,'Потрібно двоє або більше гравців.')
   const rules=room.arcadeRules
   const deckSize=rules?.durakDeck ?? 36
+  ensure(ready.length*6<=deckSize,'Для цієї кількості гравців потрібна більша колода.')
   const cards=deck(15-deckSize/4)
   const trump=cards[0].suit
   const seats=ready.map(({id,buy})=>{
