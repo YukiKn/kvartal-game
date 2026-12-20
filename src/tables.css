@@ -21,25 +21,11 @@
 .felt-poker.holdem::before { box-shadow:inset 0 0 22px #071e22a6,0 0 0 5px #8e5b37,0 0 0 9px #34261f,0 0 0 200px #102524; }
 .felt .invite-poker { background:#080f2138; }
 .felt .invite-poker:hover { background:#08112375; }
-.felt:is(.felt-blackjack,.felt-durak) .p-seat { background:#0d112c55; border-color:#fff0cf52; }
-.felt:is(.felt-blackjack,.felt-durak) .acting { border-color:#ffd67f; }
-.felt .p-seat.acting { box-shadow:0 0 0 2px #ffcd71; }
-.felt .p-seat.acting strong,.felt .seat.acting small { color:#ffe4a2; }
 .pc:not(.slot,.back) { background:linear-gradient(125deg,#fffdf6,#fff9ed 72%,#f1e4ce); }
 .pc .card-print { width:57%; height:75%; display:block; overflow:visible; }
 .pc>span { left:5%; top:4%; font-size:calc(var(--w) * .228); }
 .pc>span:last-child { right:5%; bottom:4%; }
 .pc>span small { font-size:calc(var(--w)*.195); }
-.pc.back,.holdem .p-seat .pc.back {
-  --back:#153957;
-  background:repeating-linear-gradient(45deg,#d8c99145 0,transparent 1px 6px),
-    repeating-linear-gradient(-45deg,#d8c99145 0,transparent 1px 6px),var(--back);
-  border-color:#faefda;
-  box-shadow:inset 0 0 0 1px var(--back),inset 0 0 0 2px #eec68e,0 2px 2px #041627a1;
-}
-.felt-durak .pc.back { --back:#903535; }
-.felt-blackjack .pc.back { --back:#21484a; }
-.pc.back svg { background:var(--back); color:#ffd691; }
 .card-fan { display:block; width:min(94%,480px,54dvh); height:auto; margin-bottom:6px; }
 .draw-stack .pc.back { box-shadow:0 2px #998366,0 4px #fff6dc,0 6px #b8a282,0 8px #fff6dc,0 10px #a5927a,0 15px 16px #09162775; }
 .draw-stack { display:grid; margin-bottom:3px; }
@@ -52,9 +38,8 @@
 .score-arc svg { position:absolute; inset:0; width:100%; }
 .score-arc b { font:720 clamp(28px,4.7vh,40px)/1 var(--display); font-variant-numeric:tabular-nums; }
 .score-arc small { color:#ffdda2; font-size:13px; }
-.felt-blackjack .my-seat small { font-weight:750; }
-.felt-blackjack .my-seat .pc+.pc { margin-left:calc(-.13 * var(--w)); }
-.felt-blackjack .p-seat .pc+.pc { margin-left:calc(-.32 * var(--w)); }
+
+
 .felt-miner { background:radial-gradient(ellipse at 50% 65%,#206265,#132c41 78%); }
 .felt-miner::before,.felt-miner::after { display:none; }
 .cavern { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
@@ -118,18 +103,6 @@
 .holdem .my-seat:before {display:none}
 .hand-layout-picker {display:flex;align-items:center;gap:7px;color:#ffe5ba;font-size:12px;font-weight:650}
 .hand-layout-picker select {width:auto;min-height:30px;padding:3px 27px 3px 9px;border:1px solid #eed49a66;border-radius:8px;color:#fff4dd;background:#0c2635;font:600 12px var(--display)}
-.hand-layout-fan {gap:0;align-items:end;min-height:calc(var(--w)*1.38);padding:12px 10px 0}
-.hand-layout-fan>* {transform-origin:50% 115%;margin:0 calc(var(--w)*-.035)}
-.hand-layout-fan>*:nth-child(1) {transform:rotate(-19deg) translateY(14px)}
-.hand-layout-fan>*:nth-child(2) {transform:rotate(-13deg) translateY(7px)}
-.hand-layout-fan>*:nth-child(3) {transform:rotate(-7deg) translateY(2px)}
-.hand-layout-fan>*:nth-child(4) {transform:rotate(-2deg)}
-.hand-layout-fan>*:nth-child(5) {transform:rotate(4deg)}
-.hand-layout-fan>*:nth-child(6) {transform:rotate(10deg) translateY(4px)}
-.hand-layout-fan>*:nth-child(7) {transform:rotate(16deg) translateY(10px)}
-.hand-layout-fan>*:nth-child(8) {transform:rotate(21deg) translateY(17px)}
-.hand-layout-compact {gap:0;flex-wrap:nowrap;padding:4px 8px 9px;overflow-x:auto;max-width:100%}
-.hand-layout-compact>*+* {margin-left:calc(var(--w)*-.23)}
 .arcade-rule-form {display:grid;gap:16px}
 .arcade-rule-form section {display:grid;gap:11px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel-soft)}
 .arcade-rule-form h3 {margin:0;font:700 17px var(--display)}

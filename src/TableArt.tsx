@@ -62,9 +62,6 @@ export function CardFan({mode}: {mode:'durak'|'poker'|'blackjack'}) {
       <filter id="card-shade" x="-25%" y="-25%" width="150%" height="160%">
         <feDropShadow dx="0" dy="5" stdDeviation="5" floodColor="#040c14" floodOpacity=".34"/>
       </filter>
-      <pattern id="cross-weave" width="13" height="13" patternUnits="userSpaceOnUse">
-        <path d="M0 0 13 13M0 13 13 0" stroke="#eab680" strokeWidth=".7"/>
-      </pattern>
     </defs>
     {ranks.map((rank,i) => {
       const suit = mode==='poker' ? '♠' : (['♣','♥','♠','♦'] as const)[i]
@@ -86,9 +83,7 @@ export function CardFan({mode}: {mode:'durak'|'poker'|'blackjack'}) {
       <rect y="7" rx="9" width="106" height="157" fill="#d1b088" filter="url(#card-shade)"/>
       <rect rx="9" width="106" height="157" fill="#fff1d5"/>
       <rect x="5" y="5" width="96" height="147" rx="5" fill="#8d2f2e"/>
-      <rect x="9" y="9" width="88" height="139" rx="3" fill="url(#cross-weave)" stroke="#ffe19e"/>
-      <circle cx="53" cy="78" r="31" stroke="#f8c983" strokeWidth="2" fill="#8d2f2e"/>
-      <text x="53" y="93" fill="#ffdfa1" fontSize="49" fontFamily="Georgia,serif">♦</text>
+      <image href="/card-engraving.svg" x="5" y="5" width="96" height="147" preserveAspectRatio="none"/>
     </g> : <g transform={mode==='blackjack'?'translate(-50 0)':undefined}>
       <Chip x={354} y={205} value={10} color="#b63330"/>
       <Chip x={406} y={214} value={25} color="#1b4451"/>

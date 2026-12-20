@@ -72,7 +72,7 @@
 }
 
 .skip-game { position:fixed; top:6px; left:12px; z-index:50; transform:translateY(-160%); padding:12px; background:var(--gold); color:#10282b; border-radius:6px; font-weight:750; }
-.skip-game:focus { transform:none; }
+.skip-game:focus-visible { transform:none; }
 
 .topbar .game-mode-picker {margin:0 auto 0 24px}
 .topbar .game-mode-trigger {min-width:0;background:#ffffff0d;border-color:#ffffff3d;color:#d4e1df;gap:12px;padding-inline:12px}
@@ -103,7 +103,7 @@
   .topbar .game-mode-trigger {min-height:34px;padding-inline:8px;gap:6px}
   .topbar .game-mode-trigger>strong {gap:5px}
   .topbar .game-mode-trigger>strong svg {width:15px;height:15px}
-  .topbar .game-mode-menu {left:0;right:auto;width:min(260px,calc(100vw - 16px))}
+  .topbar .game-mode-menu {left:clamp(-108px,100vw - 390px,0px);right:auto;width:min(260px,calc(100vw - 16px))}
 }
 @media(max-width:380px) {
   .topbar .top-actions :is(.account-trigger,.notification-trigger,.icon-button,.directory-toggle,.field-screen,.exit-game) {min-width:30px;width:30px;padding:0}

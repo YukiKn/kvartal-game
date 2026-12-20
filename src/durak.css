@@ -20,12 +20,6 @@
 .rival strong {font:600 15px var(--display);max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .rival small {color:#b5ced5;font-size:12px}
 .rival.acting strong,.rival.acting small {color:#ffd57e}
-.rival-cards {position:relative;--w:clamp(30px,5dvh,44px);margin-bottom:5px}
-.rival-cards .pc-row {gap:0;flex-wrap:nowrap;min-height:calc(var(--w)*1.42)}
-.rival-cards .pc.back {border-width:2px;box-shadow:0 4px 8px #0006,inset 0 0 0 1px #832519}
-.rival-cards .pc+.pc {margin-left:calc(var(--w)*-.68)}
-.rival-cards .pc:first-child:not(:only-child) {transform:rotate(-14deg) translateY(4%)}
-.rival-cards .pc:last-child:not(:only-child) {transform:rotate(14deg) translateY(4%)}
 .rival-cards b {position:absolute;right:-7px;bottom:-4px;min-width:24px;line-height:20px;border-radius:12px;background:#f7e8c9;border:2px solid #132e3e;color:#162d3a;font-size:12px}
 .rival.acting .rival-cards b {background:#ffc54a}
 .dealt .durak-center {flex:1;padding:6px 4%;grid-template-columns:1fr minmax(0,6fr) 1fr}

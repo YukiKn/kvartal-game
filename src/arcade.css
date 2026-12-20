@@ -25,8 +25,6 @@
 .club-head strong {display:flex;gap:9px;align-items:center;margin-left:auto;font:650 16px var(--display)}
 .club-head .button,.club-invite {font-size:13px}
 .club-invite {letter-spacing:.07em;padding:8px}
-.club-layout {display:grid;grid-template-columns:minmax(0,1fr) 354px;align-items:start;gap:18px}
-.club-layout.durak-layout {display:block}
 .durak-layout .club-dock:empty {display:none}
 .club-play,.club-aside {
   min-width:0;background:var(--surface);border:1px solid var(--edge);border-radius:16px;
@@ -35,16 +33,11 @@
 .club-play {overflow:hidden;display:flex;flex-direction:column;align-self:stretch}
 .club-aside {padding:20px;display:grid;gap:14px}
 .club-aside h3,.club-rules h3 {display:flex;align-items:center;gap:8px;font:680 18px var(--display);letter-spacing:-.03em}
-.club-aside small,.club-rules p,.club-tip {color:var(--muted);font-size:14px;line-height:1.55}
-.club-tip {display:flex;gap:10px}
-.club-tip b,.trump {border-radius:7px;background:var(--surface-2);color:var(--ink);padding:10px}
-.club-tip b {font:650 13px/25px var(--display);width:25px;flex-shrink:0;height:25px;text-align:center;padding:0}
-.club-aside>small {font-size:13px;border-top:1px solid var(--edge);padding-top:14px}
+.club-aside small,.club-rules p {color:var(--muted);font-size:14px;line-height:1.55}
 .club-rules,.club-wallet {display:grid;gap:14px}
 .club-wallet label.field {margin:0}
 .club-wallet p {color:var(--mint);font-weight:750}
 .guide {padding:13px;gap:2px}
-.guide h3 {padding:5px 5px 10px}
 .poker-combo {padding:5px 7px;display:flex;align-items:center;justify-content:space-between;gap:4px;border:2px solid transparent;border-radius:9px}
 .poker-combo:nth-child(even) {background:var(--surface-2)}
 .poker-combo strong,.poker-combo small {display:block}
@@ -82,9 +75,6 @@
 .pc>span {position:absolute;left:7%;top:5%;font:720 calc(var(--w)*.25)/1 var(--display);letter-spacing:-.065em}
 .pc>span:last-child {transform:rotate(180deg);left:auto;top:auto;bottom:5%;right:7%}
 .pc>span small {display:block;color:inherit;font:calc(var(--w)*.22)/1 Georgia}
-.pc.back {border:3px solid #f6f1dc;color:#f5cf7a;background:repeating-conic-gradient(#154750 0 25%,#246067 0 50%) 0/9px 9px;
-  box-shadow:inset 0 0 0 2px #12434d,inset 0 0 0 3px #f4cb73,0 3px 0 #b5b69c,0 5px 8px #08272166}
-.pc.back svg {width:65%;height:auto;padding:6%;border-radius:50%;border:1px solid;background:#12434d}
 .pc.slot {background:#062e2a38;box-shadow:none;border:1.5px dashed #dff3cb52;color:#dff3cb37;font-size:26px}
 .felt-blackjack {--w:clamp(70px,6.5vw,90px)}
 .playable button {border:none;background:none;padding:0;transition:transform .15s}
@@ -92,14 +82,9 @@
 .playable button:disabled {opacity:.55}
 
 .trick-pairs {display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:10px}
-.trick-pairs .pc+.pc {margin:14px 0 0 calc(var(--w)*-.75);transform:rotate(8deg)}
+.durak-pair>:nth-child(2) {margin:14px 0 0 calc(var(--w)*-.75);transform:rotate(8deg)}
 
 .stock {display:grid;gap:9px;color:#ffe7a7;justify-items:center;font-size:13px;white-space:nowrap}
-
-@media(prefers-reduced-motion:no-preference){
-  .seat .pc,.community .pc:not(.slot),.trick-pairs .pc {animation:deal-in .22s ease-out}
-  @keyframes deal-in {from {opacity:0;translate:0 -9px}}
-}
 
 .club-dock {padding:16px;display:grid;gap:12px;font-size:14px}
 .club-status,.empty-wallet,.club-actions {display:flex;align-items:center;gap:9px;justify-content:center;flex-wrap:wrap}
@@ -111,7 +96,6 @@
 .quick {border:1px solid var(--edge);min-width:40px;padding:8px;font-size:12px}
 
 @media(max-width:1000px){
-  .club-layout {grid-template-columns:minmax(0,1fr) 310px;gap:12px}
   .guide {padding:8px}
   .poker-combo {padding-inline:3px}
   .poker-combo b {min-width:19px}
@@ -122,7 +106,6 @@
   .felt {--w:clamp(43px,6.1vw,60px)}
 }
 @media(max-width:780px){
-  .club-layout {grid-template-columns:minmax(0,1fr)}
   .workspace.club-workspace {padding:10px}
   .felt {--w:clamp(42px,13vw,68px);padding:22px 14px;min-height:360px;gap:13px}
   .felt:before {inset:5px}
@@ -159,24 +142,11 @@
   .felt-poker {--w:54px}
   .club-dock {padding:11px;gap:8px}
   .guide {padding:9px;gap:1px}
-  .guide h3 {padding-bottom:6px}
   .poker-combo {padding-block:3px}
 }
 .invite-poker {border:1px solid #fff8;border-radius:8px;color:#fffbeb;background:#032b2c70;padding:10px 16px;font-weight:730}
 .invite-poker:hover {background:#143739}
 .felt.multiplayer {padding:24px;gap:12px}
-.opponents {display:flex;justify-content:center;flex-wrap:wrap;gap:7px;width:100%}
-.p-seat {--w:35px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;
-  min-width:0;width:clamp(92px,18%,135px);padding:6px;border:1px solid #aad7ce5c;border-radius:10px;background:#082f3099;font-size:12px}
-.p-seat.acting {border-color:#ffda6f;box-shadow:0 0 0 1px #ffda6f;background:#143d3d}
-.p-seat.folded {opacity:.65}
-.p-seat strong,.p-seat>small {overflow:hidden;white-space:nowrap;max-width:100%;text-overflow:ellipsis}
-.p-seat strong i {font:700 10px var(--display);background:#ffdf92;color:#103e40;border-radius:50%;padding:1px 3px}
-.p-seat>small {font-size:10px;color:#e3f2ea}
-.p-seat .pc-row {min-height:50px;align-items:center;gap:3px}
-.p-seat>b {color:#ffd47c}
-.p-seat .back {border-width:2px}
-.p-seat .pc.back svg {width:75%}
 .multiplayer .community {gap:6px}
 .pot-chips {display:flex;margin-right:5px}
 .pot-chips i {width:19px;height:19px;border:2px dashed #ffeec0;border-radius:50%;background:#c94442;box-shadow:0 1px 0 1px #4e2829}
@@ -208,8 +178,6 @@
 .miner-score strong {color:#ffd37b;font-size:24px}
 @media(max-width:780px){
   .felt.multiplayer {padding-inline:13px}
-  .p-seat {--w:29px;width:30%;font-size:11px;padding:4px}
-  .p-seat .pc-row {min-height:42px}
   .poker-dock form,.poker-dock label {gap:5px}
   .poker-dock .button {padding:8px;font-size:12px}
   .poker-dock input[type=number] {width:74px}
@@ -252,14 +220,6 @@
   box-shadow:0 0 0 3px #1c302f,0 0 0 5px #caa05a77,0 0 0 155px #112524;
   background:repeating-linear-gradient(45deg,#effff509 0 1px,transparent 1px 4px)}
 .holdem:after {inset:19px;border:1px dashed #e2cb8663;border-radius:26% / 38%}
-.holdem .p-seat {position:relative;background:linear-gradient(160deg,#154741,#062422);border-color:#90cfb464;
-  border-radius:17px;box-shadow:0 6px 14px #02141344;padding:8px;gap:3px}
-.holdem .opponents {padding-bottom:10px;row-gap:22px}
-.holdem .p-seat.acting {border-color:#fcce72;box-shadow:0 0 0 2px #efc17077,0 0 18px #f7c35255}
-.holdem .p-seat strong i {display:inline-grid;place-items:center;width:16px;height:16px;background:#ffefc3;box-shadow:0 2px #c69336}
-.holdem .p-seat .pc:first-child {transform:rotate(-9deg)}
-.holdem .p-seat .pc+.pc {transform:rotate(9deg);margin-left:-13px}
-.holdem .p-seat .pc.back {background:repeating-conic-gradient(#102737 0 25%,#244050 0 50%) 0/6px 6px}
 .seat-bet {position:absolute;top:calc(100% - 3px);display:flex;align-items:center;gap:5px;border-radius:20px;
   padding:2px 7px;background:#062724;color:#fff4d2;font-size:11px;border:1px solid #d5ab5966}
 .seat-bet i {width:12px;height:12px;border:2px dashed #ffedc7;background:#c74e46;border-radius:50%;box-shadow:0 2px #80302e}
@@ -276,14 +236,6 @@
 .streets span {border-top:2px solid #99bdb860;padding:4px 3px 0}
 .streets .dealt {color:#dbf8e9;border-color:#76d4b8}
 .streets [aria-current] {color:#ffe19d;border-color:currentColor}
-.holdem .pc.made {outline:2px solid #6cffbd;outline-offset:1px;box-shadow:0 2px 0 #1b7c60,0 0 16px #67ffb396}
-.holdem .my-seat {gap:12px}
-.holdem .my-seat .pc:first-child {transform:rotate(-6deg)}
-.holdem .my-seat .pc+.pc {transform:rotate(6deg);margin-left:-10px}
-.holdem .my-seat>small {background:#062726d4;padding:5px 13px;border-radius:18px;border:1px solid #91c8bb66}
-.holdem .my-seat.acting>small {color:#ffe19d;border-color:currentColor}
-.holdem .p-seat.paid,.holdem .my-seat.paid>small {border-color:#64e4a5;box-shadow:0 0 15px #59ef9a6b}
-.holdem .paid>small {color:#83fabc}
 
 /* Durak */
 .durak-center {display:grid;grid-template-columns:1fr minmax(0,6fr) 1fr;width:100%;align-items:center;
@@ -294,17 +246,16 @@
 .discard-stack>* {grid-area:1/1}
 @media (prefers-reduced-motion:no-preference) {
   .discard-stack>div:last-child .pc {animation:to-discard .38s cubic-bezier(.15,.82,.22,1)}
-  .holdem .community strong {animation:bank-in .3s ease-out}
+
 }
 @keyframes to-discard {from {transform:translate(-23vw,-25px) rotate(-35deg);opacity:.2}}
-@keyframes bank-in {from {transform:translateY(-5px) scale(.92);opacity:.6}}
+
 @media(max-width:740px) {
   .club-roster {gap:8px 12px;padding:9px}
   .club-roster>div,.club-roster>strong {font-size:12px}
   .club-roster>div>span {width:25px;height:25px}
   .holdem:before,.holdem:after {border-radius:48px}
   .holdem .community .pc-row {flex-wrap:nowrap;gap:4px;--w:min(14vw,58px)}
-  .holdem .p-seat {padding:5px}
   .durak-center {padding:0;gap:7px;min-height:120px}
   .durak-center .stock {font-size:10px}
   .durak-center .trick-pairs {gap:6px;font-size:12px}
@@ -338,6 +289,6 @@
   .poker-dock .moves>.club-actions .button {min-width:0;width:100%}
 }
 
-.table-card-challenge {display:block;flex:none;position:relative;margin:0;padding:0;border:0;border-radius:calc(var(--w)*.092);background:transparent;color:inherit;cursor:crosshair;line-height:0;touch-action:manipulation}
-.table-card-challenge:hover,.table-card-challenge:focus-visible {z-index:3;outline:2px solid #e4b863;outline-offset:2px}
+.table-card-challenge {display:block;flex:none;position:relative;margin:0;padding:0;border:0;border-radius:calc(var(--w)*.092);background:transparent;color:inherit;cursor:pointer;line-height:0;touch-action:manipulation}
+.table-card-challenge:focus-visible {z-index:3;outline:2px solid #e4b863;outline-offset:2px}
 .table-card-challenge:focus:not(:focus-visible) {outline:none}

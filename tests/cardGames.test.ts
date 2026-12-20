@@ -40,11 +40,22 @@ test('блекджек рахує тузи як 1 або 11 і приховує 
   for(const p of h.seats){p.actedAt=null;p.payout=0;room.cardGames![p.id].balance=90}
   h.seats[0].hand=[c(14,'♠'),c(8,'♥')]
   h.seats[1].hand=[c(14,'♣'),c(7,'♣')]
-  assert.equal(blackjackView(room,ids[0])?.hand?.seats[1].hand.length,1)
+  for(const viewer of [...ids,null]){
+    const view=blackjackView(room,viewer)!.hand!
+    for(const seat of view.seats){
+      const cards=h.seats.find(s=>s.id===seat.id)!.hand
+      assert.deepEqual(seat.hand,seat.id===viewer?cards:cards.slice(1))
+    }
+  }
   assert.equal(blackjackView(room,null)?.hand?.board.length,0)
   assert.throws(()=>blackjackAction(room,ids[1],{type:'hit',revision:h.revision},online,1))
   blackjackAction(room,ids[0],{type:'stop',revision:h.revision},online,2)
   assert.equal(blackjackTick(room,60003),true)
+  for(const viewer of [...ids,null]){
+    const view=blackjackView(room,viewer)!.hand!
+    assert.equal(view.showdown,true)
+    assert.deepEqual(view.seats.map(p=>p.hand),h.seats.map(p=>p.hand))
+  }
   assert.equal(room.cardGames![ids[0]].balance,110)
   assert.equal(room.cardGames![ids[1]].balance,90)
 })

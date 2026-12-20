@@ -13,6 +13,6 @@ export function Tags({badge}:{badge?:Badge}){
   return badge?.tags.length?<span className="game-tags">{badge.tags.map(t=>
     <span key={t.name} title={t.name} data-tone={t.tone} className="member-tag">{t.name}</span>)}</span>:null
 }
-export function SeatBadge({badge,onProfile}:{badge?:Badge;onProfile?:(id:string)=>void}){
-  return badge?<span className="seat-badge"><Avatar profile={badge} onClick={badge.profileId&&onProfile?()=>onProfile(badge.profileId!):undefined} label="Відкрити профіль гравця"/><Tags badge={badge}/></span>:null
+export function SeatBadge({badge,name,onProfile}:{badge?:Badge;name:string;onProfile?:(id:string)=>void}){
+  return badge?<span className="seat-badge"><Avatar profile={badge} onClick={badge.profileId&&onProfile?()=>onProfile(badge.profileId!):undefined} label={'Відкрити профіль '+name}/><Tags badge={badge}/></span>:null
 }

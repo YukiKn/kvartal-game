@@ -161,13 +161,12 @@ export default function App() {
   const [directToast,setDirectToast]=useState(false)
   const [unread,setUnread]=useState(0)
   useEffect(()=>{
-    setUnread(0)
-    if(!authUser?.username)return
+    if(!authUser?.username){setUnread(0);setDirectToast(false);return}
     let serial=0
     const refresh=()=>{
       const id=++serial
       void fetch('/api/auth/community/direct/unread',{cache:'no-store'}).then(response=>response.json()).then(result=>{
-        if(id===serial)setUnread(result.unread??0)
+        if(id===serial){setUnread(result.unread??0);if(result.unread===0)setDirectToast(false)}
       }).catch(()=>{})
     }
     refresh()
@@ -253,6 +252,7 @@ export default function App() {
   const pokerTurn = !!you && pokerHand?.seats[pokerHand.turn]?.id === you
   const durakHand = snapshot?.durak?.hand
   const bjHand = snapshot?.blackjack?.hand
+  const currentHand=gameMode==='durak'?durakHand:gameMode==='poker'?pokerHand:gameMode==='blackjack'?bjHand:undefined
   useEffect(()=>{
     const next = new URL(location.href)
     if (gameMode !== 'board') next.searchParams.set('game',gameMode)
@@ -477,7 +477,7 @@ export default function App() {
       {gameMode !== 'board' && room?.status === 'playing' && <button className="board-reminder" onClick={()=>setGameMode('board')}>
         Квартал · {room.players[room.turn]?.id === you ? 'Ваш хід' : 'Ходить '+room.players[room.turn]?.name} <Timer room={room} offset={connection.clock.current}/> <ArrowRight size={16}/></button>}
       {gameMode !== 'poker' && pokerTurn && <button className="board-reminder" onClick={()=>setGameMode('poker')}>Покер · Ваш хід <ArrowRight size={16}/></button>}
-      {gameMode !== 'durak' && you && durakHand?.seats[durakHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('durak')}>Дурень · Ваш хід <ArrowRight size={16}/></button>}
+      {gameMode !== 'durak' && you && !!durakHand?.deadline && !durakHand.pendingCheat && durakHand.seats[durakHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('durak')}>Дурень · Ваш хід <ArrowRight size={16}/></button>}
       {gameMode !== 'blackjack' && you && bjHand?.seats[bjHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('blackjack')}>Блекджек · Ваш хід <ArrowRight size={16}/></button>}
   </div>
 
@@ -535,7 +535,7 @@ export default function App() {
       </div>
     </div></header>
 
-    <main id="play-area" tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}${gameMode==='durak' && durakHand?.deadline?' round-workspace':''}`}>
+    <main id="play-area" tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
         <span>Сайт відкрився, але гра не підключилась. Перевірте, чи сервер запущений, і оновіть сторінку.</span></div>}
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
@@ -706,7 +706,7 @@ export default function App() {
     {notificationToast && <div className="notification-toast" role="status"><button type="button" onClick={()=>openAuth('notifications')}>
       <Bell size={18}/><span>{notificationToast}<small>Натисніть, щоб переглянути</small></span>
     </button><button type="button" aria-label="Закрити сповіщення" onClick={()=>setNotificationToast('')}><X size={16}/></button></div>}
-    {directToast&&authUser?.username&&<div className="notification-toast direct-toast" role="status"><button type="button" onClick={()=>{setDirectToast(false);openAuth('direct')}}>
+    {directToast&&unread>0&&authUser?.username&&<div className="notification-toast direct-toast" role="status"><button type="button" onClick={()=>{setDirectToast(false);openAuth('direct')}}>
       <MessageCircle size={18}/><span>Нове особисте повідомлення<small>Натисніть, щоб відкрити діалоги</small></span>
     </button><button type="button" aria-label="Закрити сповіщення про повідомлення" onClick={()=>setDirectToast(false)}><X size={16}/></button></div>}
   </>

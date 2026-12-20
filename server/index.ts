@@ -162,9 +162,10 @@ async function loadBadges(ids:string[]) {
   try {
     const result=await authPool.query('SELECT id,avatar,tone,photo,tags FROM kvartal_auth_users WHERE id=ANY($1::text[])',[ids])
     const changed=new Set<string>()
-    for(const {id,...badge} of result.rows) {
+    for(const {id,...fields} of result.rows) {
+      const badge={...fields,profileId:id}
       if(JSON.stringify(badges.get(id))===JSON.stringify(badge))continue
-      badges.set(id,{...badge,profileId:id} as Badge)
+      badges.set(id,badge as Badge)
       changed.add(id)
     }
     if(!changed.size)return
