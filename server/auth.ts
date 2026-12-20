@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
 import express, { type Request, type Response } from 'express'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
+import { communityRouter, communitySchema } from './community.ts'
 import { z } from 'zod'
 
 const sessionHours = 24 * 30
@@ -10,7 +11,7 @@ const credentialsSchema = z.object({ email: emailSchema, password: z.string().mi
 const registrationSchema = credentialsSchema.extend({ password: z.string().min(10).max(128), username: z.string().trim().min(3).max(20).regex(/^[\p{L}\p{N}_-]+$/u) }).strict()
 const usernameSchema = z.object({ username: z.string().trim().min(3).max(20).regex(/^[\p{L}\p{N}_-]+$/u) }).strict()
 const friendRequestSchema = z.object({ username: z.string().trim().min(3).max(20) }).strict()
-const friendResponseSchema = z.object({ friendId: z.string().uuid(), accept: z.boolean() }).strict()
+const friendResponseSchema = z.object({ friendId: z.string().min(1).max(128), accept: z.boolean() }).strict()
 const inviteSchema = z.object({ code: z.string().regex(/^[A-Z0-9]{5}$/), game: z.enum(['board','durak','poker','blackjack','miner']) }).strict()
 const adminLoginSchema = z.object({ username: z.string().trim().min(3).max(32), password: z.string().min(1).max(128) }).strict()
 
@@ -33,6 +34,7 @@ type AuthOptions = {
   secureCookies?: boolean
   adminUsername?: string
   adminPassword?: string
+  notifyCommunity?: (kind:'chat'|'profiles')=>void
   canInviteToRoom?: (userId: string, code: string) => boolean
 }
 
@@ -146,6 +148,7 @@ export async function initializeAuthDatabase(db: AuthDatabase, adminUsername?: s
       created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
       updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
     );
+    ${communitySchema}
     CREATE TABLE IF NOT EXISTS kvartal_auth_verification_tokens (
       token_hash TEXT PRIMARY KEY,
       user_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
@@ -404,6 +407,8 @@ export function createAuthRouter(options: AuthOptions) {
     return userForSessionToken(db, cookieToken(request), options.ready)
   }
 
+  if (db) router.use('/community', communityRouter(db, signedIn, options.notifyCommunity))
+
   router.put('/profile', async (request, response) => {
     if (!db || !await options.ready()) { response.status(503).json({ error: 'Профіль тимчасово недоступний.' }); return }
     const user = await signedIn(request)
@@ -417,6 +422,7 @@ export function createAuthRouter(options: AuthOptions) {
           username_changes=username_changes+CASE WHEN username IS NULL THEN 0 ELSE 1 END,updated_at=NOW()
         WHERE id=$2 AND role='user' AND (username IS NULL OR username_changes<1) RETURNING id,email,username,role,username_changes`, [parsed.data.username, user.id])
       if (!result.rows[0]) { response.status(409).json({ error: 'Нікнейм уже змінено. Залишити можна лише новий.' }); return }
+      options.notifyCommunity?.('profiles')
       response.set('Cache-Control','no-store').json({ user: publicUser(result.rows[0]) })
     } catch (failure) {
       if (failure && typeof failure === 'object' && 'code' in failure && failure.code === '23505') {
@@ -518,7 +524,7 @@ export function createAuthRouter(options: AuthOptions) {
   router.delete('/friends/:friendId', async (request, response) => {
     if (!db || !await options.ready()) { response.status(503).json({ error: 'Список друзів тимчасово недоступний.' }); return }
     const user = await signedIn(request)
-    const friendId = z.string().uuid().safeParse(request.params.friendId)
+    const friendId = z.string().min(1).max(128).safeParse(request.params.friendId)
     if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
     if (!friendId.success) { response.status(400).json({ error: 'Користувача не знайдено.' }); return }
     try {

@@ -41,7 +41,7 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'auth.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
+for (const file of ['../package.json', 'index.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
   '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
@@ -100,6 +100,7 @@ web.use('/api/auth', createAuthRouter({
   secureCookies: production,
   adminUsername: process.env.ADMIN_USERNAME,
   adminPassword: process.env.ADMIN_PASSWORD,
+  notifyCommunity: kind => io.emit('communityChanged',kind),
   canInviteToRoom: (userId, code) => Boolean(store.get(code)?.players.some(player => player.accountId === userId && !player.withdrawn)
     && store.get(code)?.status === 'lobby'),
 }))

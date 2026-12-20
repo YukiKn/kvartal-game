@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
+import { MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
   Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
 import { board, colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
@@ -23,7 +23,7 @@ import { LobbyDirectory } from './LobbyDirectory.tsx'
 import { Arcade, ArcadeRules, ArcadeRulesForm, ModeTabs, Preview } from './Arcade.tsx'
 import type { Mode, CardAct } from './Arcade.tsx'
 import { AuthDialog } from './AuthDialog.tsx'
-import type { AuthUser } from './AuthDialog.tsx'
+import type { AuthUser, AuthSection } from './AuthDialog.tsx'
 
 type Panel = 'help' | 'rules' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
 type SiteNotifications = { friendRequests: {id:string;username:string}[]; invites: {id:string;code:string;game:string;inviter:string}[] }
@@ -153,7 +153,7 @@ export default function App() {
   const { snapshot, connected, restoring, error, setError } = connection
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
   const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(location.search).get('verified') === '1')
-  const [authSection,setAuthSection]=useState<'profile'|'notifications'>('profile')
+  const [authSection,setAuthSection]=useState<AuthSection>('profile')
   const [siteNotifications, setSiteNotifications] = useState<SiteNotifications>({friendRequests:[],invites:[]})
   const seenNotificationIds = useRef<Set<string> | null>(null)
   const [notificationToast,setNotificationToast]=useState('')
@@ -369,7 +369,7 @@ export default function App() {
   }
   const act: Act = action => run(() => connection.rpc('action', action))
   const cardAct: CardAct = action => run(() => connection.rpc('cardAction', action))
-  const openAuth=(section:'profile'|'notifications'='profile')=>{if(section==='notifications')setNotificationToast('');setAuthSection(section);setAuthOpen(true)}
+  const openAuth=(section:AuthSection='profile')=>{if(section==='notifications')setNotificationToast('');setAuthSection(section);setAuthOpen(true)}
   async function enterLobby(lobby: LobbyInfo, target: Mode, watch: boolean) {
     const registeredPlayer = authUser?.role === 'user' && !!authUser.username
     if ((!watch || lobby.registeredOnly) && !registeredPlayer) {
@@ -462,7 +462,7 @@ export default function App() {
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
-    <AuthDialog open={authOpen} user={authUser} initialSection={authSection} onClose={() => {
+    <AuthDialog watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} onClose={() => {
       setAuthOpen(false)
       if (authOpen && authUser?.role==='user') refreshNotifications(n=>n+1)
     }} onUser={handleAuthUser}
@@ -484,6 +484,8 @@ export default function App() {
           title={authUser ? authUser.role === 'admin' ? 'Панель адміністратора' : authUser.username ?? authUser.email ?? 'Обліковий запис' : 'Увійти або зареєструватися'}>
           {authUser?.role === 'admin' ? <ShieldCheck size={17}/> : <UserRound size={17}/>}<span>{authUser ? authUser.role === 'admin' ? 'Адмін' : authUser.username ?? authUser.email : 'Увійти'}</span>
         </button>
+        {authUser?.username && <button type="button" className="icon-button global-chat-trigger" onClick={()=>openAuth('chat')}
+          aria-label="Загальний чат" title="Загальний чат"><MessageCircle size={19}/></button>}
         {authUser?.role === 'user' && <button type="button" className="notification-trigger" onClick={() => openAuth('notifications')}
           aria-label={`Сповіщення${siteNotifications.friendRequests.length+siteNotifications.invites.length ? ` · ${siteNotifications.friendRequests.length+siteNotifications.invites.length} нових` : ''}`}
           title="Запити в друзі та запрошення до гри">

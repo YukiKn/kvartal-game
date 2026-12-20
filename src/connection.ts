@@ -133,5 +133,14 @@ export function useConnection() {
       socket.disconnect()
     }
   }, [socket])
-  return { connected, delayed, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit, refreshAuth }
+  const watchCommunity = useCallback((refresh: (kind: 'chat'|'profiles') => void) => {
+    const reconnect = () => refresh('profiles')
+    socket.on('communityChanged',refresh)
+    socket.on('connect',reconnect)
+    return () => {
+      socket.off('communityChanged',refresh)
+      socket.off('connect',reconnect)
+    }
+  },[socket])
+  return { watchCommunity, connected, delayed, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit, refreshAuth }
 }

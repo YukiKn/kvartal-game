@@ -1,45 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
+import { request, describeAuthError } from './authRequest.ts'
+import { Community, MyCard, type Watch } from './Community.tsx'
+import { Users, MessageCircle, Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
 import { modeLabels } from '../shared/protocol.ts'
 
 export type AuthUser = { id: string; email: string | null; username: string | null; role: 'user' | 'admin'; usernameChangeAvailable?: boolean }
 type Mode = 'login' | 'register' | 'admin'
-type AuthSection = 'profile' | 'notifications'
-type Props = { open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
+export type AuthSection = 'profile' | 'notifications' | 'players' | 'chat'
+type Props = { watch?:Watch; open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
   roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
 type AuthConfig = { registrationEnabled: boolean; adminEnabled: boolean }
 type AdminOverview = { users: number; verified: number }
 type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
 
-function describeAuthError(failure: unknown) {
-  const code = failure && typeof failure === 'object' && 'code' in failure ? String(failure.code) : ''
-  if (code === 'auth/email-already-in-use') return 'Ця пошта вже зареєстрована. Увійдіть у профіль.'
-  if (code === 'auth/invalid-email') return 'Перевірте адресу електронної пошти.'
-  if (code === 'auth/weak-password') return 'Пароль має містити щонайменше 10 символів.'
-  if (code === 'auth/too-many-requests') return 'Забагато спроб. Спробуйте трохи пізніше.'
-  if (code === 'auth/network-request-failed') return 'Не вдалося з’єднатися з сервісом. Перевірте інтернет.'
-  if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') return 'Електронна пошта або пароль неправильні.'
-  if (failure instanceof TypeError) return 'Не вдалося з’єднатися із сервером «Кварталу». Перевірте інтернет і повторіть спробу.'
-  return failure instanceof Error ? failure.message : 'Не вдалося виконати запит. Спробуйте ще раз.'
-}
-
-async function request<T>(path: string, body?: unknown, method?: string): Promise<T> {
-  const response = await fetch(`/api/auth${path}`, {
-    method: method ?? (body === undefined ? 'GET' : 'POST'),
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  })
-  const result = await response.json() as T & { error?: string }
-  if (!response.ok) {
-    const failure=new Error(result.error ?? 'Не вдалося виконати запит.')
-    Object.assign(failure,{status:response.status})
-    throw failure
-  }
-  return result
-}
-
-export function AuthDialog({ open, user, onClose, onUser, initialSection='profile', roomCode, game='board', registeredOnly=false, onInvite }: Props) {
+export function AuthDialog({ watch, open, user, onClose, onUser, initialSection='profile', roomCode, game='board', registeredOnly=false, onInvite }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
@@ -49,6 +24,10 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
   const [overview, setOverview] = useState<AdminOverview>()
   const [social, setSocial] = useState<SocialData>()
   const [section,setSection]=useState<AuthSection>('profile')
+  const profileOpen=section==='profile'
+  const titles={profile:'Ваш профіль',notifications:'Сповіщення',players:'Гравці',chat:'Загальний чат'}
+  const HeaderIcon={profile:ShieldCheck,notifications:Bell,players:Users,chat:MessageCircle}[section]
+  useEffect(()=>{dialog.current?.scrollTo(0,0)},[section,open])
   const inbox=user?.role==='user' && section==='notifications'
   const [socialError,setSocialError]=useState('')
   const [friendName, setFriendName] = useState('')
@@ -181,7 +160,7 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
   }
   async function removeFriend(friendId:string) {
     setBusy(true); setError('')
-    try { await request(`/friends/${friendId}`,undefined,'DELETE'); await reloadSocial() }
+    try { await request(`/friends/${encodeURIComponent(friendId)}`,undefined,'DELETE'); await reloadSocial() }
     catch(failure) { setError(describeAuthError(failure)) }
     finally { setBusy(false) }
   }
@@ -208,24 +187,29 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
   return <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title" onClose={onClose}>
     <div className="auth-card">
       <header className="auth-header">
-        <div className="auth-title-mark">{inbox?<Bell size={19}/>:<ShieldCheck size={19}/>}</div>
-        <div><span className="auth-eyebrow">Обліковий запис</span><h2 id="auth-title">{user ? inbox?'Сповіщення':'Ваш профіль' : 'Вхід у «Квартал»'}</h2></div>
+        <div className="auth-title-mark"><HeaderIcon size={19}/></div>
+        <div><span className="auth-eyebrow">Квартал</span><h2 id="auth-title">{user ? titles[section] : 'Вхід у «Квартал»'}</h2></div>
         <button className="auth-close" type="button" aria-label="Закрити" onClick={onClose}><X size={18}/></button>
       </header>
 
       {user ? <section className="auth-account">
-        {!inbox && <><div className="auth-account-icon">{user.role === 'admin' ? <ShieldCheck size={22}/> : <UserRound size={22}/>}</div>
+        {profileOpen && !user.username && <><div className="auth-account-icon">{user.role === 'admin' ? <ShieldCheck size={22}/> : <UserRound size={22}/>}</div>
         <div className="auth-account-copy"><strong>{user.username ? '@'+user.username : user.role === 'admin' ? 'Адміністратор' : 'Профіль без нікнейму'}</strong>
           <span>{user.email ?? user.username}</span></div></>}
-        {user.role==='user' && <nav className="auth-section-tabs" aria-label="Розділи акаунта">
+        <nav className="auth-section-tabs community-nav" aria-label="Розділи акаунта">
           <button type="button" aria-pressed={section==='profile'} onClick={()=>{setSection('profile');setError('');setFriendNote('')}}><UserRound size={15}/>Профіль</button>
-          <button type="button" aria-pressed={section==='notifications'} onClick={()=>{setSection('notifications');setError('');setFriendNote('')}}><Bell size={15}/>Сповіщення
-            {!!(social?.incoming.length||social?.invites.length) && <i>{(social?.incoming.length??0)+(social?.invites.length??0)}</i>}</button>
-        </nav>}
-        {socialError && <div className="auth-feedback error" role="alert">{socialError}
+          {user.username&&<>
+            <button type="button" aria-pressed={section==='players'} onClick={()=>setSection('players')}><Users size={15}/>Гравці</button>
+            <button type="button" aria-pressed={section==='chat'} onClick={()=>setSection('chat')}><MessageCircle size={15}/>Чат</button>
+          </>}
+          {user.role==='user'&&<button type="button" aria-pressed={section==='notifications'} onClick={()=>{setSection('notifications');setError('');setFriendNote('')}}><Bell size={15}/>Сповіщення
+            {!!(social?.incoming.length||social?.invites.length) && <i>{(social?.incoming.length??0)+(social?.invites.length??0)}</i>}</button>}
+        </nav>
+        {open && user.username && profileOpen && <MyCard key={user.id} user={user} watch={watch}/>}
+        {open && (section==='chat'||section==='players') && <Community key={section+user.id} section={section} user={user} watch={watch} onFriend={()=>void reloadSocial()}/>}
+        {(profileOpen||inbox) && socialError && <div className="auth-feedback error" role="alert">{socialError}
           <button type="button" className="button secondary" onClick={()=>void reloadSocial()}>Повторити</button></div>}
-        {user.role === 'admin' && <span className="auth-role">ADMIN</span>}
-        {user.role === 'admin' && <div className="auth-admin-stats">
+        {profileOpen && user.role === 'admin' && <div className="auth-admin-stats">
           <div><strong>{overview?.users ?? '—'}</strong><span>акаунтів</span></div>
           <div><strong>{overview?.verified ?? '—'}</strong><span>підтверджено</span></div>
         </div>}
@@ -269,7 +253,7 @@ export function AuthDialog({ open, user, onClose, onUser, initialSection='profil
           {friendNote && <p className="auth-feedback success" role="status"><Check size={16}/>{friendNote}</p>}
           {error && <p className="auth-feedback error" role="alert"><CircleAlert size={16}/>{error}</p>}
         </div>}
-        {!inbox && <button type="button" className="auth-submit secondary" disabled={busy} onClick={() => void logout()}><LogOut size={16}/> Вийти</button>}
+        {profileOpen && <button type="button" className="auth-submit secondary" disabled={busy} onClick={() => void logout()}><LogOut size={16}/> Вийти</button>}
       </section> : <>
         <nav className="auth-tabs" aria-label="Варіант входу">
           <button type="button" aria-pressed={mode === 'login'} onClick={() => choose('login')}>Вхід</button>
