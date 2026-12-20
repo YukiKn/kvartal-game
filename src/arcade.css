@@ -233,6 +233,8 @@
 .club-roster>strong {padding-right:14px;border-right:1px solid var(--edge);color:var(--muted)}
 .club-roster>div>span {position:relative;display:grid;place-items:center;width:32px;height:32px;
   border-radius:50%;background:color-mix(in srgb,currentColor 13%,var(--surface))}
+.club-roster .member-icon-button {width:32px;height:32px;padding:0;border:0;color:inherit;cursor:pointer}
+.club-roster .member-icon-button:hover {outline:2px solid var(--action);outline-offset:2px}
 .club-roster>div>span:after {content:"";position:absolute;bottom:0;right:0;width:8px;height:8px;
   border-radius:50%;background:#32be81;outline:2px solid var(--surface)}
 .club-roster>.away>span:after {background:#94a4aa}

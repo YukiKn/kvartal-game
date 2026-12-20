@@ -153,11 +153,11 @@ function Guide({h,you}: {h?:LiveHand;you:string|null}) {
       <span>{example.split(' ').map(card => <b key={card} className={/[♥♦]/.test(card)?'red':''}>{card.slice(0,-1)}<i>{card.slice(-1)}</i></b>)}</span>
     </div>).reverse()}</aside>
 }
-function Roster({room,you,mode}:{room:PublicRoom;you:string|null;mode:Mode}) {
+function Roster({room,you,mode,openProfile}:{room:PublicRoom;you:string|null;mode:Mode;openProfile?:(id:string)=>void}) {
   return <section className="club-roster" aria-label="Лобі">
     <strong><Users size={16}/> Лобі · {room.players.filter(p=>p.online).length}/{room.players.filter(p=>!p.withdrawn).length}</strong>
     {room.players.filter(p=>!p.withdrawn).map(p=><div key={p.id} className={!p.online?'away':p.modes.includes(mode)?'here':''}>
-      <span style={{color:colors[p.color]}}>{p.badge?<Avatar profile={p.badge}/>:<TokenIcon token={p.token} size={19}/>}</span>
+      <span style={{color:colors[p.color]}}>{p.badge?.profileId&&openProfile?<Avatar profile={p.badge} onClick={()=>openProfile(p.badge!.profileId!)} label={'Відкрити профіль '+p.name}/>:p.badge?<Avatar profile={p.badge}/>:<TokenIcon token={p.token} size={19}/>}</span>
       <div><b>{p.name}{you===p.id && ' · Ви'} {p.id===room.host && <Crown size={12} aria-label="Організатор"/>}</b>
       <Tags badge={p.badge}/><small>{p.online?p.modes.map(id=>modeLabels[id]).join(' / '):'Поза мережею'}</small></div>
     </div>)}
@@ -166,7 +166,7 @@ function Roster({room,you,mode}:{room:PublicRoom;you:string|null;mode:Mode}) {
 }
 
 type DurakRound = NonNullable<DurakView['hand']>
-function DurakField({room,h,you,send,busy,layout,changeLayout,cardOrder,changeCardOrder,offset}:{room:PublicRoom;h:DurakRound;you:string|null;send:PokerProps['send'];busy:boolean;layout:HandLayout;changeLayout:(v:HandLayout)=>void;cardOrder:DurakHandOrder;changeCardOrder:(v:DurakHandOrder)=>void;offset:number}) {
+function DurakField({room,h,you,send,busy,layout,changeLayout,cardOrder,changeCardOrder,offset,openProfile}:{room:PublicRoom;h:DurakRound;you:string|null;send:PokerProps['send'];busy:boolean;layout:HandLayout;changeLayout:(v:HandLayout)=>void;cardOrder:DurakHandOrder;changeCardOrder:(v:DurakHandOrder)=>void;offset:number;openProfile?:(id:string)=>void}) {
   const me=h.seats.find(p=>p.id===you)
   const mine=!!me && me===h.seats[h.turn] && !h.pendingCheat && !!h.deadline
   const defending=h.turn===h.defender
@@ -194,7 +194,7 @@ function DurakField({room,h,you,send,busy,layout,changeLayout,cardOrder,changeCa
       const role=!h.deadline ? p.payout ? '+'+fmt(p.payout) : 'Програш' : !p.count && !h.deckCount?'Без карт':i===h.defender?h.taking?'Бере':'Захист':i===h.attacker?'Атака':'Підкидає'
       return <div key={p.id} className={'rival'+(h.turn===i?' acting':'')}>
         <div className="rival-cards"><Hand hidden={Math.min(p.count,3)}/><b aria-label={'Карт у руці · '+p.count}>{p.count}</b></div>
-        <SeatBadge badge={room.players.find(player=>player.id===p.id)?.badge}/><strong title={p.name}>{p.name}</strong><small>{role}</small>
+        <SeatBadge badge={room.players.find(player=>player.id===p.id)?.badge} onProfile={openProfile}/><strong title={p.name}>{p.name}</strong><small>{role}</small>
       </div>
     })}</div>
     <div className="durak-center">
@@ -264,7 +264,7 @@ function DurakDock({h,you,send,busy,offset}:{h:DurakRound;you:string|null;send:P
 }
 
 type PokerProps = {bj:boolean;isDurak:boolean;durak?:DurakView; room:PublicRoom; you:string|null; table?:PokerView; balance:number; busy:boolean; offset:number
-  send:(a:PokerAction|BlackjackAction|DurakAction)=>Promise<boolean>; error:string; invite:()=>void; grant:()=>void;layout:HandLayout;changeLayout:(v:HandLayout)=>void;cardOrder:DurakHandOrder;changeCardOrder:(v:DurakHandOrder)=>void}
+  send:(a:PokerAction|BlackjackAction|DurakAction)=>Promise<boolean>; error:string; invite:()=>void; grant:()=>void;layout:HandLayout;changeLayout:(v:HandLayout)=>void;cardOrder:DurakHandOrder;changeCardOrder:(v:DurakHandOrder)=>void;openProfile?:(id:string)=>void}
 type LiveHand = NonNullable<PokerView['hand']>
 
 function PokerTimer({until,offset}:{until:number;offset:number}) {
@@ -297,7 +297,7 @@ function Moves({hand:h,send,busy}:{hand:LiveHand;send:PokerProps['send'];busy:bo
   </div>
 }
 
-function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,error,invite,grant,layout,changeLayout,cardOrder,changeCardOrder}:PokerProps) {
+function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,error,invite,grant,layout,changeLayout,cardOrder,changeCardOrder,openProfile}:PokerProps) {
   const equal=bj || isDurak
   const dh=isDurak?durak?.hand:undefined
   const waiting = (isDurak?durak:table)?.waiting ?? []
@@ -318,12 +318,12 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
   const pot = h?.seats.reduce((sum,p)=>sum+p.total,0) ?? 0
   return <div className="club-play">
     <section className={'felt multiplayer '+(isDurak?dh?'felt-durak dealt':'felt-durak':bj?'felt-blackjack':'felt-poker holdem')}>
-      {dh ? <DurakField room={room} h={dh} you={you} busy={busy} send={send} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder} offset={offset}/> : !h ? <><Showcase mode={isDurak?'durak':bj?'blackjack':'poker'}/><h2>{isDurak?'Дурень':bj?'Блекджек':'Покер'} із друзями</h2>
+      {dh ? <DurakField room={room} h={dh} you={you} busy={busy} send={send} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder} offset={offset} openProfile={openProfile}/> : !h ? <><Showcase mode={isDurak?'durak':bj?'blackjack':'poker'}/><h2>{isDurak?'Дурень':bj?'Блекджек':'Покер'} із друзями</h2>
         <p>2–{capacity} гравців · {equal?'Спільний банк':`Блайнди ${room.arcadeRules?.pokerBlind ?? 1} / ${(room.arcadeRules?.pokerBlind ?? 1)*2} ◎`}</p>
         <button className="invite-poker" onClick={invite}><Link2 size={16}/> Запросити друзів · {room.code}</button>
       </> : <>
         <div className="opponents">{opponents.map(p=><div key={p.id} className={'p-seat'+(turn===p?' acting':'')+(p.folded?' folded':'')+(p.payout?' paid':'')}>
-          <SeatBadge badge={room.players.find(player=>player.id===p.id)?.badge}/><strong>{!bj && p===h.seats[h.button] && <i>D</i>} {p.name}{!online(p.id) && ' · офлайн'}</strong>
+          <SeatBadge badge={room.players.find(player=>player.id===p.id)?.badge} onProfile={openProfile}/><strong>{!bj && p===h.seats[h.button] && <i>D</i>} {p.name}{!online(p.id) && ' · офлайн'}</strong>
           {bj ? <Hand cards={p.hand} hidden={Number(!h.showdown)}/> : <Hand hidden={p.folded?0:2}/>}
           {!bj && !!p.street && <span className="seat-bet"><i/>{fmt(p.street)}</span>}
           <b>{bj ? blackjackValue(p.hand)+(h.showdown?' оч.':' + ?') : fmt(h.deadline?p.stack:p.stack+p.payout)}</b>
@@ -335,7 +335,7 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
           <div className="streets">{['Префлоп','Флоп','Терн','Ривер'].map((name,i)=>
             <span key={name} aria-current={h.revealed===[0,3,4,5][i]?'step':undefined} className={h.revealed>=[0,3,4,5][i]?'dealt':''}>{name}</span>)}</div></>}
         </div>
-        {me && <div className={'seat my-seat'+(turn===me?' acting':'')+(me.payout?' paid':'')}><Hand cards={me.hand} made={made} layout="fan"/><SeatBadge badge={room.players.find(player=>player.id===me.id)?.badge}/>
+        {me && <div className={'seat my-seat'+(turn===me?' acting':'')+(me.payout?' paid':'')}><Hand cards={me.hand} made={made} layout="fan"/><SeatBadge badge={room.players.find(player=>player.id===me.id)?.badge} onProfile={openProfile}/>
           {bj ? <small>Ви · {blackjackValue(me.hand)} оч. · {h.deadline ? turn===me?'Ваш хід':me.action : 'Виплата '+fmt(me.payout)}</small> : <small>{h.seats[h.button]===me?'Ⓓ ':''}Ви · {me.folded?'Пас':pokerNames[me.rank!]} · {h.deadline?'Стек '+fmt(me.stack):'Повернуто '+fmt(me.stack+me.payout)}</small>}
         </div>}
       </>}
@@ -374,9 +374,10 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
 }
 
 type Props = {durak?:DurakView;table?:PokerView; offset:number; send:PokerProps['send']; mode: CardsMode; room: PublicRoom; you: string | null; game?: CardGameView; balances?: Record<string,number>
+  openProfile?:(id:string)=>void
   pending: boolean; act: CardAct; invite: () => void; configureRules:()=>void; error: string; clear: () => void}
 const fmt = (n: number) => n.toLocaleString('uk-UA') + ' ◎'
-export function Arcade({durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, configureRules, error, clear}: Props) {
+export function Arcade({durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, configureRules, error, clear,openProfile}: Props) {
   const [wallet, setWallet] = useState(false)
   const [target, setTarget] = useState(you ?? '')
   const [amount, setAmount] = useState('100')
@@ -405,9 +406,9 @@ export function Arcade({durak,table,offset,send,mode, room, you, game = {balance
       {you && <strong><Wallet size={17}/>{fmt(balance)}</strong>}
       {host && <button className="button secondary" onClick={grant} title="Видати фішки" aria-label="Видати фішки"><HandCoins size={17}/><span>Видати фішки</span></button>}
     </header>
-    {!playing && <Roster room={room} you={you} mode={mode}/>}
+    {!playing && <Roster room={room} you={you} mode={mode} openProfile={openProfile}/>}
     <div className={'club-layout'+(mode==='durak'?' durak-layout':'')}>{mode==='miner' ? <Miner key={room.arcadeRules?.minerDefaultMines} defaultMines={room.arcadeRules?.minerDefaultMines ?? 3} game={game} act={act} pending={pending} you={you} error={wallet?'':error} host={host} grant={grant}/> :
-      <SharedTable isDurak={mode==='durak'} durak={durak} bj={mode==='blackjack'} room={room} you={you} table={table} balance={balance} busy={pending}
+      <SharedTable isDurak={mode==='durak'} durak={durak} bj={mode==='blackjack'} room={room} you={you} table={table} balance={balance} busy={pending} openProfile={openProfile}
       offset={offset} send={send} error={wallet?'':error} invite={invite} grant={grant} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder}/>}
     {mode === 'poker' ? <Guide h={table?.hand} you={you}/> : mode==='durak' || mode==='miner' ? null : <aside className="club-aside">
       <h3><Sparkles size={18}/> Як грати</h3>

@@ -51,7 +51,8 @@ const visible = 'u.email_verified_at IS NOT NULL AND u.username IS NOT NULL'
 const authorized = `EXISTS (SELECT 1 FROM kvartal_auth_users a WHERE a.id=$1 AND (a.role='admin' OR a.delegated))`
 
 export function communityRouter(db: AuthDatabase, signedIn: (request: Request) => Promise<AuthUser | null>,
-  notify?: (kind: 'chat'|'profiles',id?:string) => void, onlineIds:()=>string[]=()=>[], direct?:(id:string)=>void) {
+  notify?: (kind: 'chat'|'profiles',id?:string) => void, onlineIds:()=>string[]=()=>[],
+  direct?:(id:string,kind?:'direct'|'direct-new'|'direct-read')=>void, canInviteToRoom?:(userId:string,code:string)=>boolean) {
   const router = express.Router()
   router.use(async (req, res, next) => {
     res.set('Cache-Control','no-store')
@@ -87,6 +88,23 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
       FROM kvartal_auth_users u WHERE u.id=$2 AND ${visible}`,[viewer.id,req.params.id])
     if (!result.rows.length) { res.status(404).json({error:'Профіль не знайдено.'}); return }
     res.json({...result.rows[0],online:onlineIds().includes(req.params.id)})
+  })
+
+  router.post('/players/:id/invite',async (req,res)=>{
+    const viewer:AuthUser=res.locals.user
+    const parsed=z.object({code:z.string().regex(/^[A-Z0-9]{5}$/),game:z.enum(['board','durak','poker','blackjack','miner'])}).strict().safeParse(req.body)
+    if(!parsed.success||viewer.role!=='user'||req.params.id===viewer.id||!canInviteToRoom?.(viewer.id,parsed.success?parsed.data.code:'')){
+      res.status(403).json({error:'Запрошувати можна лише з власної активної кімнати.'});return
+    }
+    try {
+      const target=await db.query(`SELECT id FROM kvartal_auth_users u WHERE u.id=$1 AND u.role='user' AND ${visible}`,[req.params.id])
+      if(!target.rows.length){res.status(404).json({error:'Гравця не знайдено.'});return}
+      await db.query(`INSERT INTO kvartal_auth_invites (id,inviter_id,invitee_id,room_code,game,expires_at)
+        VALUES ($1,$2,$3,$4,$5,NOW()+INTERVAL '7 days') ON CONFLICT (inviter_id,invitee_id,room_code)
+        DO UPDATE SET game=EXCLUDED.game,expires_at=EXCLUDED.expires_at,accepted_at=NULL,joined_at=NULL`,
+        [randomUUID(),viewer.id,req.params.id,parsed.data.code,parsed.data.game])
+      res.status(201).json({sent:true})
+    } catch {res.status(503).json({error:'Не вдалося надіслати запрошення.'})}
   })
 
   router.put('/appearance',express.raw({type:'multipart/form-data',limit:'6mb'}),async (req,res) => {
@@ -184,7 +202,7 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
     const me=res.locals.user.id
     const result=await db.query(`UPDATE kvartal_direct SET seen=true
       WHERE recipient=$1 AND sender=$2 AND id<=$3 AND NOT seen RETURNING id`,[me,req.params.peer,through.data])
-    if(result.rows.length)direct?.(me)
+    if(result.rows.length){direct?.(me,'direct');direct?.(req.params.peer,'direct-read')}
     res.json({ok:true})
   })
 
@@ -200,7 +218,7 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
       SELECT sender.id,u.id,$3 FROM sender JOIN kvartal_auth_users u ON u.id=$2 WHERE ${visible}
       RETURNING id::text`,[me,peer,parsed.data.body])
     if(!result.rows.length){res.status(429).json({error:'Перевірте отримувача та повторіть за секунду.'});return}
-    direct?.(me);direct?.(peer)
+    direct?.(me,'direct');direct?.(peer,'direct-new')
     res.status(201).json(result.rows[0])
   })
 

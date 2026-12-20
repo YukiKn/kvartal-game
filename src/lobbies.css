@@ -25,14 +25,13 @@
 .lobby-empty { padding: 16px 0; font-size: 14px; color: var(--muted); line-height: 1.6; }
 .lobby-rows { list-style: none; margin: 0; padding: 0; max-height: min(38dvh, 330px); overflow-y: auto; scrollbar-width: thin; }
 .lobby-rows li+li { border-top: 1px solid var(--edge); }
-.lobby-row {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center;
-  gap: 10px; width: 100%; background: transparent; color: var(--ink); text-align: left;
-  padding: 12px 4px; border: 0; border-radius: 5px;
-}
-.lobby-row:hover:not(:disabled), .lobby-row:focus-visible { background: var(--surface-2); }
-.lobby-row:focus-visible { outline: 2px solid var(--action); outline-offset: -2px; }
-.lobby-row:active:not(:disabled) { background: color-mix(in srgb, var(--mint) 18%, transparent); }
+.lobby-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:10px;padding:12px 4px;border-radius:5px}
+.lobby-row>.member-icon,.lobby-row>.lobby-icon {width:35px;height:39px}
+.lobby-row-main {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;width:100%;padding:0;border:0;border-radius:5px;background:transparent;color:var(--ink);text-align:left}
+.lobby-row-main:hover:not(:disabled),.lobby-row-main:focus-visible {background:var(--surface-2)}
+.lobby-row-main:focus-visible {outline:2px solid var(--action);outline-offset:2px}
+.lobby-row-main:active:not(:disabled) {background:color-mix(in srgb,var(--mint) 18%,transparent)}
+.lobby-row>.member-icon-button {width:39px;height:39px}
 .lobby-icon {
   display: grid; place-items: center; width: 35px; height: 39px; border-radius: 7px;
   color: var(--action); background: color-mix(in srgb, var(--mint) 13%, transparent);

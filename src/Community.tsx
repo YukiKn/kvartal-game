@@ -41,7 +41,7 @@ function useLive<T>(path:string,watch?:Watch,delay=0) {
     }
     load()
     const unwatch=watch?.(kind=>{if(kind==='profiles'||(kind==='presence'&&path!=='/community/chat')||
-      (kind==='direct'&&path.startsWith('/community/direct'))||(kind==='chat'&&path==='/community/chat'))load()})
+      ((kind==='direct'||kind==='direct-new'||kind==='direct-read')&&path.startsWith('/community/direct'))||(kind==='chat'&&path==='/community/chat'))load()})
     window.addEventListener('focus',load)
     return ()=>{active=false;window.clearTimeout(timer);unwatch?.();window.removeEventListener('focus',load)}
   },[path,version,watch,delay])
@@ -180,21 +180,26 @@ function Moderation({profile:p,owner,reload}:{profile:PlayerProfile;owner:boolea
   </section>
 }
 
-function Profile({id,user,watch,onFriend,write}:Props&{id:string;onFriend:()=>void;write:Open}){
+function Profile({id,user,watch,onFriend,write,roomCode,game}:Props&{id:string;onFriend:()=>void;write:Open;roomCode?:string;game:string}){
   const {data:p,status,retry}=useLive<PlayerProfile>(playerPath(id),watch)
   const {busy,run,warning}=useAction()
+  const [inviteNote,setInviteNote]=useState('')
   if(!p)return status
   const other=p.id!==user.id && !p.owner
   return <>
     <Banner profile={p}/>
     {p.id!==user.id&&<div className="member-actions">
       <button type="button" className="button secondary" onClick={()=>write(p.id)}><Mail size={16}/>Написати</button>
+      {roomCode&&other&&user.role==='user'&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
+        await request(playerPath(p.id)+'/invite',{code:roomCode,game})
+        setInviteNote('Запрошення до гри надіслано.')
+      })}><Send size={16}/>Запросити до гри</button>}
       {other&&user.role==='user'&&<>
       {p.relationship==='accepted'?<small>У друзях</small>:p.relationship==='pending'?<small>Запит надіслано</small>:
         <button className="button primary" disabled={busy} onClick={()=>void run(async()=>{
           await request('/friends/request',{username:p.username});retry();onFriend()
         })}><UserPlus size={17}/>{p.relationship==='incoming'?'Прийняти запит':'Додати в друзі'}</button>}
-      {warning}</>}</div>}
+      {warning}</>}</div>}{inviteNote&&<small className="profile-action-note" role="status">{inviteNote}</small>}
     {!p.owner&&<section className="member-stats"><h3>Статистика</h3>
       {p.stats.length?<table><thead><tr><th>Гра</th><th>Партії</th><th>Перемоги</th></tr></thead>
         <tbody>{p.stats.map(stat=><tr key={stat.game}><td>{modeLabels[stat.game as GameMode]??stat.game}</td><td>{stat.played}</td><td>{stat.wins}</td></tr>)}</tbody>
@@ -367,15 +372,15 @@ function DirectThread({peer,watch,back}:{peer:string;watch?:Watch;back:()=>void}
   </div>
 }
 
-export function Community({user,watch,section,onFriend,write}:Props&{write:Open;section:'players'|'chat';onFriend:()=>void}){
-  const [selected,select]=useState('')
+export function Community({user,watch,section,onFriend,write,initialPlayerId,roomCode,game='board'}:Props&{write:Open;section:'players'|'chat';onFriend:()=>void;initialPlayerId?:string;roomCode?:string;game?:string}){
+  const [selected,select]=useState(initialPlayerId??'')
   const [query,setQuery]=useState('')
   const [online,setOnline]=useState(false)
   const [admins,setAdmins]=useState(false)
   const [draft,setDraft]=useState('')
   return <div className="player-hub">
     {selected?<><button type="button" className="member-back" onClick={()=>select('')}><ArrowLeft size={16}/>{section==='chat'?'До чату':'До пошуку'}</button>
-      <Profile user={user} watch={watch} id={selected} write={write} onFriend={onFriend}/></>
+      <Profile user={user} watch={watch} id={selected} write={write} onFriend={onFriend} roomCode={roomCode} game={game}/></>
     :section==='players'?<Directory watch={watch} open={select} query={query} setQuery={setQuery} admins={admins} setAdmins={setAdmins} online={online} setOnline={setOnline}/>:
       <GlobalChat user={user} watch={watch} open={select} draft={draft} setDraft={setDraft}/>}
   </div>

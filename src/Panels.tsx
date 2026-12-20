@@ -109,9 +109,9 @@ export function RulesForm({ rules, save }: { rules: Rules; save: (value: Rules) 
   </form>
 }
 
-export function Players({ room, you, owned, act, pending, negotiate, ownerFocus, focusOwner }: {
+export function Players({ room, you, owned, act, pending, negotiate, ownerFocus, focusOwner, openProfile }: {
   room: PublicRoom; you: string | null; owned: () => void; act: Act; pending: boolean; negotiate: (player: string) => void
-  ownerFocus?: string; focusOwner: (player: string) => void
+  ownerFocus?: string; focusOwner: (player: string) => void; openProfile?:(id:string)=>void
 }) {
   const self = room.players.find(player => player.id === you)
   const playing = room.status === 'playing'
@@ -127,9 +127,11 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
         const propertyCount = Object.values(room.assets).filter(asset => asset.owner === player.id).length
         return <article key={player.id} className={`player${active ? ' player-active' : ''}${player.bankrupt ? ' bankrupt' : ''}`}
           style={{ '--player': colors[player.color] } as CSSProperties}>
-          <div className="avatar" title={player.online ? 'У мережі' : 'Поза мережею'}>
+          {player.badge?.profileId&&openProfile?<button type="button" className="avatar profile-avatar" aria-label={'Відкрити профіль '+player.name} title="Відкрити профіль гравця" onClick={()=>openProfile(player.badge!.profileId!)}>
+            <Avatar profile={player.badge}/><i className={player.online ? 'online' : ''} />
+          </button>:<div className="avatar" title={player.online ? 'У мережі' : 'Поза мережею'}>
             {player.badge?<Avatar profile={player.badge}/>:<TokenIcon token={player.token} size={25} />}<i className={player.online ? 'online' : ''} />
-          </div>
+          </div>}
           <div className="player-name">
             <b>{player.name}{room.host === player.id && <Crown size={13} aria-label="Організатор" />}</b>
             <Tags badge={player.badge}/>

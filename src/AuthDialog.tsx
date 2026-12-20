@@ -9,12 +9,12 @@ export type AuthUser = { id: string; email: string | null; username: string | nu
 type Mode = 'login' | 'register' | 'admin'
 export type AuthSection = 'profile' | 'notifications' | 'players' | 'chat' | 'direct'
 type Props = { unread?:number; watch?:Watch; open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
-  roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
+  initialPlayerId?:string; roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
 type AuthConfig = { registrationEnabled: boolean; adminEnabled: boolean }
 type AdminOverview = { users: number; verified: number }
 type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string;online?:boolean}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
 
-export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initialSection='profile', roomCode, game='board', registeredOnly=false, onInvite }: Props) {
+export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initialSection='profile', initialPlayerId, roomCode, game='board', registeredOnly=false, onInvite }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
@@ -47,13 +47,13 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
 
   useEffect(()=>{
     if(open) {
-      setPeer('')
+      setPeer(initialSection==='direct'?initialPlayerId??'':'')
       setSection(initialSection)
       setFriendNote('')
       setError('')
       setSocialError('')
     }
-  },[open,initialSection])
+  },[open,initialSection,initialPlayerId])
 
   useEffect(() => {
     void request<AuthConfig>('/config').then(setConfig).catch(() => {})
@@ -210,7 +210,8 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
             {!!(social?.incoming.length||social?.invites.length) && <i>{(social?.incoming.length??0)+(social?.invites.length??0)}</i>}</button>}
         </nav>
         {open && user.username && profileOpen && <MyCard key={user.id} user={user} watch={watch}/>}
-        {open && (section==='chat'||section==='players') && <Community write={write} key={section+user.id} section={section} user={user} watch={watch} onFriend={()=>void reloadSocial()}/>}
+        {open && (section==='chat'||section==='players') && <Community write={write} key={section+user.id} section={section} user={user} watch={watch} onFriend={()=>void reloadSocial()}
+          initialPlayerId={section==='players'?initialPlayerId:undefined} roomCode={roomCode} game={game}/>}
         {open && section==='direct' && <Mailbox key={user.id} peer={peer} write={write} watch={watch} browse={()=>setSection('players')}/>}
         {(profileOpen||inbox) && socialError && <div className="auth-feedback error" role="alert">{socialError}
           <button type="button" className="button secondary" onClick={()=>void reloadSocial()}>Повторити</button></div>}

@@ -106,9 +106,9 @@ web.use('/api/auth', createAuthRouter({
     if (id) void loadBadges([id])
   },
   onlineIds: () => [...presence.keys()],
-  notifyDirect: id => io.to('account:'+id).emit('communityChanged','direct'),
+  notifyDirect: (id, kind='direct') => io.to('account:'+id).emit('communityChanged',kind),
   canInviteToRoom: (userId, code) => Boolean(store.get(code)?.players.some(player => player.accountId === userId && !player.withdrawn)
-    && store.get(code)?.status === 'lobby'),
+    && store.get(code)?.status !== 'finished'),
 }))
 web.get('/api/avatars/:key', async (req,res)=>{
   if (!authPool || !z.string().uuid().safeParse(req.params.key).success) {res.sendStatus(404);return}
@@ -164,7 +164,7 @@ async function loadBadges(ids:string[]) {
     const changed=new Set<string>()
     for(const {id,...badge} of result.rows) {
       if(JSON.stringify(badges.get(id))===JSON.stringify(badge))continue
-      badges.set(id,badge as Badge)
+      badges.set(id,{...badge,profileId:id} as Badge)
       changed.add(id)
     }
     if(!changed.size)return

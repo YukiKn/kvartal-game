@@ -36,7 +36,7 @@ type AuthOptions = {
   adminPassword?: string
   notifyCommunity?: (kind:'chat'|'profiles',id?:string)=>void
   onlineIds?: ()=>string[]
-  notifyDirect?: (userId:string)=>void
+  notifyDirect?: (userId:string,kind?:'direct'|'direct-new'|'direct-read')=>void
   canInviteToRoom?: (userId: string, code: string) => boolean
 }
 
@@ -409,7 +409,7 @@ export function createAuthRouter(options: AuthOptions) {
     return userForSessionToken(db, cookieToken(request), options.ready)
   }
 
-  if (db) router.use('/community', communityRouter(db, signedIn, options.notifyCommunity, options.onlineIds, options.notifyDirect))
+  if (db) router.use('/community', communityRouter(db, signedIn, options.notifyCommunity, options.onlineIds, options.notifyDirect, options.canInviteToRoom))
 
   router.put('/profile', async (request, response) => {
     if (!db || !await options.ready()) { response.status(503).json({ error: 'Профіль тимчасово недоступний.' }); return }

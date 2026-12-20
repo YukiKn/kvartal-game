@@ -23,9 +23,12 @@ test('спільнота · пошук, приватність, чат, друж
   await db.query("INSERT INTO kvartal_auth_game_stats VALUES ('uid-Olena','poker',8,3)")
   const events:string[]=[]
   const directEvents:string[]=[]
+  const directKinds:string[]=[]
+  const canInviteToRoom=(id:string,code:string)=>id==='uid-Olena'&&code==='K7M4Q'
   const app=express()
   app.use(express.json())
-  app.use('/api/auth',createAuthRouter({db,ready:()=>true,notifyCommunity:k=>events.push(k),onlineIds:()=>['uid-Olena'],notifyDirect:id=>directEvents.push(id)}))
+  app.use('/api/auth',createAuthRouter({db,ready:()=>true,notifyCommunity:k=>events.push(k),onlineIds:()=>['uid-Olena'],canInviteToRoom,
+    notifyDirect:(id,kind)=>{directEvents.push(id);directKinds.push(id+':'+kind)}}))
   const server=app.listen(0,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>{server.close()})
@@ -45,6 +48,7 @@ test('спільнота · пошук, приватність, чат, друж
   await call('Olena',recipient,'POST',{body:'Приватне',sender:'uid-Stepan'},400)
   const sent=await call('Olena',recipient,'POST',{body:'Приватне'},201)
   assert.deepEqual(directEvents,['uid-Olena','uid-Bohdan'])
+  assert.deepEqual(directKinds,['uid-Olena:direct','uid-Bohdan:direct-new'])
   assert.equal((await call('Bohdan',dm+'/unread')).unread,1)
   assert.equal((await call('Bohdan',dm)).conversations[0].peer.online,true)
   assert.equal((await call('Bohdan',dm)).conversations[0].unread,1)
@@ -60,6 +64,16 @@ test('спільнота · пошук, приватність, чат, друж
   assert.equal((await call('Bohdan',dm+'/unread')).unread,1)
   await call('Bohdan',sender+'/read','PUT',{through:sent.id})
   assert.equal((await call('Bohdan',dm+'/unread')).unread,0)
+  assert.deepEqual(directKinds.slice(-2),['uid-Bohdan:direct','uid-Olena:direct-read'])
+
+  const gameInvite='community/players/uid-Bohdan/invite'
+  await call('Bohdan',gameInvite,'POST',{code:'K7M4Q',game:'poker'},403)
+  await call('Olena','community/players/uid-Olena/invite','POST',{code:'K7M4Q',game:'poker'},403)
+  await call('Olena',gameInvite,'POST',{code:'wrong',game:'poker'},403)
+  await call('Olena',gameInvite,'POST',{code:'K7M4Q',game:'poker'},201)
+  await call('Olena',gameInvite,'POST',{code:'K7M4Q',game:'durak'},201)
+  const invite=await db.query("SELECT inviter_id,invitee_id,game FROM kvartal_auth_invites WHERE room_code='K7M4Q'")
+  assert.deepEqual(invite.rows,[{inviter_id:'uid-Olena',invitee_id:'uid-Bohdan',game:'durak'}])
 
   const chat='community/chat', players='community/players', olena=players+'/uid-Olena', bohdan=players+'/uid-Bohdan'
   await call('Guest',chat,'GET',undefined,401)

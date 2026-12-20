@@ -56,6 +56,12 @@
   .mail-log {height:clamp(145px,calc(100dvh - 350px),400px)}
 }
 .member-banner .member-icon {width:64px;height:64px;border:2px solid #ffffff8c;background:#0002}
+.member-icon-button {padding:0;border:1px solid #ffffff70;cursor:pointer}
+.member-icon-button:hover {filter:brightness(1.08)}
+.member-icon-button:focus-visible {outline:2px solid var(--action,#7ad3ba);outline-offset:3px}
+.profile-avatar {padding:0;cursor:pointer}
+.profile-avatar:hover {outline:2px solid var(--action);outline-offset:2px}
+.profile-action-note {color:var(--muted)}
 .member-banner .member-icon svg {width:32px;height:32px}
 .member-name,.member-rank,.member-tag,.member-actions,.member-back,.member-settings,.moderation h3 {display:flex;align-items:center;gap:7px}
 .member-name,.member-actions,.member-settings {flex-wrap:wrap;min-width:0}

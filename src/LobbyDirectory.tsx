@@ -5,12 +5,13 @@ import { modes } from './Arcade.tsx'
 import { savedRooms } from './connection.ts'
 import { useState } from 'react'
 
-export function LobbyDirectory({ rooms, gameMode, disabled, join, resume }: {
+export function LobbyDirectory({ rooms, gameMode, disabled, join, resume, openProfile }: {
   rooms?: LobbyInfo[]
   gameMode: GameMode
   disabled: boolean
   join: (room: LobbyInfo, mode: GameMode, watch: boolean) => void
   resume: (session: Session, mode: GameMode) => void
+  openProfile?:(id:string)=>void
 }) {
   const [query, setQuery] = useState('')
   const saved = savedRooms()
@@ -44,11 +45,11 @@ export function LobbyDirectory({ rooms, gameMode, disabled, join, resume }: {
       {visibleRows.map(({ room, mode, watch, session }) => {
         const [label, Icon] = modes[mode]
         const action = session ? 'Повернутися' : watch ? 'Дивитися' : 'Увійти'
-        return <li key={room.code}>
-          <button className="lobby-row" type="button" disabled={disabled}
+        return <li key={room.code} className="lobby-row">
+          {room.badge?.profileId&&openProfile?<Avatar profile={room.badge} onClick={()=>openProfile(room.badge!.profileId!)} label={'Відкрити профіль '+room.host}/>:room.badge?<Avatar profile={room.badge}/>:<span className="lobby-icon"><Icon size={20} /></span>}
+          <button className="lobby-row-main" type="button" disabled={disabled}
             aria-label={action + ' · ' + room.host + ' · ' + label + ' · ' + room.code}
             onClick={() => session ? resume(session, mode) : join(room, mode, watch)}>
-            {room.badge?<Avatar profile={room.badge}/>:<span className="lobby-icon"><Icon size={20} /></span>}
             <span className="lobby-copy">
               <strong title={room.host}>{room.host}</strong><Tags badge={room.badge}/>
               <span>{label} · <b>{room.code}</b></span>

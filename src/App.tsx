@@ -154,9 +154,11 @@ export default function App() {
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
   const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(location.search).get('verified') === '1')
   const [authSection,setAuthSection]=useState<AuthSection>('profile')
+  const [selectedPlayerId,setSelectedPlayerId]=useState('')
   const [siteNotifications, setSiteNotifications] = useState<SiteNotifications>({friendRequests:[],invites:[]})
   const seenNotificationIds = useRef<Set<string> | null>(null)
   const [notificationToast,setNotificationToast]=useState('')
+  const [directToast,setDirectToast]=useState(false)
   const [unread,setUnread]=useState(0)
   useEffect(()=>{
     setUnread(0)
@@ -169,10 +171,13 @@ export default function App() {
       }).catch(()=>{})
     }
     refresh()
-    const stop=connection.watchCommunity?.(kind=>{if(kind==='direct'||kind==='profiles')refresh()})
+    const stop=connection.watchCommunity?.(kind=>{
+      if(kind==='direct-new'&&!(authOpen&&authSection==='direct'))setDirectToast(true)
+      if(kind==='direct'||kind==='direct-new'||kind==='direct-read'||kind==='profiles')refresh()
+    })
     window.addEventListener('focus',refresh)
     return ()=>{serial++;stop?.();window.removeEventListener('focus',refresh)}
-  },[authUser?.id,authUser?.username,connection.watchCommunity])
+  },[authUser?.id,authUser?.username,connection.watchCommunity,authOpen,authSection])
   const [notificationRefresh,refreshNotifications]=useState(0)
   useEffect(() => {
     let active = true
@@ -320,6 +325,11 @@ export default function App() {
     const timeout=setTimeout(()=>setNotificationToast(''),6500)
     return()=>clearTimeout(timeout)
   },[notificationToast])
+  useEffect(()=>{
+    if(!directToast)return
+    const timeout=setTimeout(()=>setDirectToast(false),8000)
+    return()=>clearTimeout(timeout)
+  },[directToast])
   async function exitRoom(permanent: boolean) {
     if (await run(() => connection.exit(permanent))) {
       screen.restore()
@@ -385,7 +395,8 @@ export default function App() {
   }
   const act: Act = action => run(() => connection.rpc('action', action))
   const cardAct: CardAct = action => run(() => connection.rpc('cardAction', action))
-  const openAuth=(section:AuthSection='profile')=>{if(section==='notifications')setNotificationToast('');setAuthSection(section);setAuthOpen(true)}
+  const openAuth=(section:AuthSection='profile')=>{setSelectedPlayerId('');if(section==='notifications')setNotificationToast('');setAuthSection(section);setAuthOpen(true)}
+  const openPlayerProfile=(id:string)=>{setSelectedPlayerId(id);setAuthSection('players');setAuthOpen(true)}
   async function enterLobby(lobby: LobbyInfo, target: Mode, watch: boolean) {
     const registeredPlayer = authUser?.role === 'user' && !!authUser.username
     if ((!watch || lobby.registeredOnly) && !registeredPlayer) {
@@ -478,7 +489,7 @@ export default function App() {
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
-    <AuthDialog unread={unread} watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} onClose={() => {
+    <AuthDialog unread={unread} watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} initialPlayerId={selectedPlayerId} onClose={() => {
       setAuthOpen(false)
       if (authOpen && authUser?.role==='user') refreshNotifications(n=>n+1)
     }} onUser={handleAuthUser}
@@ -530,7 +541,7 @@ export default function App() {
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
       {!sideReminders && reminders}
       {room && gameMode !== 'board' ?
-        <Arcade key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances}
+        <Arcade key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances} openProfile={openPlayerProfile}
           durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
           pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/> :
       <div className="layout">
@@ -594,7 +605,7 @@ export default function App() {
                   onChange={event => setSpectator(event.target.checked)} /><Eye size={15} /> Увійти як глядач</label>}
                 {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
                 {mode === 'browse' ? <LobbyDirectory rooms={connection.lobbies} gameMode={gameMode}
-                  disabled={inactive || restoring} join={enterLobby} resume={resumeLobby} /> :
+                  disabled={inactive || restoring} join={enterLobby} resume={resumeLobby} openProfile={openPlayerProfile} /> :
                 <button className="button primary entry-submit" disabled={inactive || restoring}>
                   {restoring ? 'Відновлюємо сесію…' : mode === 'create' ? 'Створити кімнату' : 'Увійти до кімнати'} <ArrowRight size={18} />
                 </button>}
@@ -607,7 +618,7 @@ export default function App() {
             </button>}
           </> : <>
             <Players room={room} you={you} act={act} pending={inactive} negotiate={negotiate} owned={() => show('assets')}
-              ownerFocus={ownerFocus} focusOwner={focusOwner} />
+              ownerFocus={ownerFocus} focusOwner={focusOwner} openProfile={openPlayerProfile} />
             <section className="panel room-panel">
               <div className="panel-head"><h2><Link2 size={19} /> Кімната</h2><span className="room-code">{room.code}</span></div>
               <div className="room-buttons">
@@ -695,5 +706,8 @@ export default function App() {
     {notificationToast && <div className="notification-toast" role="status"><button type="button" onClick={()=>openAuth('notifications')}>
       <Bell size={18}/><span>{notificationToast}<small>Натисніть, щоб переглянути</small></span>
     </button><button type="button" aria-label="Закрити сповіщення" onClick={()=>setNotificationToast('')}><X size={16}/></button></div>}
+    {directToast&&authUser?.username&&<div className="notification-toast direct-toast" role="status"><button type="button" onClick={()=>{setDirectToast(false);openAuth('direct')}}>
+      <MessageCircle size={18}/><span>Нове особисте повідомлення<small>Натисніть, щоб відкрити діалоги</small></span>
+    </button><button type="button" aria-label="Закрити сповіщення про повідомлення" onClick={()=>setDirectToast(false)}><X size={16}/></button></div>}
   </>
 }
