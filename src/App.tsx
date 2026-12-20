@@ -472,15 +472,12 @@ export default function App() {
         <span className="brand-mark"><TramFront size={25} strokeWidth={2.2} /></span>
         <strong>Квартал</strong>
       </button>
-      {!room && modePicker}
+      {modePicker}
       <div className="top-actions">
         <span className={`network ${connected ? '' : 'offline'}`} title={connected ? 'Сервер у мережі' : 'З’єднання…'}>
           {connected ? <i /> : <WifiOff size={15} />}<span>{connected ? 'У мережі' : 'З’єднання…'}</span></span>
         {gameMode === 'board' && <button type="button" className="directory-toggle" aria-label="Пошук по полю" aria-keyshortcuts="/" title="Пошук по полю (/)" onClick={() => show('cells')}>
           <Search size={18} /><span>Пошук по полю</span><kbd>/</kbd>
-        </button>}
-        {room && gameMode==='board' && room.host===you && <button className="host-toggle" aria-label="Підказка хосту · Radmin VPN" title="Підказка хосту · Radmin VPN" onClick={()=>show('invite')}>
-          <Link2 size={17}/><span>Підказка хосту</span>
         </button>}
         <button type="button" className={`account-trigger${authUser?.role === 'admin' ? ' is-admin' : ''}`} onClick={() => openAuth()}
           aria-label={authUser ? `Акаунт ${authUser.username ?? authUser.email}` : 'Увійти або зареєструватися'}
@@ -511,9 +508,8 @@ export default function App() {
 
     <main id="play-area" tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}${gameMode==='durak' && durakHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
-        <span>Сайт відкрився, але гра не підключилась. <a style={{color:'inherit'}} href={'/check.html'+location.search}>Перевірити зв’язок із хостом</a></span></div>}
+        <span>Сайт відкрився, але гра не підключилась. Перевірте, чи сервер запущений, і оновіть сторінку.</span></div>}
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
-      {room && modePicker}
       {!sideReminders && reminders}
       {room && gameMode !== 'board' ?
         <Arcade key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances}

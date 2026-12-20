@@ -129,8 +129,10 @@ export function Preview({mode, help}: {mode: CardsMode; help:()=>void}) {
     {mode==='miner' && <Cavern/>}<Showcase mode={mode}/>
     <div className="preview-copy">
       <h2>{titles[mode]}</h2>
-      <p>{rules[mode][0]}</p>
-      <button type="button" className="preview-rules" onClick={help}>Правила гри <ArrowRight size={16}/></button>
+      {mode!=='miner' && <>
+        <p>{rules[mode][0]}</p>
+        <button type="button" className="preview-rules" onClick={help}>Правила гри <ArrowRight size={16}/></button>
+      </>}
     </div>
   </div>
 }
@@ -398,7 +400,7 @@ export function Arcade({durak,table,offset,send,mode, room, you, game = {balance
   return <>
     <header className={'club-head'+(playing?' round-head':'')}><h1>{mode==='durak'?(transfer?'Перевідний':'Підкидний')+(playing?'':' дурень'):titles[mode]}</h1>
       <button className="club-invite" onClick={invite} title="Запросити друзів"><Link2 size={16}/> {room.code}</button>
-      {host && !playing && room.status==='lobby' && <button className="button secondary club-rule-button" onClick={configureRules}><Settings2 size={16}/> Правила</button>}
+      {host && mode!=='miner' && !playing && room.status==='lobby' && <button className="button secondary club-rule-button" onClick={configureRules}><Settings2 size={16}/> Правила</button>}
       {you && <strong><Wallet size={17}/>{fmt(balance)}</strong>}
       {host && <button className="button secondary" onClick={grant} title="Видати фішки" aria-label="Видати фішки"><HandCoins size={17}/><span>Видати фішки</span></button>}
     </header>
@@ -406,7 +408,7 @@ export function Arcade({durak,table,offset,send,mode, room, you, game = {balance
     <div className={'club-layout'+(mode==='durak'?' durak-layout':'')}>{mode==='miner' ? <Miner key={room.arcadeRules?.minerDefaultMines} defaultMines={room.arcadeRules?.minerDefaultMines ?? 3} game={game} act={act} pending={pending} you={you} error={wallet?'':error} host={host} grant={grant}/> :
       <SharedTable isDurak={mode==='durak'} durak={durak} bj={mode==='blackjack'} room={room} you={you} table={table} balance={balance} busy={pending}
       offset={offset} send={send} error={wallet?'':error} invite={invite} grant={grant} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder}/>}
-    {mode === 'poker' ? <Guide h={table?.hand} you={you}/> : mode==='durak' ? null : <aside className="club-aside">
+    {mode === 'poker' ? <Guide h={table?.hand} you={you}/> : mode==='durak' || mode==='miner' ? null : <aside className="club-aside">
       <h3><Sparkles size={18}/> Як грати</h3>
       {instructions.map((line,i)=><div className="club-tip" key={line}><b>{i+1}</b><p>{line}</p></div>)}
       <small>Фішки спільні для всіх додаткових ігор у цій кімнаті.</small>

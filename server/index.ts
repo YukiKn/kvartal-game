@@ -30,12 +30,9 @@ if (!Number.isInteger(requestedPort) || requestedPort < 1 || requestedPort > 655
 }
 let port = requestedPort
 function localAddresses(activePort: number) {
-  return Object.entries(networkInterfaces()).flatMap(([adapter, interfaces]) =>
+  return [...new Set(Object.values(networkInterfaces()).flatMap(interfaces =>
     (interfaces ?? []).filter(address => address.family === 'IPv4' && !address.internal
-      && !address.address.startsWith('169.254.')).map(address => ({
-      url: `http://${address.address}:${activePort}`, adapter, vpn: /radmin/i.test(adapter),
-    })))
-    .sort((a, b) => Number(b.vpn) - Number(a.vpn))
+      && !address.address.startsWith('169.254.')).map(address => `http://${address.address}:${activePort}`)))].sort()
 }
 const production = !process.argv.includes('--dev')
 const requirePlayerAccount = production && !(process.env.NODE_ENV === 'test' && process.env.KVARTAL_TEST_GUEST_PLAYERS === '1')
@@ -107,8 +104,7 @@ web.use('/api/auth', createAuthRouter({
     && store.get(code)?.status === 'lobby'),
 }))
 web.get('/api/info', (_request, response) => {
-  const networks = localAddresses(port)
-  response.set('Cache-Control', 'no-store').json({ game: 'kvartal', build: currentBuild(), local: networks.map(item => item.url), networks })
+  response.set('Cache-Control', 'no-store').json({ game: 'kvartal', build: currentBuild(), local: localAddresses(port) })
 })
 if (production) {
   web.use(express.static(dist, { setHeaders(response, path) {
@@ -656,7 +652,7 @@ async function tryPort(candidate: number) {
 function announce(reused: boolean) {
   const address = `http://localhost:${port}`
   console.log(reused ? `\nКВАРТАЛ уже працює  ·  ${address}` : `\nКВАРТАЛ  ·  ${address}`)
-  for (const local of localAddresses(port)) console.log(`${local.vpn ? 'Radmin VPN' : local.adapter}  ·  ${local.url}`)
+  for (const local of localAddresses(port)) console.log(`Локальна мережа  ·  ${local}`)
   if (!reused) console.log('Збереження  ·  ' + dbPath)
   console.log('')
   if (process.platform === 'win32' && process.argv.includes('--open')) {

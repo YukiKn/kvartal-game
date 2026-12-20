@@ -5,19 +5,4 @@
 .net-line svg {color:var(--mint)}
 .net-line button {margin-left:auto;white-space:nowrap}
 .invite-list .invite-row input {min-width:0;flex:1;font-size:13px}
-.host-help {border-top:1px solid var(--edge);margin-top:17px;padding-top:15px}
-.host-help h3 {font:680 17px var(--display)}
-.host-help ol {padding-left:22px;margin:12px 0}
-.host-help li {font-size:13px;color:var(--muted);margin:10px 0;line-height:1.55;padding-left:2px}
-.host-help li::marker {color:var(--mint);font-weight:850}
-.host-help li>b {color:var(--ink)}
-.host-help a {color:inherit;text-underline-offset:3px}
-.host-help details {border-radius:8px;background:var(--surface-2);padding:11px 13px}
-.host-help summary {font-size:13px;font-weight:800;cursor:pointer}
-.modal .host-help details p {color:var(--muted);font-size:13px;margin:10px 0 0}
-.host-help code {font-size:12px;padding:8px;display:block;margin-top:8px;color:var(--ink);border-radius:5px;background:var(--surface);overflow-wrap:anywhere;user-select:all}
-.top-actions button.host-toggle {display:inline-flex;align-items:center;gap:6px;border:1px solid #ffffff3b;background:#ffffff0d;color:#fff4d6;font-size:12px;font-weight:710;border-radius:7px;min-height:36px;padding:7px 10px}
-.top-actions button.host-toggle:hover {background:#ffffff24}
-@media(max-width:940px){.host-toggle span{display:none}.top-actions button.host-toggle {padding:6px}}
-@media(max-width:570px){.play-topbar:has(.host-toggle) .brand strong{display:none}.play-topbar:has(.host-toggle) .top-actions{gap:0}}
-@media(max-width:390px){.play-topbar:has(.host-toggle) .icon-button{min-width:33px;width:33px}.play-topbar:has(.host-toggle) .theme-picker button{width:29px}.invite-list .net-line{flex-wrap:wrap}}
+.invite-note {padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:13px}
