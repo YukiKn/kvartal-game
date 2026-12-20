@@ -64,7 +64,7 @@ test('меню показує активні лобі, зберігає прив
   const dir = await mkdtemp(join(tmpdir(), 'kvartal-lobbies-'))
   const port = await registerPort()
   const server = spawn(process.execPath, ['server/index.ts'], {
-    env: { ...process.env, PORT: String(port), KVARTAL_DB: join(dir, 'test.sqlite') },
+    env: { ...process.env, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'test.sqlite') },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const clients: Client[] = []
@@ -164,7 +164,7 @@ test('шість гравців і глядач синхронізують па�
     let output = ''
     child = spawn(process.execPath, [server], {
       cwd: dir,
-      env: { ...process.env, PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
+      env: { ...process.env, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     child.stdout!.on('data', (chunk: Buffer) => { output += chunk.toString() })

@@ -79,8 +79,12 @@ export function AuthDialog({ open, user, onClose, onUser, roomCode, game='board'
   useEffect(() => {
     if (!open || !user || user.role!=='user') { setSocial(undefined); return }
     setUsername(user.username ?? '')
-    void request<SocialData>('/social').then(setSocial).catch(()=>setSocial(undefined))
-  }, [open,user])
+    let active = true
+    const refresh = () => void request<SocialData>('/social').then(data=>{if(active)setSocial(data)}).catch(()=>{})
+    refresh()
+    const timer = window.setInterval(refresh,15000)
+    return () => { active = false; window.clearInterval(timer) }
+  }, [open,user?.id,user?.role])
 
   function choose(next: Mode) {
     setMode(next)
@@ -210,11 +214,15 @@ export function AuthDialog({ open, user, onClose, onUser, roomCode, game='board'
             <button className="auth-submit secondary" disabled={busy}><Check size={16}/> Зберегти нікнейм</button>
           </form>
           <div className="auth-stat-grid"><h3>Статистика</h3>
+            {social?.stats.length ? <div className="auth-stat-total"><strong>{social.stats.reduce((sum,item)=>sum+Number(item.played),0)}</strong><span>партій</span>
+              <small>{social.stats.reduce((sum,item)=>sum+Number(item.wins),0)} перемог · {social.stats.reduce((sum,item)=>sum+Number(item.played),0)
+                ? Math.round(social.stats.reduce((sum,item)=>sum+Number(item.wins),0)/social.stats.reduce((sum,item)=>sum+Number(item.played),0)*100) : 0}% перемог</small></div> : null}
             {social?.stats.length ? social.stats.map(item=><div key={item.game}><strong>{item.played}</strong><span>{modeLabels[item.game as keyof typeof modeLabels] ?? item.game}</span><small>Зіграно · Перемог {item.wins}</small></div>) : <p>Партії з акаунтом з’являться тут.</p>}
           </div>
           <section className="auth-social"><header><h3>Друзі</h3><span>{social?.friends.length ?? 0}</span>{roomCode && <button className="button secondary" type="button" disabled={busy || !social?.friends.length} onClick={()=>void sendInvites()}><Send size={15}/> Запросити до гри</button>}</header>
             <form className="auth-friend-add" onSubmit={event=>void addFriend(event)}><input value={friendName} onChange={event=>setFriendName(event.target.value)} minLength={3} maxLength={20} required placeholder="Нікнейм гравця" aria-label="Нікнейм гравця"/><button className="button secondary" disabled={busy}><UserPlus size={16}/> Додати</button></form>
-            {social?.incoming.map(item=><div className="auth-social-row" key={item.id}><span><UserCheck size={15}/>@{item.username}</span><button type="button" onClick={()=>void respondFriend(item.id,true)} aria-label={'Прийняти '+item.username}><Check size={16}/></button><button type="button" onClick={()=>void respondFriend(item.id,false)} aria-label={'Відхилити '+item.username}><X size={16}/></button></div>)}
+            {!!social?.incoming.length && <p className="auth-social-new" role="status">Нові запити в друзі</p>}
+            {social?.incoming.map(item=><div className="auth-social-row is-pending" key={item.id}><span><UserCheck size={15}/>@{item.username} <small>хоче додати вас у друзі</small></span><button type="button" disabled={busy} onClick={()=>void respondFriend(item.id,true)} aria-label={'Прийняти '+item.username}><Check size={16}/></button><button type="button" disabled={busy} onClick={()=>void respondFriend(item.id,false)} aria-label={'Відхилити '+item.username}><X size={16}/></button></div>)}
             {social?.friends.map(item=><div className="auth-social-row" key={item.id}><span><UserRound size={15}/>@{item.username}</span><button type="button" onClick={()=>void removeFriend(item.id)} aria-label={'Видалити '+item.username}><Trash2 size={15}/></button></div>)}
             {!!social?.outgoing.length && <small>Очікують відповіді: {social.outgoing.map(item=>'@'+item.username).join(', ')}</small>}
           </section>
@@ -262,7 +270,7 @@ export function AuthDialog({ open, user, onClose, onUser, roomCode, game='board'
           </button>
         </form>
       </>}
-      <footer className="auth-footer"><ArrowLeft size={14}/>{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Грати можна й без акаунта'}</footer>
+      <footer className="auth-footer"><ArrowLeft size={14}/>{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Для гри потрібен зареєстрований акаунт'}</footer>
     </div>
   </dialog>
 }

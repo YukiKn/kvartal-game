@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import express from 'express'
 import { createServer } from 'node:http'
 import test from 'node:test'
-import { createAuthRouter, hashPassword, initializeAuthDatabase, verifyPassword } from '../server/auth.ts'
+import { createAuthRouter, hashPassword, initializeAuthDatabase, isPlayableAccount, verifyPassword } from '../server/auth.ts'
 import type { AuthDatabase } from '../server/auth.ts'
 
 test('пароль зберігається як сольований scrypt-хеш і перевіряється без прямого порівняння', async () => {
@@ -13,6 +13,15 @@ test('пароль зберігається як сольований scrypt-х�
   assert.equal(await verifyPassword(password, encoded), true)
   assert.equal(await verifyPassword('other password', encoded), false)
   assert.equal(await verifyPassword(password, undefined), false)
+})
+
+test('гра доступна акаунту з нікнеймом, а гість і адміністратор не отримують місце гравця', () => {
+  assert.equal(isPlayableAccount({id:'user-1',role:'user',username:'MistoFox'}),true)
+  assert.equal(isPlayableAccount({id:'user-1',role:'user',username:'MistoFox'},true,'user-2'),false)
+  assert.equal(isPlayableAccount({id:'user-1',role:'user',username:null}),false)
+  assert.equal(isPlayableAccount({id:'admin-1',role:'admin',username:'Admin'}),false)
+  assert.equal(isPlayableAccount(null),false)
+  assert.equal(isPlayableAccount(null,false),true)
 })
 
 test('ініціалізація створює таблиці та кладе в базу лише хеш адміністратора', async () => {
@@ -74,11 +83,15 @@ class MemoryAuthDatabase implements AuthDatabase {
       this.sessions.set(values[0], { userId: values[1], expiresAt: Date.now() + Number(values[2]) * 3_600_000 })
       return { rows: [] }
     }
-    if (text.startsWith('SELECT u.id, u.email, u.username, u.role FROM kvartal_auth_sessions')) {
+    if (text.startsWith('SELECT u.id,u.email,u.username,u.role FROM kvartal_auth_sessions') || text.startsWith('SELECT u.id, u.email, u.username, u.role FROM kvartal_auth_sessions')) {
       const session = this.sessions.get(values[0])
       const user = session && session.expiresAt > Date.now() ? this.users.get(session.userId) : null
       return { rows: user ? [{ id: user.id, email: user.email, username: user.username, role: user.role }] : [] }
     }
+    if (text.startsWith('SELECT game,played,wins FROM kvartal_auth_game_stats')) return { rows: [] }
+    if (text.startsWith('SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships')) return { rows: [] }
+    if (text.startsWith('SELECT u.id,u.username FROM kvartal_auth_friendships')) return { rows: [] }
+    if (text.startsWith('SELECT i.id,i.room_code AS code,i.game,u.username AS inviter FROM kvartal_auth_invites')) return { rows: [] }
     if (text.startsWith('DELETE FROM kvartal_auth_sessions WHERE token_hash')) {
       this.sessions.delete(values[0])
       return { rows: [] }
@@ -147,6 +160,11 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
 
   const me = await fetch(`${base}/me`, { headers: { Cookie: `kvartal_auth=${token}` } })
   assert.deepEqual(await me.json(), { user: { id: 'firebase-user-1', email: 'player@example.com', username: 'PlayerOne', role: 'user' } })
+  const social = await fetch(`${base}/social`, { headers: { Cookie: `kvartal_auth=${token}` } })
+  assert.equal(social.status, 200)
+  assert.deepEqual((await social.json() as any).stats, [])
+  const notifications = await fetch(`${base}/notifications`, { headers: { Cookie: `kvartal_auth=${token}` } })
+  assert.deepEqual(await notifications.json(), { friendRequests: [], invites: [] })
   const blocked = await post('/login', { email:'Player@Example.com', password:'Strong password 42' }, 'https://attacker.example')
   assert.equal(blocked.status, 403)
 })

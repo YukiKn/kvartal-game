@@ -16,6 +16,7 @@ const adminLoginSchema = z.object({ username: z.string().trim().min(3).max(32), 
 
 export type AuthRole = 'user' | 'admin'
 export type AuthUser = { id: string; email: string | null; username: string | null; role: AuthRole }
+export type PlayerAccount = { id?: string; username?: string | null; role?: string } | null | undefined
 export type FirebaseIdentity = { uid: string; email: string; emailVerified: boolean }
 type QueryResult = { rows: any[]; rowCount?: number | null }
 export type AuthDatabase = { query(sql: string, values?: any[]): Promise<QueryResult> }
@@ -38,6 +39,11 @@ type AuthOptions = {
 const hashToken = (value: string) => createHash('sha256').update(value).digest('hex')
 const emailKey = (value: string) => value.trim().toLowerCase()
 const firebaseJwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'))
+
+export function isPlayableAccount(account: PlayerAccount, required = true, accountId?: string | null) {
+  if (!required) return true
+  return account?.role === 'user' && Boolean(account.username) && (accountId === undefined || account.id === accountId)
+}
 
 class FirebaseAuthError extends Error {
   readonly code: string
@@ -424,7 +430,7 @@ export function createAuthRouter(options: AuthOptions) {
         db.query('SELECT game,played,wins FROM kvartal_auth_game_stats WHERE user_id=$1 ORDER BY game', [user.id]),
         db.query(`SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u
           ON u.id=CASE WHEN f.user_id=$1 THEN f.friend_id ELSE f.user_id END
-          WHERE f.status='accepted' AND (f.user_id=$1 OR f.friend_id=$1) ORDER BY lower(u.username)`, [user.id]),
+          WHERE f.status='accepted' AND (f.user_id=$1 OR f.friend_id=$1) ORDER BY u.username`, [user.id]),
         db.query(`SELECT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u ON u.id=f.user_id
           WHERE f.friend_id=$1 AND f.status='pending' ORDER BY f.created_at`, [user.id]),
         db.query(`SELECT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u ON u.id=f.friend_id
@@ -435,8 +441,28 @@ export function createAuthRouter(options: AuthOptions) {
       ])
       response.set('Cache-Control','no-store').json({ user, stats: stats.rows, friends: friends.rows, incoming: incoming.rows,
         outgoing: outgoing.rows, invites: invites.rows })
-    } catch {
+    } catch (error) {
+      console.warn('Не вдалося завантажити соціальний профіль:', error instanceof Error ? error.message : 'помилка бази')
       response.status(503).json({ error: 'Не вдалося завантажити профіль.' })
+    }
+  })
+
+  router.get('/notifications', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Сповіщення тимчасово недоступні.' }); return }
+    const user = await signedIn(request)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    try {
+      const [friendRequests, invites] = await Promise.all([
+        db.query(`SELECT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u ON u.id=f.user_id
+          WHERE f.friend_id=$1 AND f.status='pending' ORDER BY f.created_at DESC`, [user.id]),
+        db.query(`SELECT i.id,i.room_code AS code,i.game,u.username AS inviter FROM kvartal_auth_invites i
+          JOIN kvartal_auth_users u ON u.id=i.inviter_id WHERE i.invitee_id=$1 AND i.expires_at>NOW()
+          AND i.joined_at IS NULL ORDER BY i.created_at DESC`, [user.id]),
+      ])
+      response.set('Cache-Control','no-store').json({ friendRequests: friendRequests.rows, invites: invites.rows })
+    } catch (error) {
+      console.warn('Не вдалося завантажити сповіщення:', error instanceof Error ? error.message : 'помилка бази')
+      response.status(503).json({ error: 'Не вдалося завантажити сповіщення.' })
     }
   })
 

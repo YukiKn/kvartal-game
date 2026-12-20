@@ -120,3 +120,24 @@
 [data-theme="light"] .auth-feedback.success { background: #e7f3e8; color: #21573b; }
 [data-theme="light"] .auth-account-icon { background: #e0f0e5; color: #275640; }
 [data-theme="light"] .auth-role { color: #6d4c13; background: #fff5df; }
+
+.notification-trigger { position:relative;width:40px;height:40px;min-width:40px;display:grid;place-items:center;padding:0;border:1px solid var(--edge);border-radius:9px;background:var(--surface);color:var(--ink); }
+.notification-trigger:hover { border-color:var(--gold);background:var(--surface-2); }
+.notification-count { position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;display:grid;place-items:center;padding:0 4px;border:2px solid var(--page);border-radius:20px;background:#b94f46;color:white;font-size:9px;font-weight:850;line-height:1; }
+.entry-account-callout { display:grid;grid-template-columns:38px minmax(0,1fr) auto;align-items:center;gap:10px;margin:8px 0 15px;padding:11px;border:1px solid color-mix(in srgb,var(--gold) 38%,var(--edge));border-radius:12px;background:color-mix(in srgb,var(--gold) 9%,var(--surface)); }
+.entry-account-callout>div:nth-child(2) { display:grid;gap:3px;min-width:0; }
+.entry-account-callout strong { font-size:12px; }
+.entry-account-callout span { color:var(--muted);font-size:11px;line-height:1.4; }
+.entry-account-callout .button { min-height:37px;padding-inline:10px;font-size:11px;white-space:nowrap; }
+.entry-account-icon { width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--edge);border-radius:10px;background:var(--surface-2);color:var(--gold); }
+.auth-stat-grid>.auth-stat-total { grid-column:1/-1;grid-template-columns:auto 1fr;align-items:center;column-gap:10px;background:color-mix(in srgb,#477b61 12%,var(--surface-2)); }
+.auth-stat-total strong { grid-row:span 2;font:780 28px/1 var(--display);font-variant-numeric:tabular-nums; }
+.auth-stat-total span { font-weight:750; }
+.auth-stat-total small { color:var(--muted);font-size:11px; }
+.auth-social-row.is-pending { border-color:color-mix(in srgb,var(--gold) 48%,var(--edge));background:color-mix(in srgb,var(--gold) 8%,var(--surface-2)); }
+.auth-social-row span small { color:var(--muted);font-size:10px;font-weight:500; }
+.auth-social-new { margin:1px 0;color:var(--gold);font-size:11px;font-weight:800; }
+@media (max-width: 430px) {
+  .entry-account-callout { grid-template-columns:34px minmax(0,1fr);gap:8px;padding:9px; }
+  .entry-account-callout .button { grid-column:1/-1;width:100%; }
+}

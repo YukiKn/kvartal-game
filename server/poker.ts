@@ -33,6 +33,7 @@ function put(p: PokerSeat, amount: number) {
 function settle(room: RoomState, h: PokerHand) {
   h.deadline = null
   h.turn = -1
+  h.seats.forEach(p=>{p.won=false})
   const live = h.seats.filter(inHand)
   h.showdown = live.length > 1
   if (h.showdown) h.revealed = 5
@@ -55,6 +56,7 @@ function settle(room: RoomState, h: PokerHand) {
     const eligible = paid.filter(inHand)
     const winners = eligible.filter(p=>!eligible.some(q=>compareScores(scores.get(q)!,scores.get(p)!)>0))
     ensure(winners.length, 'Не вдалося визначити переможця банку.')
+    winners.forEach(p=>{p.won=true})
     winners.forEach((p,i)=>{p.payout += Math.floor(amount/winners.length) + Number(i < amount%winners.length)})
     messages.push((messages.length ? 'Побічний ' : 'Банк ') + amount + ' ◎ → ' + winners.map(p=>p.name).join(', '))
   }
@@ -211,6 +213,7 @@ function nextBlackjack(room:RoomState, h:PokerHand, now:number) {
   const best = Math.max(...h.seats.map(score))
   const winners = clockwise(h,h.button).filter(p=>score(p)===best)
   const pot = h.seats.reduce((sum,p)=>sum+p.total,0)
+  h.seats.forEach(p=>{p.won=winners.includes(p)})
   winners.forEach((p,i)=>{
     p.payout = Math.floor(pot/winners.length)+Number(i<pot%winners.length)
     room.cardGames![p.id].balance += p.payout

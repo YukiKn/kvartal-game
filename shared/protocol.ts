@@ -69,7 +69,7 @@ export type LobbyInfo = {
   passwordProtected?: boolean
   registeredOnly?: boolean
 }
-export type DurakSeat = {id:string; name:string; hand:PlayingCard[]; payout:number}
+export type DurakSeat = {id:string; name:string; hand:PlayingCard[]; payout:number; won?:boolean}
 export type DurakHand = {
   seats:DurakSeat[]; deck:PlayingCard[]; trump:PlayingCard['suit']; piles:PlayingCard[][]
   discard:PlayingCard[]; attacker:number; defender:number; turn:number; limit:number
@@ -86,7 +86,7 @@ export type DurakView = {
 }
 export type PokerSeat = {
   id: string; name: string; hand: PlayingCard[]; stack: number; total: number; street: number
-  folded: boolean; actedAt: number | null; payout: number; action: string
+  folded: boolean; actedAt: number | null; payout: number; action: string; won?:boolean
 }
 export type PokerHand = {
   seats: PokerSeat[]; button: number; board: PlayingCard[]; revealed: number; price: number; minRaise: number

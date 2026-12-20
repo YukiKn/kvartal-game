@@ -73,6 +73,7 @@ function settleDurak(room:RoomState,h:DurakHand,winners:DurakHand['seats'],messa
   h.turn=-1
   delete h.positions
   const bank=h.bet*h.seats.length
+  h.seats.forEach(seat=>{seat.won=winners.includes(seat)})
   winners.forEach((p,i)=>{
     p.payout=Math.floor(bank/winners.length)+Number(i<bank%winners.length)
     room.cardGames![p.id].balance+=p.payout
