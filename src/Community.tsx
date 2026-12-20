@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Avatar, icons } from './Badge.tsx'
 import type { CommunityEvent, Conversation, Thread, Letter } from '../shared/community.ts'
-import { ArrowLeft, Check, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera, Sticker } from 'lucide-react'
-import { ChatSticker } from './ChatSticker.tsx'
-import { stickerIds, stickerLabels, type StickerId, avatars, tones, type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone } from '../shared/community.ts'
+import { ArrowLeft, Check, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera } from 'lucide-react'
+import { MessageContent, StickerPicker } from './ChatSticker.tsx'
+import { type StickerId, avatars, tones, type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone } from '../shared/community.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
 import { describeAuthError, request } from './authRequest.ts'
 import type { AuthUser } from './AuthDialog.tsx'
@@ -232,39 +232,6 @@ export function HomeChat(props:Props&{open:Open}){
   </section>
 }
 
-function StickerPicker({send,busy}:{send:(id:StickerId)=>void;busy:boolean}){
-  const [expanded,toggle]=useState(false)
-  const root=useRef<HTMLDivElement>(null)
-  const trigger=useRef<HTMLButtonElement>(null)
-  useEffect(()=>{
-    if(!expanded)return
-    function dismiss(event:Event){
-      if(!root.current?.contains(event.target as Node))toggle(false)
-    }
-    document.addEventListener('pointerdown',dismiss)
-    document.addEventListener('focusin',dismiss)
-    return ()=>{
-      document.removeEventListener('pointerdown',dismiss)
-      document.removeEventListener('focusin',dismiss)
-    }
-  },[expanded])
-  return <div ref={root} onKeyDown={event=>{
-    if(expanded&&event.key==='Escape'){
-      event.preventDefault()
-      event.stopPropagation()
-      toggle(false)
-      trigger.current?.focus()
-    }
-  }}>
-    <button ref={trigger} type="button" className="sticker-toggle" title="Наліпки" aria-label="Наліпки"
-      aria-expanded={expanded} disabled={busy} onClick={()=>toggle(!expanded)}><Sticker size={22}/></button>
-    {expanded&&<div className="sticker-picker" role="group" aria-label="Виберіть наліпку">
-      {stickerIds.map(id=><button key={id} type="button" title={stickerLabels[id]} aria-label={'Надіслати наліпку «'+stickerLabels[id]+'»'}
-        onClick={()=>{toggle(false);send(id)}}><ChatSticker id={id}/></button>)}
-    </div>}
-  </div>
-}
-
 function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:string;setDraft:(v:string)=>void}){
   const {data,status,retry}=useLive<Feed>('/community/chat',watch)
   const log=useRef<HTMLDivElement>(null)
@@ -322,7 +289,7 @@ function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:stri
               onClick={()=>{if(window.confirm('Видалити повідомлення від @'+m.author.username+'?'))void run(async()=>{
                 await request('/community/chat/'+m.id,undefined,'DELETE');retry()
               })}}><Trash2 size={15}/></button>}
-            <p>{m.sticker && stickerIds.includes(m.sticker) ? <ChatSticker id={m.sticker}/> : m.body}</p>
+            <p><MessageContent sticker={m.sticker} text={m.body}/></p>
           </article>
         </div>
       })}
@@ -388,6 +355,16 @@ function DirectThread({peer,watch,back}:{peer:string;watch?:Watch;back:()=>void}
     return ()=>{document.removeEventListener('visibilitychange',mark);el.removeEventListener('scrollend',mark)}
   },[last,path])
   if(!data)return status
+  function send(sticker?:StickerId){
+    if(!sticker&&!draft.trim())return
+    void run(async()=>{
+      await request(path,sticker?{sticker}:{body:draft.trim()})
+      if(!sticker)setDraft('')
+      atEnd.current=true
+      setBelow(false)
+      retry()
+    })
+  }
   const messages=mergeLetters(history,data.messages)
   const p=data.peer
   return <div className="player-hub">
@@ -408,20 +385,14 @@ function DirectThread({peer,watch,back}:{peer:string;watch?:Watch;back:()=>void}
       {messages.map((m,i)=><div key={m.id}>
         {(!i||new Date(messages[i-1].created).toDateString()!==new Date(m.created).toDateString())&&
           <div className="chat-date">{new Date(m.created).toLocaleDateString('uk-UA')}</div>}
-        <p className={'letter'+(m.mine?' mine':'')}>{m.body} <time dateTime={m.created}>{time(m.created)}</time></p>
+        <p className={'letter'+(m.mine?' mine':'')}><MessageContent sticker={m.sticker} text={m.body}/> <time dateTime={m.created}>{time(m.created)}</time></p>
       </div>)}
     </div>
     {below&&<button className="button secondary" onClick={()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight}}>До нових повідомлень</button>}
     {warning}
-    <form className="community-input" onSubmit={e=>{
-      e.preventDefault()
-      if(!draft.trim())return
-      void run(async()=>{
-        await request(path,{body:draft.trim()})
-        setDraft('');atEnd.current=true;retry()
-      })
-    }}>
+    <form className="community-input chat-composer" onSubmit={e=>{e.preventDefault();send()}}>
       <input aria-label="Особисте повідомлення" placeholder={'Написати '+p.username} maxLength={1000} readOnly={busy} value={draft} onChange={e=>setDraft(e.target.value)}/>
+      <StickerPicker send={send} busy={busy}/>
       <button className="button primary" aria-label="Надіслати особисте повідомлення" disabled={busy||!draft.trim()}><Send size={18}/></button>
     </form>
   </div>

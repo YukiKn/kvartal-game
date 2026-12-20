@@ -1,3 +1,5 @@
+import { MessageContent, StickerPicker } from './ChatSticker.tsx'
+import type { StickerId } from '../shared/community.ts'
 import { Avatar, Tags } from './Badge.tsx'
 import { modeLabels } from '../shared/protocol.ts'
 import { useEffect, useRef, useState } from 'react'
@@ -171,11 +173,30 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
 }
 
 const timestamp = (at: number) => new Intl.DateTimeFormat('uk-UA', { hour: '2-digit', minute: '2-digit' }).format(at)
-export function Activity({ room, send, history, connected }: {
-  room: PublicRoom; send: (text: string) => Promise<boolean>
+type ActivityProps = {
+  room: PublicRoom; send: (content: string | {sticker:StickerId}) => Promise<boolean>
   history: (tab: 'log' | 'chat', before: number) => Promise<(Entry | Message)[]>; connected: boolean
-}) {
-  const [tab, setTab] = useState<'log' | 'chat'>('log')
+}
+
+export function RoomChat({error,...props}:ActivityProps & {error:string}) {
+  const [open,setOpen]=useState(false)
+  const last=props.room.chat.at(-1)?.id ?? 0
+  const [seen,setSeen]=useState(last)
+  const unread=props.room.chat.filter(m=>m.id>seen).length
+  return <>
+    <button type="button" className="club-invite room-chat-toggle" title="Чат кімнати" aria-label="Чат кімнати"
+      onClick={()=>setOpen(true)}><MessageCircle size={17}/><span>Чат</span>
+      {!!unread&&!open&&<b className="notification-count">{unread}</b>}
+    </button>
+    {open&&<Modal title="Чат кімнати" close={()=>{setSeen(last);setOpen(false)}}>
+      <Activity {...props} chatOnly/>
+      {error&&<p className="inline-error" role="alert">{error}</p>}
+    </Modal>}
+  </>
+}
+
+export function Activity({room, send, history, connected, chatOnly=false}:ActivityProps & {chatOnly?:boolean}) {
+  const [tab, setTab] = useState<'log' | 'chat'>(chatOnly?'chat':'log')
   const [text, setText] = useState('')
   const [old, setOld] = useState<(Entry | Message)[]>([])
   const [done, setDone] = useState(false)
@@ -204,23 +225,24 @@ export function Activity({ room, send, history, connected }: {
       // The request handler displays the error in the room.
     } finally { setLoading(false) }
   }
-  return <section className="panel activity">
-    <div className="activity-tabs">
+  return <section className={chatOnly?"panel activity room-chat":"panel activity"}>
+    {!chatOnly&&<div className="activity-tabs">
       {(['log', 'chat'] as const).map(key => <button type="button" key={key} className={key === tab ? 'selected' : ''}
         aria-pressed={key === tab} disabled={loading} onClick={() => { setTab(key); setOld([]); setDone(false) }}>
         {key === 'log' ? <><History size={17} /> Журнал</> : <><MessageCircle size={17} /> Чат</>}
         {key === 'chat' && unread > 0 && <span className="unread-count" aria-label={`Непрочитаних повідомлень: ${unread}`}>{unread}</span>}
       </button>)}
-    </div>
+    </div>}
     <div className="stream" ref={stream} aria-live="polite">
       {hasMore && <button type="button" className="text-button older" disabled={loading || !connected} onClick={() => void more()}>Попередні записи</button>}
       {!entries.length && <div className="empty-activity"><MessageCircle size={23} /> Розпочніть розмову</div>}
       {entries.map(entry => 'name' in entry
-        ? <div className="message" key={entry.id}><div><b style={{ '--author': entry.color === null ? undefined : colors[entry.color] } as CSSProperties}>{entry.name}</b><time>{timestamp(entry.at)}</time></div><p>{entry.text}</p></div>
+        ? <div className="message" key={entry.id}><div><b style={{ '--author': entry.color === null ? undefined : colors[entry.color] } as CSSProperties}>{entry.name}</b><time>{timestamp(entry.at)}</time></div><p><MessageContent sticker={entry.sticker} text={entry.text}/></p></div>
         : <div className={`log-item log-${entry.kind}`} key={entry.id}><span /> <p>{entry.text}</p><time>{timestamp(entry.at)}</time></div>)}
     </div>
     {tab === 'chat' && <form className="chat-form" onSubmit={async event => { event.preventDefault(); if (text.trim() && await send(text)) setText('') }}>
       <input placeholder="Повідомлення…" aria-label="Повідомлення" maxLength={280} value={text} onChange={event => setText(event.target.value)} />
+      <StickerPicker floating busy={!connected} send={sticker=>void send({sticker})}/>
       <button className="icon-button send" aria-label="Надіслати" disabled={!connected || !text.trim()}><Send size={17} /></button>
     </form>}
   </section>

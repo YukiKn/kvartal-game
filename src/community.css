@@ -157,3 +157,26 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
 @media(max-width:700px){
   .chat-composer input {font-size:16px}
 }
+
+.mail-log .letter:has(.chat-sticker) {padding:3px 5px;background:none;color:var(--muted);display:flex;align-items:flex-end}
+.letter .chat-sticker {width:108px}
+.chat-form input {flex:1;min-width:0}
+.chat-form .sticker-toggle {display:grid;place-items:center;border:0;background:none;padding:4px;min-width:32px;min-height:32px;color:inherit;border-radius:6px}
+.chat-form .sticker-toggle:is(:hover,[aria-expanded=true]) {background:#729d9b33}
+.sticker-picker[popover] {position:fixed;inset:auto;margin:0;width:min(316px,100vw - 16px);color:var(--ink)}
+.message .chat-sticker {width:98px;margin:2px 0}
+.board-console .message:has(.chat-sticker) {display:flex;gap:10px;align-items:center;padding-block:2px}
+.board-console .message:has(.chat-sticker)>div {display:contents}
+.board-console .message:has(.chat-sticker) time {order:1;margin-left:auto}
+.board-console .message .chat-sticker {width:74px}
+.club-head .room-chat-toggle {position:relative;letter-spacing:0}
+.room-chat .stream {height:clamp(135px,55dvh,440px);padding:8px 14px;overscroll-behavior:contain}
+.room-chat .message {font-size:14px;padding:9px 0}
+.room-chat .message p {color:var(--ink);margin:3px 0}
+.room-chat .message time,.room-chat .empty-activity {color:var(--muted);font-size:12px}
+.room-chat .chat-form .send {background:var(--gold);color:#133536}
+@media(max-width:700px){
+  .club-head .room-chat-toggle span {display:none}
+  .club-head .room-chat-toggle svg {display:block}
+  .club-head .room-chat-toggle {min-width:32px;justify-content:center}
+}

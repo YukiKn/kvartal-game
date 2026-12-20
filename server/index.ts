@@ -1,4 +1,4 @@
-import type { Badge } from '../shared/community.ts'
+import { stickerIds, stickerCaption, type Badge } from '../shared/community.ts'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -327,7 +327,10 @@ const joinSchema = z.object({
   password: z.string().trim().max(72).optional(), inviteId: z.uuid().optional(),
 }).strict()
 const resumeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
-const chatSchema = z.string().trim().min(1).max(280).regex(/^[^\p{C}]+$/u)
+const chatSchema = z.union([
+  z.string().trim().min(1).max(280).regex(/^[^\p{C}]+$/u),
+  z.object({sticker:z.enum(stickerIds)}).strict()
+])
 const historySchema = z.object({ channel: z.enum(['log', 'chat']), before: z.number().int().positive() }).strict()
 function hashRoomPassword(password: string) {
   const salt=randomBytes(16)
@@ -619,7 +622,8 @@ io.on('connection', socket => {
     const room = store.transaction(() => {
       const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
       const player = state.players.find(item => item.id === member.player)
-      state.chat.push({ id: ++state.sequence, at: Date.now(), name: player?.name ?? member.name, color: player?.color ?? null, text: message })
+      const content = typeof message==='string' ? {text:message} : {sticker:message.sticker,text:stickerCaption(message.sticker)}
+      state.chat.push({ id: ++state.sequence, at: Date.now(), name: player?.name ?? member.name, color: player?.color ?? null, ...content })
       store.save(state)
       return state
     })

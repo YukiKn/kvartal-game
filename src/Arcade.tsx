@@ -1,6 +1,6 @@
 import { Avatar, Tags, SeatBadge } from './Badge.tsx'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { CSSProperties, ReactNode } from 'react'
 import { ArrowRight, Bomb, Gem, Check, ChevronDown, Coins, Dice5, HandCoins, Layers, Link2, Crown, Users, Eye, LockKeyhole, Spade, Wallet, Settings2 } from 'lucide-react'
 import { defaultArcadeRules, modeLabels, type ArcadeRules, type DurakView } from '../shared/protocol.ts'
 import type { DurakAction } from '../server/durak.ts'
@@ -424,11 +424,11 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
   </div>
 }
 
-type Props = {durak?:DurakView;table?:PokerView; offset:number; send:PokerProps['send']; mode: CardsMode; room: PublicRoom; you: string | null; game?: CardGameView; balances?: Record<string,number>
+type Props = {chat:ReactNode;durak?:DurakView;table?:PokerView; offset:number; send:PokerProps['send']; mode: CardsMode; room: PublicRoom; you: string | null; game?: CardGameView; balances?: Record<string,number>
   openProfile?:(id:string)=>void
   pending: boolean; act: CardAct; invite: () => void; configureRules:()=>void; error: string; clear: () => void}
 const fmt = (n: number) => n.toLocaleString('uk-UA') + ' ◎'
-export function Arcade({durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, configureRules, error, clear,openProfile}: Props) {
+export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, configureRules, error, clear,openProfile}: Props) {
   const [wallet, setWallet] = useState(false)
   const [target, setTarget] = useState(you ?? '')
   const [amount, setAmount] = useState('100')
@@ -454,6 +454,7 @@ export function Arcade({durak,table,offset,send,mode, room, you, game = {balance
   return <>
     <header className={'club-head'+(playing?' round-head':'')}><h1>{mode==='durak'?(transfer?'Перевідний':'Підкидний')+(playing?'':' дурень'):titles[mode]}</h1>
       <button className="club-invite" onClick={invite} title="Запросити друзів"><Link2 size={16}/> {room.code}</button>
+      {chat}
       {host && mode!=='miner' && !playing && room.status==='lobby' && <button className="button secondary club-rule-button" onClick={configureRules}><Settings2 size={16}/> Правила</button>}
       {playing && <button type="button" className="club-invite" aria-label="Гравці лобі" title="Гравці лобі" aria-expanded={showPlayers} onClick={()=>setShowPlayers(v=>!v)}><Users size={16}/>{room.players.filter(p=>p.online).length}</button>}
       {mode==='poker' && <button type="button" className="club-invite combos-toggle" aria-label="Комбінації" title="Комбінації" onClick={()=>setShowGuide(true)}><Spade size={16}/><span>Комбінації</span></button>}

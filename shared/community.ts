@@ -21,8 +21,9 @@ export const stickerLabels: Record<StickerId,string> = {
   tram:'Привіт!', dice:'Зіграємо?', clover:'Удачі!', fire:'Вогонь!',
   crown:'Топ!', cat:'Ой!', ace:'Мій хід!', trophy:'Браво!'
 }
+export const stickerCaption = (id:StickerId) => 'Наліпка · '+stickerLabels[id]
 export type ChatMessage = { id: string; author: Member; body: string; sticker: StickerId | null; created: string }
-export type Letter = { id:string; body:string; created:string; mine:boolean }
+export type Letter = { id:string; body:string; sticker:StickerId|null; created:string; mine:boolean }
 export type Conversation = { peer:Member; latest:Letter; unread:number }
 export type Thread = { peer:Member; messages:Letter[] }
 export type Feed = { messages: ChatMessage[]; admin: boolean; mutedUntil: string | null }

@@ -66,6 +66,20 @@ test('спільнота · пошук, приватність, чат, друж
   assert.equal((await call('Bohdan',dm+'/unread')).unread,0)
   assert.deepEqual(directKinds.slice(-2),['uid-Bohdan:direct','uid-Olena:direct-read'])
 
+  await call('Bohdan',sender,'POST',{sticker:'unknown'},400)
+  await call('Bohdan',sender,'POST',{sticker:'cat',body:'test'},400)
+  const reply=await call('Bohdan',sender,'POST',{sticker:'cat'},201)
+  assert.deepEqual(directKinds.slice(-2),['uid-Bohdan:direct','uid-Olena:direct-new'])
+  assert.equal((await call('Olena',dm+'/unread')).unread,1)
+  const latest=(await call('Olena',dm)).conversations[0].latest
+  assert.equal(latest.sticker,'cat')
+  assert.equal(latest.body,'Наліпка · Ой!')
+  assert.equal((await call('Olena',recipient)).messages.at(-1).sticker,'cat')
+  assert.equal((await call('Bohdan',sender)).messages.at(-1).mine,true)
+  assert.deepEqual((await call('Stepan',sender)).messages,[])
+  await call('Olena',recipient+'/read','PUT',{through:reply.id})
+  assert.equal((await call('Olena',dm+'/unread')).unread,0)
+
   const gameInvite='community/players/uid-Bohdan/invite'
   await call('Bohdan',gameInvite,'POST',{code:'K7M4Q',game:'poker'},403)
   await call('Olena','community/players/uid-Olena/invite','POST',{code:'K7M4Q',game:'poker'},403)

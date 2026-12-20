@@ -282,13 +282,17 @@ test('шість гравців і глядач синхронізують па�
   assert.equal((await request(observer, 'action', { type: 'roulette', color: 'red', stake: 10 })).ok, false)
   assert.equal((await request(active, 'action', { type: 'roulette', color: 'red', stake: 10 })).ok, false)
   await value(active, 'action', { type: 'roll' })
+  assert.equal((await request(offTurn,'chat',{sticker:'unknown'})).ok,false)
+  await value(active,'chat',{sticker:'clover'})
   await value(observer, 'chat', 'Гарної гри!')
-  const played = await until(() => host.state?.room.rollNumber === 1 && host.state.room.chat.length > 0 && host.state.room)
+  const played = await until(() => host.state?.room.rollNumber === 1 && host.state.room.chat.length >= 2 && host.state.room)
   assert.equal(played.dice!.every(die => Number.isInteger(die) && die >= 1 && die <= 6), true)
   for (const client of clients) {
-    const view = await until(() => client.state?.room.rollNumber === 1 && client.state.room.chat.length > 0 && client.state.room)
+    const view = await until(() => client.state?.room.rollNumber === 1 && client.state.room.chat.length >= 2 && client.state.room)
     assert.deepEqual(view.dice, played.dice)
     assert.deepEqual(view.players, played.players)
+    assert.equal(view.chat.at(-2)?.sticker,'clover')
+    assert.equal(view.chat.at(-2)?.text,'Наліпка · Удачі!')
     assert.equal(view.chat.at(-1)?.text, 'Гарної гри!')
   }
   const original = clients[1]

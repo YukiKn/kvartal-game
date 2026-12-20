@@ -1,4 +1,6 @@
-import { stickerLabels, type StickerId } from '../shared/community.ts'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Sticker } from 'lucide-react'
+import { stickerIds, stickerLabels, type StickerId } from '../shared/community.ts'
 
 const ink = '#13383a'
 const paper = '#fff9e8'
@@ -62,7 +64,7 @@ const art = {
   </>
 }
 
-export function ChatSticker({id}:{id:StickerId}){
+function ChatSticker({id}:{id:StickerId}){
   return <svg className="chat-sticker" role="img" aria-label={'Наліпка «'+stickerLabels[id]+'»'} viewBox="0 0 108 94">
     <g transform="rotate(-5 54 47)" strokeLinejoin="round" strokeLinecap="round" stroke={ink} strokeWidth="3.5">
       {art[id]}
@@ -71,4 +73,61 @@ export function ChatSticker({id}:{id:StickerId}){
         fontFamily="Arial, sans-serif" fontSize="17" fontWeight="900" letterSpacing="-.45">{stickerLabels[id]}</text>
     </g>
   </svg>
+}
+
+export function MessageContent({sticker,text}:{sticker?:StickerId|null;text:string}){
+  return sticker&&stickerIds.includes(sticker) ? <ChatSticker id={sticker}/> : text
+}
+
+export function StickerPicker({send,busy,floating=false}:{send:(id:StickerId)=>void;busy:boolean;floating?:boolean}){
+  const [expanded,toggle]=useState(false)
+  const root=useRef<HTMLDivElement>(null)
+  const trigger=useRef<HTMLButtonElement>(null)
+  const menu=useRef<HTMLDivElement>(null)
+  // The board console clips overflow, so its picker needs the browser's top layer.
+  useLayoutEffect(()=>{
+    const panel=menu.current
+    const button=trigger.current
+    if(!floating||!expanded||!panel||!button)return
+    panel.showPopover?.()
+    const place=()=>{
+      const rect=button.getBoundingClientRect()
+      panel.style.left=Math.max(8,Math.min(innerWidth-panel.offsetWidth-8,rect.right+44-panel.offsetWidth))+'px'
+      panel.style.top=Math.max(8,Math.min(innerHeight-panel.offsetHeight-8,rect.top-panel.offsetHeight-8))+'px'
+    }
+    place()
+    window.addEventListener('resize',place)
+    window.addEventListener('scroll',place,true)
+    return ()=>{
+      window.removeEventListener('resize',place)
+      window.removeEventListener('scroll',place,true)
+    }
+  },[floating,expanded])
+  useEffect(()=>{
+    if(!expanded)return
+    function dismiss(event:Event){
+      if(!root.current?.contains(event.target as Node))toggle(false)
+    }
+    document.addEventListener('pointerdown',dismiss)
+    document.addEventListener('focusin',dismiss)
+    return ()=>{
+      document.removeEventListener('pointerdown',dismiss)
+      document.removeEventListener('focusin',dismiss)
+    }
+  },[expanded])
+  return <div ref={root} onKeyDown={event=>{
+    if(expanded&&event.key==='Escape'){
+      event.preventDefault()
+      event.stopPropagation()
+      toggle(false)
+      trigger.current?.focus()
+    }
+  }}>
+    <button ref={trigger} type="button" className="sticker-toggle" title="Наліпки" aria-label="Наліпки"
+      aria-expanded={expanded} disabled={busy} onClick={()=>toggle(!expanded)}><Sticker size={22}/></button>
+    {expanded&&<div ref={menu} popover={floating?"manual":undefined} className="sticker-picker" role="group" aria-label="Виберіть наліпку">
+      {stickerIds.map(id=><button key={id} type="button" title={stickerLabels[id]} aria-label={'Надіслати наліпку «'+stickerLabels[id]+'»'}
+        onClick={()=>{toggle(false);send(id)}}><ChatSticker id={id}/></button>)}
+    </div>}
+  </div>
 }

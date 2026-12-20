@@ -11,10 +11,11 @@ import { useBoardSounds } from './sound.ts'
 import { GameBoard } from './Board.tsx'
 import { LogoFilters } from './Icons.tsx'
 import { CellDirectory } from './CellDirectory.tsx'
+import type { StickerId } from '../shared/community.ts'
 import { HomeChat } from './Community.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { CardDetail, DeckShelf, deckNames, Roulette } from './CityTable.tsx'
-import { Activity, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
+import { Activity, RoomChat, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
   RulesContent, RulesForm, SessionHints, Timer, TradeForm, TradeNotice } from './Panels.tsx'
 import type { Act, Profile } from './Panels.tsx'
 import { lastSession, roomFromUrl, savedSession, spectatorFromUrl, useConnection } from './connection.ts'
@@ -469,6 +470,7 @@ export default function App() {
     try { return await connection.rpc<(Entry | Message)[]>('history', { channel, before }) }
     catch (failure) { setError((failure as Error).message); throw failure }
   }
+  const chatProps = {connected,history:older,send:(content:string|{sticker:StickerId})=>run(()=>connection.rpc('chat',content))}
   const lobby = room?.status === 'lobby'
   const statusText = !room ? 'Локальна гра' : lobby ? 'Кімната очікування' : room.status === 'finished' ? 'Партію завершено' : `Раунд ${room.round}`
   const viewedOffer = room?.trades.find(trade => trade.id === tradeView)
@@ -542,7 +544,7 @@ export default function App() {
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
       {!sideReminders && reminders}
       {room && gameMode !== 'board' ?
-        <Arcade key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances} openProfile={openPlayerProfile}
+        <Arcade chat={<RoomChat room={room} {...chatProps} error={error}/>} key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances} openProfile={openPlayerProfile}
           durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
           pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/> :
       <div className="layout">
@@ -568,8 +570,7 @@ export default function App() {
               </div>
               {!lobby && <DeckShelf room={room} you={you} act={act} inactive={inactive} inspect={() => show('card')} />}
               <ActionBar room={room} you={you} act={act} pending={inactive} open={show} offset={connection.clock.current} />
-              <Activity room={room} connected={connected}
-                send={text => run(() => connection.rpc('chat', text))} history={older} />
+              <Activity room={room} {...chatProps}/>
             </>}
           </GameBoard>}
         </div>

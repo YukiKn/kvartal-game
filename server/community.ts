@@ -2,7 +2,7 @@ import express, { type Request } from 'express'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { avatars, tones, stickerIds, stickerLabels } from '../shared/community.ts'
+import { avatars, tones, stickerIds, stickerCaption } from '../shared/community.ts'
 import type { AuthDatabase, AuthUser } from './auth.ts'
 
 export const communitySchema = `
@@ -27,6 +27,7 @@ export const communitySchema = `
     seen BOOLEAN NOT NULL DEFAULT FALSE,
     CHECK (sender<>recipient)
   );
+  ALTER TABLE kvartal_direct ADD COLUMN IF NOT EXISTS sticker TEXT;
   CREATE INDEX IF NOT EXISTS kvartal_direct_from ON kvartal_direct(sender,recipient,id DESC);
   CREATE INDEX IF NOT EXISTS kvartal_direct_to ON kvartal_direct(recipient,sender,id DESC);
   CREATE INDEX IF NOT EXISTS kvartal_direct_new ON kvartal_direct(recipient) WHERE NOT seen;
@@ -40,6 +41,14 @@ export const communitySchema = `
 `
 
 const plain = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}\u202a-\u202e\u2066-\u2069]*$/u)
+const chatContent = (max:number) => z.union([
+  z.object({body:plain(max).min(1)}).strict(),
+  z.object({sticker:z.enum(stickerIds)}).strict()
+]).transform(value=>'sticker' in value
+  ? {sticker:value.sticker,body:stickerCaption(value.sticker)}
+  : {sticker:null,body:value.body})
+const directContent = chatContent(1000)
+const globalContent = chatContent(500)
 const appearance = z.object({ removePhoto:z.boolean().optional(), bio: plain(160), avatar: z.enum(avatars), tone: z.enum(tones) }).strict()
 const tag = z.object({ name: plain(22).min(1), tone: z.enum(tones) }).strict()
 const moderation = z.discriminatedUnion('action', [
@@ -170,13 +179,13 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
 
   router.get('/direct',async (_req,res)=>{
     const result=await db.query(`WITH history AS (
-      SELECT id,body,created,sender=$1 AS mine,CASE WHEN sender=$1 THEN recipient ELSE sender END AS peer,
+      SELECT id,body,sticker,created,sender=$1 AS mine,CASE WHEN sender=$1 THEN recipient ELSE sender END AS peer,
         recipient=$1 AND NOT seen AS unread FROM kvartal_direct WHERE sender=$1 OR recipient=$1
     ), recent AS (
       SELECT DISTINCT ON(peer) *, (COUNT(*) FILTER(WHERE unread) OVER(PARTITION BY peer))::int AS pending
       FROM history ORDER BY peer,id DESC
     ) SELECT row_to_json(p) AS peer,r.pending AS unread,
-      json_build_object('id',r.id::text,'body',r.body,'created',r.created,'mine',r.mine) AS latest
+      json_build_object('id',r.id::text,'body',r.body,'sticker',r.sticker,'created',r.created,'mine',r.mine) AS latest
       FROM recent r JOIN LATERAL (SELECT ${member},u.id=ANY($2::text[]) AS online
         FROM kvartal_auth_users u WHERE u.id=r.peer) p ON TRUE ORDER BY r.id DESC`,[res.locals.user.id,onlineIds()])
     res.json({conversations:result.rows})
@@ -191,7 +200,7 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
     if(before!==undefined && !z.string().regex(/^[1-9]\d{0,17}$/).safeParse(before).success){
       res.status(400).json({error:'Некоректний номер повідомлення.'});return
     }
-    const result=await db.query(`SELECT id::text,body,created,sender=$1 AS mine FROM kvartal_direct d
+    const result=await db.query(`SELECT id::text,body,sticker,created,sender=$1 AS mine FROM kvartal_direct d
       WHERE ((sender=$1 AND recipient=$2) OR (recipient=$1 AND sender=$2))
       AND ($3::bigint IS NULL OR d.id<$3) ORDER BY d.id DESC LIMIT 60`,[me,peer,before??null])
     res.json({peer:{...user.rows[0],online:onlineIds().includes(peer)},messages:result.rows.reverse()})
@@ -210,14 +219,14 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
   router.post('/direct/:peer',async (req,res)=>{
     const me=res.locals.user.id
     const peer=req.params.peer
-    const parsed=z.object({body:plain(1000).min(1)}).strict().safeParse(req.body)
-    if(!parsed.success||me===peer){res.status(400).json({error:'Виберіть іншого гравця і введіть до 1000 символів.'});return}
+    const parsed=directContent.safeParse(req.body)
+    if(!parsed.success||me===peer){res.status(400).json({error:'Виберіть іншого гравця та надішліть наліпку або текст до 1000 символів.'});return}
     const result=await db.query(`WITH sender AS (
       UPDATE kvartal_auth_users SET last_direct=NOW() WHERE id=$1
         AND (last_direct IS NULL OR last_direct<=NOW()-INTERVAL '750 milliseconds') RETURNING id
-    ) INSERT INTO kvartal_direct(sender,recipient,body)
-      SELECT sender.id,u.id,$3 FROM sender JOIN kvartal_auth_users u ON u.id=$2 WHERE ${visible}
-      RETURNING id::text`,[me,peer,parsed.data.body])
+    ) INSERT INTO kvartal_direct(sender,recipient,body,sticker)
+      SELECT sender.id,u.id,$3,$4 FROM sender JOIN kvartal_auth_users u ON u.id=$2 WHERE ${visible}
+      RETURNING id::text`,[me,peer,parsed.data.body,parsed.data.sticker])
     if(!result.rows.length){res.status(429).json({error:'Перевірте отримувача та повторіть за секунду.'});return}
     direct?.(me,'direct');direct?.(peer,'direct-new')
     res.status(201).json(result.rows[0])
@@ -234,13 +243,9 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
   })
 
   router.post('/chat', async (req,res) => {
-    const parsed = z.union([
-      z.object({body:plain(500).min(1)}).strict(),
-      z.object({sticker:z.enum(stickerIds)}).strict()
-    ]).safeParse(req.body)
+    const parsed = globalContent.safeParse(req.body)
     if (!parsed.success) { res.status(400).json({error:'Виберіть наліпку або введіть від 1 до 500 символів.'}); return }
-    const sticker = 'sticker' in parsed.data ? parsed.data.sticker : null
-    const body = 'body' in parsed.data ? parsed.data.body : 'Наліпка · '+stickerLabels[parsed.data.sticker]
+    const {body,sticker} = parsed.data
     const result = await db.query(`WITH sender AS (
       UPDATE kvartal_auth_users SET last_post=NOW() WHERE id=$1
         AND (muted_until IS NULL OR muted_until<=NOW()) AND (last_post IS NULL OR last_post<=NOW()-INTERVAL '2 seconds')

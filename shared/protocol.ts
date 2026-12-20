@@ -1,3 +1,4 @@
+import type { StickerId } from './community.ts'
 import type { RouletteColor, TokenId } from './city.ts'
 import type { z } from 'zod'
 import type { rulesSchema, actionSchema } from './validation.ts'
@@ -39,7 +40,7 @@ export type RentCharge = { cell: number; payer: string; owner: string; amount: n
 export type Bundle = { cash: number; cells: number[]; passes: number }
 export type Trade = { id: string; from: string; to: string; offer: Bundle; want: Bundle; revision?: number }
 export type Entry = { id: number; at: number; text: string; kind: 'game' | 'money' | 'roll' | 'room' }
-export type Message = { id: number; at: number; name: string; color: number | null; text: string }
+export type Message = { sticker?: StickerId; id: number; at: number; name: string; color: number | null; text: string }
 export type RoomState = {
   code: string; host: string; rules: Rules; status: 'lobby' | 'playing' | 'finished'
   listed?: boolean; registeredOnly?: boolean; passwordHash?: string; arcadeRules?: ArcadeRules
