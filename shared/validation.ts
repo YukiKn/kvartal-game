@@ -11,6 +11,14 @@ export const rulesSchema = z.object({
   evenBuilding: z.boolean(),
   roulette: z.boolean().default(true),
 })
+export const arcadeRulesSchema = z.object({
+  durakDeck: z.union([z.literal(24), z.literal(36), z.literal(52)]),
+  durakMode: z.enum(['throw-in', 'transfer']),
+  durakCheaters: z.boolean(),
+  pokerBlind: z.union([z.literal(1), z.literal(2), z.literal(5)]),
+  blackjackDecks: z.union([z.literal(1), z.literal(4), z.literal(6)]),
+  minerDefaultMines: z.union([z.literal(1), z.literal(3), z.literal(5)]),
+}).strict()
 export const profileSchema = z.object({
   name: z.string().trim().min(1).max(24).regex(/^[^\p{C}]+$/u),
   color: z.number().int().min(0).max(5),

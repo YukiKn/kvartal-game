@@ -64,6 +64,11 @@ export function useConnection() {
     remember(session)
     setUrl(session)
   }
+  const refreshAuth = useCallback(() => {
+    if (!socket.connected) return
+    socket.disconnect()
+    socket.connect()
+  },[socket])
   async function resume(session: Session) {
     try {
       const restored = await rpc<Session>('resume', session.token)
@@ -128,5 +133,5 @@ export function useConnection() {
       socket.disconnect()
     }
   }, [socket])
-  return { connected, delayed, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit }
+  return { connected, delayed, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit, refreshAuth }
 }

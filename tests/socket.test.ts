@@ -96,7 +96,7 @@ test('меню показує активні лобі, зберігає прив
   const b = await value<Session>(second, 'create', { name: 'Богдан', color: 1, listed: false })
   await value(first, 'mode', 'blackjack')
   await until(() => menu.list?.[0]?.modes[0] === 'blackjack')
-  assert.deepEqual(menu.list, [{ code: a.code, host: 'Анна', seats: 1, modes: ['blackjack'], playing: false }])
+  assert.deepEqual(menu.list, [{ code: a.code, host: 'Анна', seats: 1, modes: ['blackjack'], playing: false, passwordProtected:false, registeredOnly:false }])
   const profile = { name: 'Ірина', color: 0 }
   const lobbyJoin = (code: string, spectator = false) => ({ code, profile, spectator, fromList: true })
   assert.equal((await request(visitor, 'join', lobbyJoin(b.code))).ok, false)
@@ -125,6 +125,19 @@ test('меню показує активні лобі, зберігає прив
   await until(() => menu.list?.length === 1 && menu.list[0].code === b.code)
   await value(second, 'listing', false)
   await until(() => menu.list?.length === 0)
+  const locked=await value<Session>(menu,'create',{name:'Марта',color:2,listed:true,password:'RoomSecret7'})
+  await until(()=>menu.state?.room.code===locked.code)
+  assert.equal(menu.state?.room.passwordProtected,true)
+  assert.equal('passwordHash' in (menu.state?.room ?? {}),false)
+  const protectedJoin={code:locked.code,profile:{name:'Інна',color:3},spectator:false}
+  assert.equal((await request(second,'join',{...protectedJoin,password:'wrong'})).ok,false)
+  await pause(510)
+  const entered=await value<Session>(second,'join',{...protectedJoin,password:'RoomSecret7'})
+  assert.equal(entered.code,locked.code)
+  const rules={durakDeck:24,durakMode:'transfer',durakCheaters:true,pokerBlind:2,blackjackDecks:4,minerDefaultMines:5}
+  await value(menu,'arcadeRules',rules)
+  await until(()=>menu.state?.room.arcadeRules?.durakDeck===24)
+  assert.equal(menu.state?.room.arcadeRules?.durakMode,'transfer')
 })
 
 test('шість гравців і глядач синхронізують партію та відновлюють її після рестарту', { timeout: 35000 }, async t => {

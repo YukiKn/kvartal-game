@@ -1,22 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { ArrowLeft, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X } from 'lucide-react'
-import type { Auth } from 'firebase/auth'
+import { ArrowLeft, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
+import { modeLabels } from '../shared/protocol.ts'
 
 export type AuthUser = { id: string; email: string | null; username: string | null; role: 'user' | 'admin' }
 type Mode = 'login' | 'register' | 'admin'
-type Props = { open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void }
-type FirebaseClientConfig = { apiKey: string; authDomain: string; projectId: string; appId: string }
-type AuthConfig = { registrationEnabled: boolean; adminEnabled: boolean; firebase: FirebaseClientConfig | null }
+type Props = { open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void
+  roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
+type AuthConfig = { registrationEnabled: boolean; adminEnabled: boolean }
 type AdminOverview = { users: number; verified: number }
-
-async function getFirebaseClient(config: FirebaseClientConfig): Promise<{ auth: Auth; sdk: typeof import('firebase/auth') }> {
-  const [appSdk, sdk] = await Promise.all([import('firebase/app'), import('firebase/auth')])
-  const app = appSdk.getApps().find(candidate => candidate.options.projectId === config.projectId) ?? appSdk.initializeApp(config)
-  const auth = sdk.getAuth(app)
-  auth.languageCode = 'uk'
-  return { auth, sdk }
-}
+type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
 
 function describeAuthError(failure: unknown) {
   const code = failure && typeof failure === 'object' && 'code' in failure ? String(failure.code) : ''
@@ -26,28 +19,36 @@ function describeAuthError(failure: unknown) {
   if (code === 'auth/too-many-requests') return 'Забагато спроб. Спробуйте трохи пізніше.'
   if (code === 'auth/network-request-failed') return 'Не вдалося з’єднатися з сервісом. Перевірте інтернет.'
   if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') return 'Електронна пошта або пароль неправильні.'
+  if (failure instanceof TypeError) return 'Не вдалося з’єднатися із сервером «Кварталу». Перевірте інтернет і повторіть спробу.'
   return failure instanceof Error ? failure.message : 'Не вдалося виконати запит. Спробуйте ще раз.'
 }
 
-async function request<T>(path: string, body?: unknown): Promise<T> {
+async function request<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const response = await fetch(`/api/auth${path}`, {
-    method: body === undefined ? 'GET' : 'POST',
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
   const result = await response.json() as T & { error?: string }
-  if (!response.ok) throw new Error(result.error ?? 'Не вдалося виконати запит.')
+  if (!response.ok) {
+    const failure=new Error(result.error ?? 'Не вдалося виконати запит.')
+    Object.assign(failure,{status:response.status})
+    throw failure
+  }
   return result
 }
 
-export function AuthDialog({ open, user, onClose, onUser }: Props) {
+export function AuthDialog({ open, user, onClose, onUser, roomCode, game='board', registeredOnly=false, onInvite }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
-  const [config, setConfig] = useState<AuthConfig>({ registrationEnabled: false, adminEnabled: false, firebase: null })
+  const [config, setConfig] = useState<AuthConfig>({ registrationEnabled: false, adminEnabled: false })
   const [overview, setOverview] = useState<AdminOverview>()
+  const [social, setSocial] = useState<SocialData>()
+  const [friendName, setFriendName] = useState('')
+  const [friendNote, setFriendNote] = useState('')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
@@ -75,6 +76,11 @@ export function AuthDialog({ open, user, onClose, onUser }: Props) {
     if (!open || user?.role !== 'admin') { setOverview(undefined); return }
     void request<AdminOverview>('/admin/overview').then(setOverview).catch(() => setOverview(undefined))
   }, [open, user])
+  useEffect(() => {
+    if (!open || !user || user.role!=='user') { setSocial(undefined); return }
+    setUsername(user.username ?? '')
+    void request<SocialData>('/social').then(setSocial).catch(()=>setSocial(undefined))
+  }, [open,user])
 
   function choose(next: Mode) {
     setMode(next)
@@ -90,16 +96,10 @@ export function AuthDialog({ open, user, onClose, onUser }: Props) {
     setMessage('')
     try {
       if (mode === 'register') {
-        if (!config.firebase) throw new Error('Реєстрація ще налаштовується.')
-        const { auth, sdk } = await getFirebaseClient(config.firebase)
-        const credential = await sdk.createUserWithEmailAndPassword(auth, email.trim(), password)
-        try {
-          await request('/register', { idToken: await credential.user.getIdToken(true) })
-          await sdk.sendEmailVerification(credential.user, { url: `${location.origin}/?verified=1` })
-        } finally {
-          await sdk.signOut(auth).catch(() => {})
-        }
-        setMessage('Надіслали лист для підтвердження. Перевірте пошту та папку «Спам».')
+        const result = await request<{ verificationSent: boolean }>('/register', { email: email.trim(), password, username: username.trim() })
+        setMessage(result.verificationSent
+          ? 'Надіслали лист для підтвердження. Перевірте пошту та папку «Спам».'
+          : 'Акаунт створено, але лист не надіслано. Спробуйте увійти пізніше, щоб повторити надсилання.')
         setPassword('')
       } else {
         if (mode === 'admin') {
@@ -108,24 +108,10 @@ export function AuthDialog({ open, user, onClose, onUser }: Props) {
           setPassword('')
           setMessage('Ви увійшли як адміністратор.')
         } else {
-          if (!config.firebase) throw new Error('Вхід ще налаштовується.')
-          const { auth, sdk } = await getFirebaseClient(config.firebase)
-          const credential = await sdk.signInWithEmailAndPassword(auth, email.trim(), password)
-          try {
-            await sdk.reload(credential.user)
-            if (!credential.user.emailVerified) {
-              await sdk.sendEmailVerification(credential.user, { url: `${location.origin}/?verified=1` })
-              setMessage('Пошта ще не підтверджена. Ми повторно надіслали лист для підтвердження.')
-              setPassword('')
-              return
-            }
-            const result = await request<{ user: AuthUser }>('/login', { idToken: await credential.user.getIdToken(true) })
-            onUser(result.user)
-            setPassword('')
-            setMessage('Вхід виконано.')
-          } finally {
-            await sdk.signOut(auth).catch(() => {})
-          }
+          const result = await request<{ user: AuthUser }>('/login', { email: email.trim(), password })
+          onUser(result.user)
+          setPassword('')
+          setMessage('Вхід виконано.')
         }
       }
     } catch (failure) {
@@ -150,6 +136,53 @@ export function AuthDialog({ open, user, onClose, onUser }: Props) {
     }
   }
 
+  async function updateUsername(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(''); setFriendNote('')
+    try {
+      const result=await request<{user:AuthUser}>('/profile',{username:username.trim()},'PUT')
+      setUsername(result.user.username ?? ''); onUser(result.user); setFriendNote('Нікнейм збережено.')
+    } catch(failure) { setError(describeAuthError(failure)) }
+    finally { setBusy(false) }
+  }
+  async function reloadSocial() { setSocial(await request<SocialData>('/social')) }
+  async function addFriend(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault(); setBusy(true); setError(''); setFriendNote('')
+    try { await request('/friends/request',{username:friendName.trim()}); setFriendName(''); setFriendNote('Запит у друзі надіслано.'); await reloadSocial() }
+    catch(failure) { setError(describeAuthError(failure)) }
+    finally { setBusy(false) }
+  }
+  async function respondFriend(friendId:string,accept:boolean) {
+    setBusy(true); setError('')
+    try { await request('/friends/respond',{friendId,accept}); await reloadSocial() }
+    catch(failure) { setError(describeAuthError(failure)) }
+    finally { setBusy(false) }
+  }
+  async function removeFriend(friendId:string) {
+    setBusy(true); setError('')
+    try { await request(`/friends/${friendId}`,undefined,'DELETE'); await reloadSocial() }
+    catch(failure) { setError(describeAuthError(failure)) }
+    finally { setBusy(false) }
+  }
+  async function sendInvites() {
+    if (!roomCode) return
+    setBusy(true); setError(''); setFriendNote('')
+    try { const result=await request<{sent:number}>('/invites',{code:roomCode,game}); setFriendNote(result.sent?`Запрошення надіслано друзям (${result.sent}).`:'Додайте друзів, щоб запросити їх до гри.') ; await reloadSocial() }
+    catch(failure) { setError(describeAuthError(failure)) }
+    finally { setBusy(false) }
+  }
+  async function acceptInvite(id:string) {
+    setBusy(true); setError('')
+    try { const result=await request<{code:string;game:string;inviteId:string}>(`/invites/${id}/accept`,{}); onInvite?.(result); onClose() }
+    catch(failure) { setError(describeAuthError(failure)) }
+    finally { setBusy(false) }
+  }
+  async function declineInvite(id:string) {
+    setBusy(true); setError('')
+    try { await request(`/invites/${id}`,undefined,'DELETE'); await reloadSocial() }
+    catch(failure) { setError(describeAuthError(failure)) }
+    finally { setBusy(false) }
+  }
+
   return <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title" onClose={onClose}>
     <div className="auth-card">
       <header className="auth-header">
@@ -160,13 +193,37 @@ export function AuthDialog({ open, user, onClose, onUser }: Props) {
 
       {user ? <section className="auth-account">
         <div className="auth-account-icon">{user.role === 'admin' ? <ShieldCheck size={22}/> : <UserRound size={22}/>}</div>
-        <div className="auth-account-copy"><strong>{user.role === 'admin' ? 'Адміністратор' : 'Гравець'}</strong>
+        <div className="auth-account-copy"><strong>{user.username ? '@'+user.username : user.role === 'admin' ? 'Адміністратор' : 'Профіль без нікнейму'}</strong>
           <span>{user.email ?? user.username}</span></div>
         {user.role === 'admin' && <span className="auth-role">ADMIN</span>}
         {user.role === 'admin' && <div className="auth-admin-stats">
           <div><strong>{overview?.users ?? '—'}</strong><span>акаунтів</span></div>
           <div><strong>{overview?.verified ?? '—'}</strong><span>підтверджено</span></div>
         </div>}
+        {user.role==='user' && <>
+          <form className="auth-form auth-profile-form" onSubmit={event=>void updateUsername(event)}>
+            <label>Унікальний нікнейм
+              <input value={username || user.username || ''} onChange={event=>setUsername(event.target.value)} required minLength={3} maxLength={20}
+                pattern="[\p{L}\p{N}_-]{3,20}" title="3–20 літер, цифр, дефісів або підкреслень" autoComplete="nickname" placeholder="Наприклад, MistoFox" />
+            </label>
+            {!user.username && <small>Оберіть нікнейм, щоб грати в кімнатах лише для зареєстрованих.</small>}
+            <button className="auth-submit secondary" disabled={busy}><Check size={16}/> Зберегти нікнейм</button>
+          </form>
+          <div className="auth-stat-grid"><h3>Статистика</h3>
+            {social?.stats.length ? social.stats.map(item=><div key={item.game}><strong>{item.played}</strong><span>{modeLabels[item.game as keyof typeof modeLabels] ?? item.game}</span><small>Зіграно · Перемог {item.wins}</small></div>) : <p>Партії з акаунтом з’являться тут.</p>}
+          </div>
+          <section className="auth-social"><header><h3>Друзі</h3><span>{social?.friends.length ?? 0}</span>{roomCode && <button className="button secondary" type="button" disabled={busy || !social?.friends.length} onClick={()=>void sendInvites()}><Send size={15}/> Запросити до гри</button>}</header>
+            <form className="auth-friend-add" onSubmit={event=>void addFriend(event)}><input value={friendName} onChange={event=>setFriendName(event.target.value)} minLength={3} maxLength={20} required placeholder="Нікнейм гравця" aria-label="Нікнейм гравця"/><button className="button secondary" disabled={busy}><UserPlus size={16}/> Додати</button></form>
+            {social?.incoming.map(item=><div className="auth-social-row" key={item.id}><span><UserCheck size={15}/>@{item.username}</span><button type="button" onClick={()=>void respondFriend(item.id,true)} aria-label={'Прийняти '+item.username}><Check size={16}/></button><button type="button" onClick={()=>void respondFriend(item.id,false)} aria-label={'Відхилити '+item.username}><X size={16}/></button></div>)}
+            {social?.friends.map(item=><div className="auth-social-row" key={item.id}><span><UserRound size={15}/>@{item.username}</span><button type="button" onClick={()=>void removeFriend(item.id)} aria-label={'Видалити '+item.username}><Trash2 size={15}/></button></div>)}
+            {!!social?.outgoing.length && <small>Очікують відповіді: {social.outgoing.map(item=>'@'+item.username).join(', ')}</small>}
+          </section>
+          {!!social?.invites.length && <section className="auth-social"><header><h3>Запрошення</h3><span>{social.invites.length}</span></header>
+            {social.invites.map(item=><div className="auth-invite-row" key={item.id}><div><b>@{item.inviter} запрошує до гри</b><small>{item.game} · кімната {item.code}</small></div><button className="button primary" type="button" disabled={busy} onClick={()=>void acceptInvite(item.id)}>Приєднатися</button><button className="icon-button" type="button" disabled={busy} onClick={()=>void declineInvite(item.id)} aria-label="Відхилити запрошення"><X size={16}/></button></div>)}
+          </section>}
+          {friendNote && <p className="auth-feedback success" role="status"><Check size={16}/>{friendNote}</p>}
+          {error && <p className="auth-feedback error" role="alert"><CircleAlert size={16}/>{error}</p>}
+        </>}
         <button type="button" className="auth-submit secondary" disabled={busy} onClick={() => void logout()}><LogOut size={16}/> Вийти</button>
       </section> : <>
         <nav className="auth-tabs" aria-label="Варіант входу">
@@ -180,10 +237,16 @@ export function AuthDialog({ open, user, onClose, onUser }: Props) {
         <form className="auth-form" onSubmit={event => void submit(event)}>
           {mode === 'admin' ? <label>Логін адміністратора
             <input value={username} onChange={event => setUsername(event.target.value)} required minLength={3} maxLength={32} autoComplete="username" />
-          </label> : <label>Електронна пошта
+          </label> : <>
+          <label>Електронна пошта
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254}
               autoComplete={mode === 'register' ? 'email' : 'username'} placeholder="name@example.com" />
-          </label>}
+          </label>
+          {mode==='register' && <label>Унікальний нікнейм
+            <input value={username} onChange={event=>setUsername(event.target.value)} required minLength={3} maxLength={20} pattern="[\p{L}\p{N}_-]{3,20}"
+              autoComplete="nickname" placeholder="Наприклад, MistoFox" />
+            <small>3–20 літер, цифр, дефісів або підкреслень</small>
+          </label>}</>}
           <label>Пароль
             <input type="password" value={password} onChange={event => setPassword(event.target.value)} required
               minLength={mode === 'register' ? 10 : 1} maxLength={128} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
@@ -199,7 +262,7 @@ export function AuthDialog({ open, user, onClose, onUser }: Props) {
           </button>
         </form>
       </>}
-      <footer className="auth-footer"><ArrowLeft size={14}/> Грати можна й без акаунта</footer>
+      <footer className="auth-footer"><ArrowLeft size={14}/>{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Грати можна й без акаунта'}</footer>
     </div>
   </dialog>
 }

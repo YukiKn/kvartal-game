@@ -18,8 +18,8 @@
 .account-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-trigger.is-admin { color: #ffe1a0; border-color: #927546; }
 .auth-dialog {
-  width: min(440px, calc(100vw - 28px));
-  max-width: 440px;
+  width: min(620px, calc(100vw - 28px));
+  max-width: 620px;
   max-height: calc(100dvh - 28px);
   padding: 0;
   overflow: auto;
@@ -68,6 +68,32 @@
 .auth-admin-stats > div { display: grid; gap: 3px; padding: 12px; border: 1px solid var(--edge); border-radius: 10px; background: var(--surface-2); }
 .auth-admin-stats strong { font: 720 20px/1 var(--display); }
 .auth-admin-stats span { color: var(--muted); font-size: 11px; }
+.auth-profile-form { width:100%; padding:15px; border:1px solid var(--edge); border-radius:13px; background:var(--surface-2); }
+.auth-profile-form .auth-submit { margin-top:0; }
+.auth-stat-grid {width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.auth-stat-grid h3 {grid-column:1/-1;margin:0;font:700 15px var(--display)}
+.auth-stat-grid>div {display:grid;gap:3px;padding:12px;border:1px solid var(--edge);border-radius:10px;background:var(--surface-2)}
+.auth-stat-grid>div strong {font:750 21px/1 var(--display);font-variant-numeric:tabular-nums}
+.auth-stat-grid>div span {font-size:12px;font-weight:700;text-transform:capitalize}
+.auth-stat-grid>div small,.auth-stat-grid>p {color:var(--muted);font-size:11px}
+.auth-stat-grid>p {grid-column:1/-1;margin:0;padding:12px;border:1px dashed var(--edge);border-radius:9px}
+.auth-social {width:100%;display:grid;gap:7px;margin-top:4px}
+.auth-social>header {display:flex;align-items:center;gap:8px}
+.auth-social>header h3 {margin:0;font:700 15px var(--display)}
+.auth-social>header>span {padding:2px 7px;border-radius:20px;background:var(--surface-2);color:var(--muted);font-size:11px}
+.auth-social>header .button {margin-left:auto;min-height:34px;padding-inline:10px;font-size:11px}
+.auth-friend-add {display:grid;grid-template-columns:1fr auto;gap:7px}
+.auth-friend-add input {min-width:0;min-height:40px;padding:0 10px;border:1px solid var(--edge);border-radius:9px;color:var(--ink);background:var(--surface-2)}
+.auth-friend-add .button {min-height:40px;padding:0 11px;font-size:12px}
+.auth-social-row {display:flex;align-items:center;gap:8px;min-height:39px;padding:5px 8px;border:1px solid var(--edge);border-radius:9px;background:var(--surface-2)}
+.auth-social-row span {display:flex;align-items:center;gap:7px;flex:1;font-size:12px;font-weight:650}
+.auth-social-row button,.auth-invite-row>.icon-button {width:29px;height:29px;display:grid;place-items:center;border:1px solid var(--edge);border-radius:7px;background:transparent;color:var(--ink)}
+.auth-social-row button:hover,.auth-invite-row>.icon-button:hover {border-color:var(--gold);background:var(--highlight)}
+.auth-invite-row {display:flex;align-items:center;gap:8px;padding:10px;border:1px solid var(--edge);border-radius:10px;background:var(--surface-2)}
+.auth-invite-row>div {display:grid;gap:3px;flex:1;min-width:0}
+.auth-invite-row b {font-size:12px}
+.auth-invite-row small {color:var(--muted);font-size:11px}
+.auth-invite-row .button {min-height:34px;padding-inline:10px;font-size:11px}
 .auth-footer { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 20px; padding-top: 14px; border-top: 1px solid var(--edge); color: var(--muted); font-size: 11px; }
 @media (max-width: 760px) {
   .account-trigger { width: 40px; min-width: 40px; padding-inline: 0; }
@@ -76,6 +102,12 @@
 @media (max-width: 390px) {
   .auth-card { padding: 18px; }
   .auth-header h2 { font-size: 17px; }
+}
+@media(max-width:500px) {
+  .auth-stat-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .auth-invite-row {flex-wrap:wrap}
+  .auth-invite-row>div {flex-basis:calc(100% - 42px)}
+  .auth-invite-row .button {flex:1}
 }
 
 [data-theme="light"] .account-trigger { border-color: #d5d8cf; background: #f7f8f2; color: #24332d; }

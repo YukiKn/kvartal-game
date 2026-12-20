@@ -40,13 +40,19 @@ class MemoryAuthDatabase implements AuthDatabase {
 
   async query(sql: string, values: any[] = []) {
     const text = sql.replace(/\s+/g, ' ').trim()
-    if (text.startsWith('INSERT INTO kvartal_auth_users (id, email, password_hash, role, email_verified_at)')) {
-      const [id, email, verified] = values
+    if (text.startsWith('SELECT id FROM kvartal_auth_users WHERE lower(username)')) {
+      const user=[...this.users.values()].find(item=>item.username?.toLowerCase()===String(values[0]).toLowerCase() && item.id!==values[1])
+      return { rows: user ? [{id:user.id}] : [] }
+    }
+    if (text.startsWith('INSERT INTO kvartal_auth_users (id, email, username, password_hash, role, email_verified_at)')) {
+      const [id, email, username, _password, _role, verified] = values
       const previous = this.users.get(id)
       const previousEmail = this.usersByEmail.get(email)
-      if ((previousEmail && previousEmail.id !== id) || (previous && previous.role !== 'user')) return { rows: [] }
+      if ((previousEmail && previousEmail.id !== id) || (previous && previous.role !== 'user') ||
+        [...this.users.values()].some(item=>item.id!==id && item.username?.toLowerCase()===String(username).toLowerCase())) return { rows: [] }
       const user = previous ?? { id, email, username: null, password_hash: null, role: 'user', email_verified_at: null }
       user.email = email
+      user.username = user.username ?? username
       if (verified) user.email_verified_at = user.email_verified_at ?? new Date()
       this.users.set(id, user)
       this.usersByEmail.set(email, user)
@@ -86,6 +92,7 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
   const firebaseTokens = new Map<string, { uid: string; email: string; emailVerified: boolean }>([
     ['pending'.repeat(20), { uid: 'firebase-user-1', email: 'Player@Example.com', emailVerified: false }],
   ])
+  const firebaseCalls: Array<{ method: string; body: Record<string, unknown> }> = []
   const app = express()
   app.use(express.json())
   app.use('/api/auth', createAuthRouter({
@@ -95,6 +102,14 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
       const identity = firebaseTokens.get(token)
       if (!identity) throw new Error('invalid test token')
       return identity
+    },
+    firebaseRequest: async (method, body) => {
+      firebaseCalls.push({ method, body })
+      if (method === 'signUp') return { localId: 'firebase-user-1', email: 'Player@Example.com', idToken: 'pending'.repeat(20) }
+      if (method === 'signInWithPassword') return { localId: 'firebase-user-1', idToken: 'pending'.repeat(20) }
+      if (method === 'sendOobCode') return { email: 'Player@Example.com' }
+      if (method === 'delete') return {}
+      throw new Error(`Unexpected Firebase action ${method}`)
     }, secureCookies: true,
   }))
   const server = createServer(app)
@@ -110,16 +125,18 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
   const config = await fetch(`${base}/config`)
   const configBody = await config.json() as any
   assert.equal(configBody.registrationEnabled, true)
-  assert.equal(configBody.firebase.projectId, 'test-project')
+  assert.equal('firebase' in configBody, false)
 
   const pendingToken = 'pending'.repeat(20)
-  const registration = await post('/register', { idToken: pendingToken })
+  const registration = await post('/register', { email:'Player@Example.com', password:'Strong password 42', username:'PlayerOne' })
   assert.equal(registration.status, 200)
+  assert.equal((await registration.json() as any).verificationSent, true)
   assert.equal(db.usersByEmail.get('player@example.com')?.id, 'firebase-user-1')
-  const beforeVerify = await post('/login', { idToken: pendingToken })
+  const beforeVerify = await post('/login', { email:'Player@Example.com', password:'Strong password 42' })
   assert.equal(beforeVerify.status, 403)
+  assert.ok(firebaseCalls.some(call => call.method === 'sendOobCode'))
   firebaseTokens.set(pendingToken, { uid: 'firebase-user-1', email: 'player@example.com', emailVerified: true })
-  const login = await post('/login', { idToken: pendingToken })
+  const login = await post('/login', { email:'Player@Example.com', password:'Strong password 42' })
   assert.equal(login.status, 200)
   const cookie = login.headers.get('set-cookie')
   assert.match(cookie ?? '', /HttpOnly/)
@@ -129,7 +146,29 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
   assert.ok(token)
 
   const me = await fetch(`${base}/me`, { headers: { Cookie: `kvartal_auth=${token}` } })
-  assert.deepEqual(await me.json(), { user: { id: 'firebase-user-1', email: 'player@example.com', username: null, role: 'user' } })
-  const blocked = await post('/login', { idToken: pendingToken }, 'https://attacker.example')
+  assert.deepEqual(await me.json(), { user: { id: 'firebase-user-1', email: 'player@example.com', username: 'PlayerOne', role: 'user' } })
+  const blocked = await post('/login', { email:'Player@Example.com', password:'Strong password 42' }, 'https://attacker.example')
   assert.equal(blocked.status, 403)
+})
+
+test('помилка мережі Firebase показується як тимчасова помилка сервісу', async t => {
+  const db = new MemoryAuthDatabase()
+  const app = express()
+  app.use(express.json())
+  app.use('/api/auth', createAuthRouter({
+    db, ready: () => true, firebaseApiKey: 'public-test-key', firebaseProjectId: 'test-project',
+    verifyFirebaseIdToken: async () => ({ uid: 'firebase-user-1', email: 'test@example.com', emailVerified: false }),
+    firebaseRequest: async () => { throw Object.assign(new Error('offline'), { code: 'NETWORK_ERROR' }) },
+  }))
+  const server = createServer(app)
+  await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
+  t.after(() => new Promise<void>(resolve => server.close(() => resolve())))
+  const address = server.address()
+  assert.ok(address && typeof address === 'object')
+  const response = await fetch(`http://127.0.0.1:${address.port}/api/auth/register`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: `http://127.0.0.1:${address.port}` },
+    body: JSON.stringify({ email:'test@example.com', password:'Strong password 42', username:'PlayerOne' }),
+  })
+  assert.equal(response.status, 503)
+  assert.match((await response.json() as any).error, /тимчасово недоступний/)
 })

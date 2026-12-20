@@ -8,6 +8,7 @@ import { applyCardAction, bestPoker, blackjackValue, cardView } from '../server/
 import { pokerAction, pokerTick, pokerView, blackjackAction, blackjackView, blackjackTick } from '../server/poker.ts'
 import { createRoom, playerFor } from '../server/game.ts'
 import type { PlayingCard } from '../shared/protocol.ts'
+import { defaultArcadeRules } from '../shared/protocol.ts'
 
 const c = (rank: number, suit: PlayingCard['suit']): PlayingCard => ({ rank, suit })
 test('організатор видає валюту, а гравець не може видати її собі чи поставити понад баланс', () => {
@@ -141,8 +142,9 @@ test('підказки враховують лише власні карти т�
   assert.equal(possibleRanks([...mine,c(4,'♣'),c(7,'♦')]).size,0)
 })
 
-function startDurak(n:number) {
+function startDurak(n:number, arcadeRules:Partial<typeof defaultArcadeRules>={}) {
   const {room,ids,online}=setup(n)
+  room.arcadeRules={...defaultArcadeRules,...arcadeRules}
   durakAction(room,ids[0],{type:'sit',buy:10},online,0)
   assert.throws(()=>durakAction(room,ids[0],{type:'deal'},online,0))
   assert.throws(()=>durakAction(room,ids[1],{type:'sit',buy:15},online,0))
@@ -153,6 +155,32 @@ function startDurak(n:number) {
     {type,revision:h.revision,index}:{type,revision:h.revision},online,1)
   return {room,ids,online,h,act}
 }
+test('дурень · вибір колоди, перевідний режим і викриття шулера',()=>{
+  const {room,h,ids,online}=startDurak(3,{durakDeck:24,durakMode:'transfer',durakCheaters:true})
+  assert.equal(h.deckSize,24)
+  assert.equal(h.deck.length,6)
+  h.attacker=0;h.defender=1;h.turn=1;h.limit=6
+  h.piles=[[c(7,'♠')]]
+  h.seats[0].hand=[c(10,'♣')]
+  h.seats[1].hand=[c(7,'♥'),c(12,'♣')]
+  h.seats[2].hand=[c(8,'♦'),c(9,'♦'),c(10,'♦')]
+  durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1)
+  assert.equal(h.attacker,1)
+  assert.equal(h.defender,2)
+  assert.equal(h.turn,2)
+  assert.equal(h.piles.length,2)
+
+  h.turn=0;h.attacker=0;h.defender=1;h.piles=[[c(6,'♠')]];h.limit=6
+  h.seats[0].hand=[c(14,'♥'),c(13,'♣')]
+  const invalid=h.seats[0].hand[0]
+  durakAction(room,ids[0],{type:'cheat',revision:h.revision,index:0},online,2)
+  assert.equal(h.pendingCheat?.by,ids[0])
+  assert.equal(durakView(room,ids[2])!.hand!.pendingCheat?.by,ids[0])
+  durakAction(room,ids[2],{type:'challenge',revision:h.revision},online,3)
+  assert.ok(h.cheatBlocked?.includes(ids[0]))
+  assert.ok(h.seats[0].hand.includes(invalid))
+  assert.throws(()=>durakAction(room,ids[0],{type:'cheat',revision:h.revision,index:0},online,4),/викрили/)
+})
 test('дурень утрьох · підкидання, приватні руки, відбій і таймер',()=>{
   const {room,ids,h,online,act}=startDurak(3)
   const a=h.attacker, d=h.defender, third=(d+1)%3

@@ -8,10 +8,23 @@ export const defaultRules: Rules = {
   startCash: 1500, salary: 200, turnSeconds: 90, auctionSeconds: 25,
   auctions: true, parkPot: false, evenBuilding: true, roulette: true,
 }
+export type ArcadeRules = {
+  durakDeck: 24 | 36 | 52
+  durakMode: 'throw-in' | 'transfer'
+  durakCheaters: boolean
+  pokerBlind: 1 | 2 | 5
+  blackjackDecks: 1 | 4 | 6
+  minerDefaultMines: 1 | 3 | 5
+}
+export const defaultArcadeRules: ArcadeRules = {
+  durakDeck: 36, durakMode: 'throw-in', durakCheaters: false,
+  pokerBlind: 1, blackjackDecks: 1, minerDefaultMines: 3,
+}
 
 export type Player = {
   id: string; name: string; color: number; token: TokenId; ready: boolean; position: number
   cash: number; jailed: boolean; jailAttempts: number; passes: number[]; bankrupt: boolean; estateFees: number; withdrawn?: boolean
+  accountId?: string | null
 }
 export type Phase = 'roll' | 'draw' | 'roulette' | 'buy' | 'manage' | 'auction' | 'debt'
 export type Deck = 0 | 1
@@ -29,7 +42,7 @@ export type Entry = { id: number; at: number; text: string; kind: 'game' | 'mone
 export type Message = { id: number; at: number; name: string; color: number | null; text: string }
 export type RoomState = {
   code: string; host: string; rules: Rules; status: 'lobby' | 'playing' | 'finished'
-  listed?: boolean
+  listed?: boolean; registeredOnly?: boolean; passwordHash?: string; arcadeRules?: ArcadeRules
   players: Player[]; turn: number; round: number; turnNumber?: number; phase: Phase; deadline: number | null
   dice: [number, number] | null; roller: string | null; rollNumber: number; doubles: number; extra: boolean
   assets: Record<number, Asset>; auction: Auction | null; debt: Debt | null
@@ -53,12 +66,16 @@ export type LobbyInfo = {
   modes: GameMode[]
   seats: number
   playing: boolean
+  passwordProtected?: boolean
+  registeredOnly?: boolean
 }
 export type DurakSeat = {id:string; name:string; hand:PlayingCard[]; payout:number}
 export type DurakHand = {
   seats:DurakSeat[]; deck:PlayingCard[]; trump:PlayingCard['suit']; piles:PlayingCard[][]
   discard:PlayingCard[]; attacker:number; defender:number; turn:number; limit:number
   taking:boolean; passed:number[]; positions?:string[]; revision:string; deadline:number|null; message:string; bet:number
+  mode?: 'throw-in' | 'transfer'; deckSize?: 24 | 36 | 52; cheaters?: boolean
+  cheatUses?: Record<string, number>; cheatBlocked?: string[]; pendingCheat?: {by:string; until:number; card:PlayingCard; defending:boolean}
 }
 export type DurakTable = {waiting:PokerTable['waiting'];hand?:DurakHand}
 export type DurakView = {
@@ -87,10 +104,11 @@ export type CardGameState = {
 export type CardGameView = Omit<CardGameState, 'miner'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}
 }
-export type PublicRoom = Omit<RoomState, 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak'> & {
+export type PublicRoom = Omit<RoomState, 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak' | 'passwordHash'> & {
   players: (Omit<Player, 'passes'> & { passes: number; online: boolean; modes: GameMode[] })[]
   deckCounts: [number, number]
   spectators: number; viewers:{name:string; mode:GameMode}[]
+  passwordProtected: boolean
 }
 export type Session = { code: string; token: string; playerId: string | null }
 export type Snapshot = { durak?:DurakView; blackjack?: PokerView; poker?: PokerView; room: PublicRoom; you: string | null; serverTime: number; cardGame?: CardGameView; balances?: Record<string, number> }

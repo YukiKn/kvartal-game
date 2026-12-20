@@ -111,3 +111,45 @@
   .preview .jewel-art { width:82%; margin:9px auto 0; }
   .felt.preview::before,.felt.preview::after { border-radius:14px; }
 }
+
+.durak-self,.holdem .my-seat {width:min(100%,760px);position:relative;padding:20px 16px 15px;margin:10px auto 0;border-radius:24px 24px 9px 9px;
+  background:linear-gradient(180deg,#0b1e2d00,#071b2ad1 68%),linear-gradient(180deg,#f3d29833,#d8a76a22);border:1px solid #f5d79c55;box-shadow:0 -8px 30px #0617244f,inset 0 1px #fff2;}
+.durak-self:before,.holdem .my-seat:before {content:"";position:absolute;inset:0 9% auto;height:1px;background:linear-gradient(90deg,transparent,#ffe3aeaa,transparent)}
+.durak-self>small {color:#ffebc9;font-weight:680;letter-spacing:.01em}
+.hand-layout-picker {display:flex;align-items:center;gap:7px;color:#ffe5ba;font-size:12px;font-weight:650}
+.hand-layout-picker select {width:auto;min-height:30px;padding:3px 27px 3px 9px;border:1px solid #eed49a66;border-radius:8px;color:#fff4dd;background:#0c2635;font:600 12px var(--display)}
+.hand-layout-fan {gap:0;align-items:end;min-height:calc(var(--w)*1.38);padding:12px 10px 0}
+.hand-layout-fan>* {transform-origin:50% 115%;margin:0 calc(var(--w)*-.035)}
+.hand-layout-fan>*:nth-child(1) {transform:rotate(-19deg) translateY(14px)}
+.hand-layout-fan>*:nth-child(2) {transform:rotate(-13deg) translateY(7px)}
+.hand-layout-fan>*:nth-child(3) {transform:rotate(-7deg) translateY(2px)}
+.hand-layout-fan>*:nth-child(4) {transform:rotate(-2deg)}
+.hand-layout-fan>*:nth-child(5) {transform:rotate(4deg)}
+.hand-layout-fan>*:nth-child(6) {transform:rotate(10deg) translateY(4px)}
+.hand-layout-fan>*:nth-child(7) {transform:rotate(16deg) translateY(10px)}
+.hand-layout-fan>*:nth-child(8) {transform:rotate(21deg) translateY(17px)}
+.hand-layout-compact {gap:0;flex-wrap:nowrap;padding:4px 8px 9px;overflow-x:auto;max-width:100%}
+.hand-layout-compact>*+* {margin-left:calc(var(--w)*-.23)}
+.durak-self .playable.hand-layout-fan {gap:0;flex-wrap:nowrap;max-width:100%;overflow-x:auto;padding:10px 12px 14px}
+.durak-self .playable.hand-layout-fan button {flex:none;margin:0 calc(var(--w)*-.055);transform-origin:50% 118%}
+.durak-self .playable.hand-layout-fan button:nth-child(1) {transform:rotate(-19deg) translateY(13px)}
+.durak-self .playable.hand-layout-fan button:nth-child(2) {transform:rotate(-13deg) translateY(7px)}
+.durak-self .playable.hand-layout-fan button:nth-child(3) {transform:rotate(-7deg) translateY(2px)}
+.durak-self .playable.hand-layout-fan button:nth-child(4) {transform:rotate(-2deg)}
+.durak-self .playable.hand-layout-fan button:nth-child(5) {transform:rotate(4deg)}
+.durak-self .playable.hand-layout-fan button:nth-child(6) {transform:rotate(10deg) translateY(4px)}
+.durak-self .playable.hand-layout-fan button:nth-child(7) {transform:rotate(16deg) translateY(10px)}
+.durak-self .playable.hand-layout-fan button:nth-child(8) {transform:rotate(21deg) translateY(17px)}
+.durak-self .playable.hand-layout-fan button:enabled:hover,.durak-self .playable.hand-layout-fan button:focus-visible {transform:translateY(-9px) scale(1.06);z-index:4}
+.durak-self .playable button.cheat-option:enabled .pc {outline:2px dashed #ffbd74;outline-offset:2px;filter:saturate(.75)}
+.cheat-challenge {display:grid;justify-items:center;gap:5px;padding:12px 16px;border:1px solid #d98762;border-radius:12px;background:#4b2524;color:#fff1df;text-align:center}
+.cheat-challenge span {font-size:13px;opacity:.84}
+.arcade-rule-form {display:grid;gap:16px}
+.arcade-rule-form section {display:grid;gap:11px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel-soft)}
+.arcade-rule-form h3 {margin:0;font:700 17px var(--display)}
+.arcade-rule-form label:not(.check-line) {display:grid;gap:6px;font-size:13px;font-weight:650}
+.arcade-rule-form select {min-height:40px;padding:7px 10px;border:1px solid var(--line-strong);border-radius:9px;color:var(--ink);background:var(--panel);font:inherit}
+.arcade-rule-form fieldset {display:flex;flex-wrap:wrap;gap:12px;border:1px solid var(--line);border-radius:9px;padding:10px}
+.arcade-rule-form fieldset label,.arcade-rule-form .check-line {display:flex;align-items:center;gap:7px;font-size:13px}
+.arcade-rule-form small {color:var(--muted);line-height:1.45}
+.arcade-rule-form>button {justify-self:start}

@@ -20,7 +20,7 @@ import { lastSession, roomFromUrl, savedSession, spectatorFromUrl, useConnection
 import { useFieldScreen } from './useFieldScreen.ts'
 import { Invite } from './Invite.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
-import { Arcade, ArcadeRules, ModeTabs, Preview } from './Arcade.tsx'
+import { Arcade, ArcadeRules, ArcadeRulesForm, ModeTabs, Preview } from './Arcade.tsx'
 import type { Mode, CardAct } from './Arcade.tsx'
 import { AuthDialog } from './AuthDialog.tsx'
 import type { AuthUser } from './AuthDialog.tsx'
@@ -155,7 +155,7 @@ export default function App() {
   useEffect(() => {
     let active = true
     void fetch('/api/auth/me').then(response => response.ok ? response.json() : { user: null })
-      .then(result => { if (active) setAuthUser(result.user ?? null) }).catch(() => {})
+      .then(result => { if (active) { setAuthUser(result.user ?? null); if(result.user?.username) changeProfile({...profile,name:result.user.username}); if(result.user) connection.refreshAuth() } }).catch(() => {})
     return () => { active = false }
   }, [])
   const room = snapshot?.room
@@ -168,6 +168,11 @@ export default function App() {
   const [entryChoice, setMode] = useState<'create' | 'join' | 'browse' | undefined>(roomFromUrl() ? 'join' : 'browse')
   const mode = entryChoice ?? 'create'
   const [listed, setListed] = useState(true)
+  const [passwordEnabled,setPasswordEnabled]=useState(false)
+  const [roomPassword,setRoomPassword]=useState('')
+  const [registeredOnly,setRegisteredOnly]=useState(false)
+  const [inviteId,setInviteId]=useState<string>()
+  const [fromList,setFromList]=useState(false)
   const [gameMode, setGameMode] = useState<Mode>(()=> {
     const id = new URLSearchParams(location.search).get('game')
     return id==='poker' || id==='blackjack' || id==='miner' || id==='durak' ? id : 'board'
@@ -266,6 +271,11 @@ export default function App() {
     setProfile(next)
     localStorage.setItem('kvartal-profile', JSON.stringify(next))
   }
+  function handleAuthUser(user:AuthUser|null) {
+    setAuthUser(user)
+    if(user?.username) changeProfile({...profile,name:user.username})
+    connection.refreshAuth()
+  }
   function show(next: Panel) {
     setCell(undefined)
     setError('')
@@ -305,6 +315,13 @@ export default function App() {
   const act: Act = action => run(() => connection.rpc('action', action))
   const cardAct: CardAct = action => run(() => connection.rpc('cardAction', action))
   async function enterLobby(lobby: LobbyInfo, target: Mode, watch: boolean) {
+    if (lobby.passwordProtected) {
+      setCode(lobby.code); setMode('join'); setSpectator(watch); setFromList(true); setGameMode(target)
+      if(lobby.registeredOnly && !authUser) { setError('Спершу увійдіть або зареєструйтеся, щоб приєднатися.'); setAuthOpen(true); return }
+      setError('Введіть пароль цієї кімнати, щоб приєднатися.')
+      return
+    }
+    if(lobby.registeredOnly && !authUser) { setCode(lobby.code);setMode('join');setFromList(true);setGameMode(target);setError('Для цієї кімнати потрібен зареєстрований акаунт.');setAuthOpen(true);return }
     if (!profile.name.trim()) {
       formName.current?.querySelector<HTMLInputElement>('[autocomplete="nickname"]')?.focus()
       setError('Введіть своє ім’я.')
@@ -319,6 +336,7 @@ export default function App() {
   }
   async function submit() {
     if (mode === 'browse') return
+    if(mode==='create' && registeredOnly && !authUser) { setError('Увійдіть або зареєструйтеся, щоб створити кімнату лише для акаунтів.');setAuthOpen(true);return false }
     const session = mode === 'join' ? savedSession(code, spectator) : undefined
     if (session) return run(() => connection.resume(session))
     if (!profile.name.trim()) {
@@ -326,9 +344,17 @@ export default function App() {
       setError('Введіть своє ім’я.')
       return false
     }
-    const data = { ...entryProfile, name: profile.name.trim() }
-    return run(() => mode === 'create' ? connection.attach('create', { ...data, listed })
-      : connection.attach('join', { code, profile: data, spectator }))
+    const data = { ...entryProfile, name: (authUser?.username ?? profile.name).trim() }
+    return run(() => mode === 'create' ? connection.attach('create', { ...data, listed, registeredOnly,
+      password: passwordEnabled ? roomPassword : undefined })
+      : connection.attach('join', { code, profile: data, spectator, fromList, password: roomPassword || undefined, inviteId }))
+  }
+  async function receiveInvite(invite:{code:string;game:string;inviteId:string}) {
+    const next=invite.game as Mode
+    setMode('join'); setCode(invite.code); setInviteId(invite.inviteId); setFromList(false); setSpectator(false); setGameMode(next)
+    if (!authUser?.username) { setAuthOpen(true); setError('Додайте нікнейм до профілю, щоб приєднатися.'); return }
+    const payload={code:invite.code,profile:{...profile,name:authUser.username},spectator:false,inviteId:invite.inviteId}
+    if(await run(()=>connection.attach('join',payload))) setError('')
   }
   async function copy(text: string) {
     try { await copyText(text); setError(''); setNotice('Скопійовано'); return true }
@@ -357,7 +383,8 @@ export default function App() {
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
-    <AuthDialog open={authOpen} user={authUser} onClose={() => setAuthOpen(false)} onUser={setAuthUser} />
+    <AuthDialog open={authOpen} user={authUser} onClose={() => setAuthOpen(false)} onUser={handleAuthUser}
+      roomCode={room?.status==='finished'?undefined:room?.code} game={gameMode} registeredOnly={room?.registeredOnly} onInvite={invite=>void receiveInvite(invite)} />
     <header className={`topbar${room ? ' play-topbar' : ''}`}><div className="topbar-inner">
       <button type="button" className="brand" onClick={() => room && show('exit')} title={room ? 'До головного меню' : 'Квартал'}>
         <span className="brand-mark"><TramFront size={25} strokeWidth={2.2} /></span>
@@ -373,9 +400,9 @@ export default function App() {
           <Link2 size={17}/><span>Підказка хосту</span>
         </button>}
         <button type="button" className={`account-trigger${authUser?.role === 'admin' ? ' is-admin' : ''}`} onClick={() => setAuthOpen(true)}
-          aria-label={authUser ? `Акаунт ${authUser.email ?? authUser.username}` : 'Увійти або зареєструватися'}
-          title={authUser ? authUser.role === 'admin' ? 'Панель адміністратора' : authUser.email ?? 'Обліковий запис' : 'Увійти або зареєструватися'}>
-          {authUser?.role === 'admin' ? <ShieldCheck size={17}/> : <UserRound size={17}/>}<span>{authUser ? authUser.role === 'admin' ? 'Адмін' : authUser.email : 'Увійти'}</span>
+          aria-label={authUser ? `Акаунт ${authUser.username ?? authUser.email}` : 'Увійти або зареєструватися'}
+          title={authUser ? authUser.role === 'admin' ? 'Панель адміністратора' : authUser.username ?? authUser.email ?? 'Обліковий запис' : 'Увійти або зареєструватися'}>
+          {authUser?.role === 'admin' ? <ShieldCheck size={17}/> : <UserRound size={17}/>}<span>{authUser ? authUser.role === 'admin' ? 'Адмін' : authUser.username ?? authUser.email : 'Увійти'}</span>
         </button>
         <ThemePicker />
         <button type="button" className="icon-button sound-toggle" aria-label={sounds.enabled ? 'Вимкнути звуки' : 'Увімкнути звуки'}
@@ -403,7 +430,7 @@ export default function App() {
       {room && gameMode !== 'board' ?
         <Arcade key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances}
           durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
-          pending={inactive} act={cardAct} invite={()=>show('invite')} error={error} clear={()=>setError('')}/> :
+          pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/> :
       <div className="layout">
         <div className={`table-column${room ? ' in-room' : ''}`}>
           {gameMode !== 'board' ? <Preview mode={gameMode} help={()=>show('help')}/> : <GameBoard key={room?.code} room={room} you={you} ownerFocus={ownerFocus} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => {
@@ -447,12 +474,15 @@ export default function App() {
               <form ref={formName} onSubmit={event => { event.preventDefault(); void submit() }}>
                 {mode === 'join' && <label className="field">Код кімнати<input placeholder="Наприклад, K7M4Q" maxLength={5}
                   autoComplete="off" value={code} required pattern="[A-Z0-9]{5}"
-                  onChange={event => setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))} /></label>}
-                <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || (mode === 'join' && !spectator)} />
-                {mode === 'create' && <label className="check-line listing-choice">
-                  <input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />
-                  Показувати в списку лобі
-                </label>}
+                  onChange={event => {setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));setFromList(false);setInviteId(undefined)}} /></label>}
+                {mode !== 'browse' && <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || (mode === 'join' && !spectator)} readOnlyName={!!authUser?.username} />}
+                {mode === 'create' && <>
+                  <label className="check-line listing-choice"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />Показувати в списку лобі</label>
+                  <label className="check-line listing-choice"><input type="checkbox" checked={passwordEnabled} onChange={event => setPasswordEnabled(event.target.checked)} /><LockKeyhole size={15}/> Захистити кімнату паролем</label>
+                  {passwordEnabled && <label className="field">Пароль кімнати<input type="password" value={roomPassword} onChange={event=>setRoomPassword(event.target.value)} required minLength={4} maxLength={72} autoComplete="new-password" placeholder="Щонайменше 4 символи"/></label>}
+                  <label className="check-line listing-choice"><input type="checkbox" checked={registeredOnly} onChange={event => setRegisteredOnly(event.target.checked)} /><ShieldCheck size={15}/> Лише для зареєстрованих гравців</label>
+                </>}
+                {mode === 'join' && <label className="field">Пароль кімнати<input type="password" value={roomPassword} onChange={event=>setRoomPassword(event.target.value)} maxLength={72} autoComplete="current-password" placeholder="Якщо кімната захищена" /></label>}
                 {mode === 'join' && <label className="check-line"><input type="checkbox" checked={spectator}
                   onChange={event => setSpectator(event.target.checked)} /><Eye size={15} /> Увійти як глядач</label>}
                 {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
@@ -501,8 +531,11 @@ export default function App() {
       {panel === 'victory' && room && <VictorySummary room={room} />}
       {(panel === 'roulette' || panel === 'casino') && room && <Roulette room={room} you={you} act={act} inactive={inactive} />}
       {panel === 'card' && room && <CardDetail room={room} />}
-      {panel === 'help' && (gameMode === 'board' ? <RulesContent rules={room?.rules} /> : <ArcadeRules mode={gameMode}/>)}
-      {panel === 'rules' && room && <RulesForm rules={room.rules} save={async rules => {
+      {panel === 'help' && (gameMode === 'board' ? <RulesContent rules={room?.rules} /> : <ArcadeRules mode={gameMode} settings={room?.arcadeRules}/>)}
+      {panel === 'rules' && room && gameMode!=='board' && <ArcadeRulesForm rules={room.arcadeRules} save={async rules=>{
+        try { await rpc('arcadeRules',rules); close(); setError(''); return true } catch(failure) { setError((failure as Error).message); return false }
+      }} />}
+      {panel === 'rules' && room && gameMode==='board' && <RulesForm rules={room.rules} save={async rules => {
         const ok = await act({ type: 'rules', rules })
         if (ok) close()
         return ok

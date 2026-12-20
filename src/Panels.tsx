@@ -26,12 +26,12 @@ export const initialProfile: Profile = (() => {
 export type Act = (action: Action) => Promise<boolean>
 type Member = PublicRoom['players'][number]
 
-export function ProfileFields({ profile, change, used = [], showToken = true }: {
-  profile: Profile; change: (profile: Profile) => void; used?: number[]; showToken?: boolean
+export function ProfileFields({ profile, change, used = [], showToken = true, readOnlyName = false }: {
+  profile: Profile; change: (profile: Profile) => void; used?: number[]; showToken?: boolean; readOnlyName?: boolean
 }) {
   const colorNames = ['Бурштиновий', 'Зелений', 'Синій', 'Червоний', 'Фіолетовий', 'Бірюзовий']
   return <>
-    <label className="field">Ваше ім’я<input autoComplete="nickname" placeholder="Введіть ім’я" maxLength={24} value={profile.name}
+    <label className="field">Ваше ім’я<input autoComplete="nickname" placeholder="Введіть ім’я" maxLength={24} value={profile.name} readOnly={readOnlyName}
       onChange={event => change({ ...profile, name: event.target.value })} /></label>
     {showToken && <div className="field color-field">Колір фішки
       <div className="swatches" aria-label="Колір фішки">

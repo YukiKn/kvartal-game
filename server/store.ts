@@ -1,6 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { mortgageDurationTurns } from '../shared/board.ts'
 import { tokenIds } from '../shared/city.ts'
+import { defaultArcadeRules } from '../shared/protocol.ts'
 import type { Entry, Message, RoomState } from '../shared/protocol.ts'
 
 export function openStore(path: string) {
@@ -19,7 +20,8 @@ export function openStore(path: string) {
       hash TEXT PRIMARY KEY,
       code TEXT NOT NULL REFERENCES rooms(code),
       player TEXT,
-      name TEXT NOT NULL
+      name TEXT NOT NULL,
+      account_id TEXT
     );
     CREATE TABLE IF NOT EXISTS history (
       code TEXT NOT NULL REFERENCES rooms(code),
@@ -30,13 +32,15 @@ export function openStore(path: string) {
     );
     CREATE INDEX IF NOT EXISTS history_channel ON history(code, channel, id);
   `)
+  const sessionColumns = db.prepare('PRAGMA table_info(sessions)').all() as { name: string }[]
+  if (!sessionColumns.some(column => column.name === 'account_id')) db.exec('ALTER TABLE sessions ADD COLUMN account_id TEXT')
   const getRoom = db.prepare('SELECT state FROM rooms WHERE code = ?')
   const setRoom = db.prepare(`INSERT INTO rooms VALUES (?, ?, ?)
     ON CONFLICT(code) DO UPDATE SET state = excluded.state, deadline = excluded.deadline`)
   const append = db.prepare('INSERT INTO history VALUES (?, ?, ?, ?)')
   const read = db.prepare('SELECT payload FROM history WHERE code = ? AND channel = ? AND id < ? ORDER BY id DESC LIMIT ?')
-  const getSession = db.prepare('SELECT code, player, name FROM sessions WHERE hash = ?')
-  const sessionInsert = db.prepare('INSERT INTO sessions VALUES (?, ?, ?, ?)')
+  const getSession = db.prepare('SELECT code, player, name, account_id AS accountId FROM sessions WHERE hash = ?')
+  const sessionInsert = db.prepare('INSERT INTO sessions (hash,code,player,name,account_id) VALUES (?,?,?,?,?)')
   const sessionDelete = db.prepare('DELETE FROM sessions WHERE hash = ?')
   const removePlayer = db.prepare('DELETE FROM sessions WHERE code = ? AND player = ?')
   const due = db.prepare('SELECT code FROM rooms WHERE deadline <= ?')
@@ -68,6 +72,8 @@ export function openStore(path: string) {
         delete previous.poker
       }
       room.turnNumber ??= room.status === 'playing' ? 1 : 0
+      room.arcadeRules ??= { ...defaultArcadeRules }
+      room.registeredOnly ??= false
       room.rules.roulette ??= true
       room.roulette ??= null
       room.rouletteUsed ??= false
@@ -98,8 +104,11 @@ export function openStore(path: string) {
       return read.all(code, channel, before, limit).reverse()
         .map(row => JSON.parse(String(row.payload)) as (C extends 'log' ? Entry : Message))
     },
-    session: (hash: string) => getSession.get(hash) as { code: string; player: string | null; name: string } | undefined,
-    addSession: (hash: string, code: string, player: string | null, name: string) => sessionInsert.run(hash, code, player, name),
+    session: (hash: string) => getSession.get(hash) as { code: string; player: string | null; name: string; accountId: string | null } | undefined,
+    addSession: (hash: string, code: string, player: string | null, name: string, accountId: string | null = null) => sessionInsert.run(hash, code, player, name, accountId),
+    nameTaken: (name: string, accountId: string | null = null, code?:string) => Boolean(accountId
+      ? db.prepare('SELECT 1 FROM sessions WHERE lower(name) = lower(?) AND account_id IS NOT NULL AND account_id <> ? LIMIT 1').get(name.trim(), accountId)
+      : code ? db.prepare('SELECT 1 FROM sessions WHERE lower(name) = lower(?) AND code=? LIMIT 1').get(name.trim(),code) : false),
     removePlayerSession: (code: string, player: string) => removePlayer.run(code, player),
     removeSession: (hash: string) => sessionDelete.run(hash),
     due: (now: number) => due.all(now).map(row => String(row.code)),

@@ -1,4 +1,4 @@
-import { ArrowRight, Eye, History, Search, Users, X } from 'lucide-react'
+import { ArrowRight, Eye, History, Search, Users, X, LockKeyhole, ShieldCheck } from 'lucide-react'
 import type { GameMode, LobbyInfo, Session } from '../shared/protocol.ts'
 import { modes } from './Arcade.tsx'
 import { savedRooms } from './connection.ts'
@@ -51,6 +51,7 @@ export function LobbyDirectory({ rooms, gameMode, disabled, join, resume }: {
             <span className="lobby-copy">
               <strong title={room.host}>{room.host}</strong>
               <span>{label} · <b>{room.code}</b></span>
+              {(room.passwordProtected || room.registeredOnly) && <small className="lobby-access">{room.passwordProtected && <><LockKeyhole size={12}/> Пароль</>}{room.registeredOnly && <><ShieldCheck size={12}/> Лише з акаунтом</>}</small>}
               {watch && <small>{room.playing ? 'Гра триває' : 'Місць немає'}</small>}
             </span>
             <span className="lobby-action">

@@ -6,7 +6,12 @@ import { z } from 'zod'
 const sessionHours = 24 * 30
 const cookieName = 'kvartal_auth'
 const emailSchema = z.string().trim().email().max(254)
-const firebaseTokenSchema = z.object({ idToken: z.string().min(100).max(4096) }).strict()
+const credentialsSchema = z.object({ email: emailSchema, password: z.string().min(1).max(128) }).strict()
+const registrationSchema = credentialsSchema.extend({ password: z.string().min(10).max(128), username: z.string().trim().min(3).max(20).regex(/^[\p{L}\p{N}_-]+$/u) }).strict()
+const usernameSchema = z.object({ username: z.string().trim().min(3).max(20).regex(/^[\p{L}\p{N}_-]+$/u) }).strict()
+const friendRequestSchema = z.object({ username: z.string().trim().min(3).max(20) }).strict()
+const friendResponseSchema = z.object({ friendId: z.string().uuid(), accept: z.boolean() }).strict()
+const inviteSchema = z.object({ code: z.string().regex(/^[A-Z0-9]{5}$/), game: z.enum(['board','durak','poker','blackjack','miner']) }).strict()
 const adminLoginSchema = z.object({ username: z.string().trim().min(3).max(32), password: z.string().min(1).max(128) }).strict()
 
 export type AuthRole = 'user' | 'admin'
@@ -23,14 +28,57 @@ type AuthOptions = {
   firebaseProjectId?: string
   firebaseAppId?: string
   verifyFirebaseIdToken?: (idToken: string) => Promise<FirebaseIdentity>
+  firebaseRequest?: (method: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>
   secureCookies?: boolean
   adminUsername?: string
   adminPassword?: string
+  canInviteToRoom?: (userId: string, code: string) => boolean
 }
 
 const hashToken = (value: string) => createHash('sha256').update(value).digest('hex')
 const emailKey = (value: string) => value.trim().toLowerCase()
 const firebaseJwks = createRemoteJWKSet(new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'))
+
+class FirebaseAuthError extends Error {
+  readonly code: string
+  constructor(code: string) { super(code); this.code = code }
+}
+
+type FirebaseRequest = (method: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>
+
+function createFirebaseRequest(apiKey: string): FirebaseRequest {
+  return async (method, body) => {
+    let response: globalThis.Response
+    try {
+      response = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:${method}?key=${encodeURIComponent(apiKey)}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Firebase-Locale': 'uk' }, body: JSON.stringify(body),
+        signal: AbortSignal.timeout(12_000),
+      })
+    } catch {
+      throw new FirebaseAuthError('NETWORK_ERROR')
+    }
+    const result = await response.json().catch(() => ({})) as { error?: { message?: string } }
+    if (!response.ok) throw new FirebaseAuthError(result.error?.message?.split(' : ')[0] ?? 'UNKNOWN_ERROR')
+    return result as Record<string, unknown>
+  }
+}
+
+function firebaseErrorResponse(response: Response, error: unknown, action: 'register' | 'login') {
+  const code = error instanceof FirebaseAuthError ? error.code
+    : error && typeof error === 'object' && 'code' in error ? String(error.code) : ''
+  if (code === 'EMAIL_EXISTS') { response.status(409).json({ error: 'Ця пошта вже зареєстрована. Увійдіть у профіль.' }); return }
+  if (code === 'INVALID_EMAIL') { response.status(400).json({ error: 'Перевірте адресу електронної пошти.' }); return }
+  if (code === 'WEAK_PASSWORD') { response.status(400).json({ error: 'Пароль має містити щонайменше 10 символів.' }); return }
+  if (code === 'OPERATION_NOT_ALLOWED') { response.status(503).json({ error: 'Вхід поштою тимчасово недоступний. Спробуйте пізніше.' }); return }
+  if (code === 'TOO_MANY_ATTEMPTS_TRY_LATER') { response.status(429).json({ error: 'Забагато спроб. Спробуйте трохи пізніше.' }); return }
+  if (code === 'INVALID_LOGIN_CREDENTIALS' || code === 'EMAIL_NOT_FOUND' || code === 'INVALID_PASSWORD') {
+    response.status(401).json({ error: 'Електронна пошта або пароль неправильні.' }); return
+  }
+  if (code === 'USER_DISABLED') { response.status(403).json({ error: 'Цей обліковий запис вимкнено.' }); return }
+  response.status(code === 'NETWORK_ERROR' ? 503 : action === 'register' ? 502 : 401).json({
+    error: code === 'NETWORK_ERROR' ? 'Сервіс входу тимчасово недоступний. Спробуйте ще раз.' : 'Не вдалося перевірити акаунт. Спробуйте ще раз.',
+  })
+}
 
 export async function verifyFirebaseIdToken(idToken: string, projectId: string): Promise<FirebaseIdentity> {
   const { payload } = await jwtVerify(idToken, firebaseJwks, {
@@ -106,6 +154,31 @@ export async function initializeAuthDatabase(db: AuthDatabase, adminUsername?: s
     );
     CREATE INDEX IF NOT EXISTS kvartal_auth_sessions_expiry ON kvartal_auth_sessions(expires_at);
     ALTER TABLE kvartal_auth_users ALTER COLUMN password_hash DROP NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS kvartal_auth_username_casefold ON kvartal_auth_users (lower(username)) WHERE username IS NOT NULL;
+    CREATE TABLE IF NOT EXISTS kvartal_auth_friendships (
+      user_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+      friend_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL CHECK (status IN ('pending','accepted')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), PRIMARY KEY (user_id,friend_id), CHECK (user_id <> friend_id)
+    );
+    CREATE TABLE IF NOT EXISTS kvartal_auth_game_stats (
+      user_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+      game TEXT NOT NULL, played INTEGER NOT NULL DEFAULT 0, wins INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (user_id,game)
+    );
+    CREATE TABLE IF NOT EXISTS kvartal_auth_stat_events (
+      event_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+      game TEXT NOT NULL, won BOOLEAN NOT NULL, PRIMARY KEY (event_id,user_id)
+    );
+    CREATE TABLE IF NOT EXISTS kvartal_auth_invites (
+      id TEXT PRIMARY KEY,
+      inviter_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+      invitee_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+      room_code TEXT NOT NULL, game TEXT NOT NULL, expires_at TIMESTAMPTZ NOT NULL,
+      accepted_at TIMESTAMPTZ, joined_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      UNIQUE (inviter_id,invitee_id,room_code)
+    );
+    CREATE INDEX IF NOT EXISTS kvartal_auth_invite_inbox ON kvartal_auth_invites(invitee_id,expires_at);
   `)
   if (adminUsername && adminPassword) {
     const username = adminUsername.trim()
@@ -139,25 +212,29 @@ function createRateLimit(limit: number, windowMs: number) {
   }
 }
 
-function cookieToken(request: Request) {
-  const header = request.headers.cookie ?? ''
-  for (const piece of header.split(';')) {
+export function authTokenFromCookie(header: string | undefined) {
+  const cookieHeader = header ?? ''
+  for (const piece of cookieHeader.split(';')) {
     const [name, ...rest] = piece.trim().split('=')
     if (name === cookieName) return rest.join('=')
   }
   return ''
 }
+function cookieToken(request: Request) { return authTokenFromCookie(request.headers.cookie) }
 
 function setSessionCookie(response: Response, token: string, secure: boolean) {
-  const flags = [`${cookieName}=${token}`, `Path=/api/auth`, 'HttpOnly', 'SameSite=Strict', `Max-Age=${sessionHours * 3600}`]
+  const flags = [`${cookieName}=${token}`, 'Path=/', 'HttpOnly', 'SameSite=Strict', `Max-Age=${sessionHours * 3600}`]
   if (secure) flags.push('Secure')
-  response.setHeader('Set-Cookie', flags.join('; '))
+  const legacy = [`${cookieName}=`, 'Path=/api/auth', 'HttpOnly', 'SameSite=Strict', 'Max-Age=0']
+  if (secure) legacy.push('Secure')
+  response.setHeader('Set-Cookie', [flags.join('; '), legacy.join('; ')])
 }
 
 function clearSessionCookie(response: Response, secure: boolean) {
-  const flags = [`${cookieName}=`, 'Path=/api/auth', 'HttpOnly', 'SameSite=Strict', 'Max-Age=0']
-  if (secure) flags.push('Secure')
-  response.setHeader('Set-Cookie', flags.join('; '))
+  const root = [`${cookieName}=`, 'Path=/', 'HttpOnly', 'SameSite=Strict', 'Max-Age=0']
+  const legacy = [`${cookieName}=`, 'Path=/api/auth', 'HttpOnly', 'SameSite=Strict', 'Max-Age=0']
+  if (secure) { root.push('Secure'); legacy.push('Secure') }
+  response.setHeader('Set-Cookie', [root.join('; '), legacy.join('; ')])
 }
 
 function validateOrigin(request: Request, response: Response, next: express.NextFunction) {
@@ -180,10 +257,31 @@ function publicUser(row: { id: string; email: string | null; username: string | 
   return { id: row.id, email: row.email, username: row.username, role: row.role }
 }
 
+export async function userForSessionToken(db: AuthDatabase | null, token: string, ready: () => boolean | Promise<boolean>) {
+  if (!db || !token || !await ready()) return null
+  const result = await db.query(`SELECT u.id,u.email,u.username,u.role FROM kvartal_auth_sessions s
+    JOIN kvartal_auth_users u ON u.id=s.user_id WHERE s.token_hash=$1 AND s.expires_at>NOW()`, [hashToken(token)])
+  return result.rows[0] ? publicUser(result.rows[0]) : null
+}
+
+export async function validRoomInvite(db: AuthDatabase | null, userId: string | null, inviteId: string | undefined, code: string) {
+  if (!db || !userId || !inviteId) return false
+  const result = await db.query(`SELECT id FROM kvartal_auth_invites WHERE id=$1 AND invitee_id=$2
+    AND room_code=$3 AND expires_at>NOW() AND accepted_at IS NOT NULL AND joined_at IS NULL`, [inviteId, userId, code])
+  return Boolean(result.rows[0])
+}
+export async function consumeRoomInvite(db: AuthDatabase | null, userId: string | null, inviteId: string | undefined, code: string) {
+  if (!db || !userId || !inviteId) return false
+  const result = await db.query(`UPDATE kvartal_auth_invites SET joined_at=NOW() WHERE id=$1 AND invitee_id=$2
+    AND room_code=$3 AND expires_at>NOW() AND accepted_at IS NOT NULL AND joined_at IS NULL RETURNING id`, [inviteId,userId,code])
+  return Boolean(result.rows[0])
+}
+
 export function createAuthRouter(options: AuthOptions) {
   const router = express.Router()
   const db = options.db ?? null
-  const firebaseReady = Boolean(options.firebaseApiKey && options.firebaseAuthDomain && options.firebaseProjectId && options.firebaseAppId && options.verifyFirebaseIdToken)
+  const firebaseReady = Boolean(options.firebaseApiKey && options.firebaseProjectId && options.verifyFirebaseIdToken)
+  const firebaseRequest = options.firebaseRequest ?? (options.firebaseApiKey ? createFirebaseRequest(options.firebaseApiKey) : undefined)
   const secure = options.secureCookies === true
   const databaseAvailable = async () => Boolean(db && await options.ready())
   const registerLimit = createRateLimit(4, 15 * 60_000)
@@ -191,13 +289,7 @@ export function createAuthRouter(options: AuthOptions) {
 
   router.get('/config', async (_request, response) => {
     const ready = await databaseAvailable()
-    const firebase = firebaseReady ? {
-      apiKey: options.firebaseApiKey,
-      authDomain: options.firebaseAuthDomain,
-      projectId: options.firebaseProjectId,
-      appId: options.firebaseAppId,
-    } : null
-    response.set('Cache-Control', 'no-store').json({ registrationEnabled: Boolean(ready && firebaseReady), adminEnabled: Boolean(ready && options.adminUsername && options.adminPassword), firebase })
+    response.set('Cache-Control', 'no-store').json({ registrationEnabled: Boolean(ready && firebaseReady), adminEnabled: Boolean(ready && options.adminUsername && options.adminPassword) })
   })
 
   router.get('/me', async (request, response) => {
@@ -216,16 +308,17 @@ export function createAuthRouter(options: AuthOptions) {
 
   router.use(validateOrigin)
 
-  async function findOrCreateFirebaseUser(identity: FirebaseIdentity, verified: boolean) {
+  async function findOrCreateFirebaseUser(identity: FirebaseIdentity, verified: boolean, username?: string) {
     const result = await db!.query(`
-      INSERT INTO kvartal_auth_users (id, email, password_hash, role, email_verified_at)
-      VALUES ($1, $2, NULL, 'user', CASE WHEN $3 THEN NOW() ELSE NULL END)
+      INSERT INTO kvartal_auth_users (id, email, username, password_hash, role, email_verified_at)
+      VALUES ($1, $2, $3, NULL, 'user', CASE WHEN $4 THEN NOW() ELSE NULL END)
       ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email,
-        email_verified_at = CASE WHEN $3 THEN COALESCE(kvartal_auth_users.email_verified_at, NOW()) ELSE kvartal_auth_users.email_verified_at END,
+        username = COALESCE(kvartal_auth_users.username, EXCLUDED.username),
+        email_verified_at = CASE WHEN $4 THEN COALESCE(kvartal_auth_users.email_verified_at, NOW()) ELSE kvartal_auth_users.email_verified_at END,
         updated_at = NOW()
       WHERE kvartal_auth_users.role = 'user'
       RETURNING id, email, username, role
-    `, [identity.uid, emailKey(identity.email), verified])
+    `, [identity.uid, emailKey(identity.email), username ?? null, verified])
     if (result.rows[0]) return result.rows[0]
     const existing = await db!.query('SELECT id FROM kvartal_auth_users WHERE email = $1 LIMIT 1', [emailKey(identity.email)])
     if (existing.rows[0] && String(existing.rows[0].id) !== identity.uid) throw new Error('This email is already linked to another account.')
@@ -233,16 +326,38 @@ export function createAuthRouter(options: AuthOptions) {
   }
 
   router.post('/register', registerLimit, async (request, response) => {
-    if (!db || !await options.ready() || !firebaseReady) { response.status(503).json({ error: 'Реєстрація ще налаштовується. Спробуйте пізніше.' }); return }
-    const parsed = firebaseTokenSchema.safeParse(request.body)
+    if (!db || !await options.ready() || !firebaseReady || !firebaseRequest) { response.status(503).json({ error: 'Реєстрація ще налаштовується. Спробуйте пізніше.' }); return }
+    const parsed = registrationSchema.safeParse(request.body)
     if (!parsed.success) { response.status(400).json({ error: 'Не вдалося перевірити новий акаунт.' }); return }
+    let firebaseUser: Record<string, unknown> | null = null
     try {
-      const identity = await options.verifyFirebaseIdToken!(parsed.data.idToken)
-      if (!emailSchema.safeParse(identity.email).success) { response.status(400).json({ error: 'Firebase не повернув коректну адресу пошти.' }); return }
-      const user = await findOrCreateFirebaseUser(identity, identity.emailVerified)
-      response.set('Cache-Control', 'no-store').json({ ok: true, user: publicUser(user) })
-    } catch {
-      response.status(401).json({ error: 'Не вдалося перевірити акаунт. Спробуйте ще раз.' })
+      const duplicate = await db.query('SELECT id FROM kvartal_auth_users WHERE lower(username)=lower($1) LIMIT 1', [parsed.data.username])
+      if (duplicate.rows[0]) { response.status(409).json({ error: 'Цей нікнейм уже зайнятий. Виберіть інший.' }); return }
+      firebaseUser = await firebaseRequest('signUp', { email: emailKey(parsed.data.email), password: parsed.data.password, returnSecureToken: true })
+      const uid = typeof firebaseUser.localId === 'string' ? firebaseUser.localId : ''
+      const idToken = typeof firebaseUser.idToken === 'string' ? firebaseUser.idToken : ''
+      const address = typeof firebaseUser.email === 'string' ? firebaseUser.email : parsed.data.email
+      if (!uid || !idToken || !emailSchema.safeParse(address).success) throw new FirebaseAuthError('INVALID_RESPONSE')
+      let user: { id: string; email: string; username: string | null; role: AuthRole }
+      try {
+        user = await findOrCreateFirebaseUser({ uid, email: address, emailVerified: false }, false, parsed.data.username)
+      } catch (failure) {
+        await firebaseRequest('delete', { idToken }).catch(() => undefined)
+        throw failure
+      }
+      let verificationSent = true
+      try {
+        const origin = request.get('origin') || `${request.protocol}://${request.get('host')}`
+        await firebaseRequest('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken, continueUrl: new URL('/?verified=1', origin).toString() })
+      } catch {
+        verificationSent = false
+      }
+      response.set('Cache-Control', 'no-store').json({ ok: true, user: publicUser(user), verificationSent })
+    } catch (failure) {
+      if (failure && typeof failure === 'object' && 'code' in failure && failure.code === '23505') {
+        response.status(409).json({ error: 'Цей нікнейм уже зайнятий. Виберіть інший.' }); return
+      }
+      firebaseErrorResponse(response, failure, 'register')
     }
   })
 
@@ -254,18 +369,177 @@ export function createAuthRouter(options: AuthOptions) {
   }
 
   router.post('/login', loginLimit, async (request, response) => {
-    if (!db || !await options.ready() || !firebaseReady) { response.status(503).json({ error: 'Вхід тимчасово недоступний.' }); return }
-    const parsed = firebaseTokenSchema.safeParse(request.body)
+    if (!db || !await options.ready() || !firebaseReady || !firebaseRequest) { response.status(503).json({ error: 'Вхід тимчасово недоступний.' }); return }
+    const parsed = credentialsSchema.safeParse(request.body)
     if (!parsed.success) { response.status(400).json({ error: 'Не вдалося перевірити обліковий запис.' }); return }
     try {
-      const identity = await options.verifyFirebaseIdToken!(parsed.data.idToken)
-      if (!identity.emailVerified) { response.status(403).json({ error: 'Спершу підтвердьте електронну пошту з листа.' }); return }
+      const firebaseUser = await firebaseRequest('signInWithPassword', { email: emailKey(parsed.data.email), password: parsed.data.password, returnSecureToken: true })
+      const idToken = typeof firebaseUser.idToken === 'string' ? firebaseUser.idToken : ''
+      if (!idToken) throw new FirebaseAuthError('INVALID_LOGIN_CREDENTIALS')
+      const identity = await options.verifyFirebaseIdToken!(idToken)
+      if (typeof firebaseUser.localId === 'string' && firebaseUser.localId !== identity.uid) throw new FirebaseAuthError('INVALID_LOGIN_CREDENTIALS')
+      if (!identity.emailVerified) {
+        const origin = request.get('origin') || `${request.protocol}://${request.get('host')}`
+        await firebaseRequest('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken, continueUrl: new URL('/?verified=1', origin).toString() }).catch(() => undefined)
+        response.status(403).json({ error: 'Пошта ще не підтверджена. Перевірте лист, а за потреби повторіть вхід для нового посилання.' }); return
+      }
       const row = await findOrCreateFirebaseUser(identity, true)
       await createSession(String(row.id), response)
       response.set('Cache-Control', 'no-store').json({ user: publicUser(row) })
-    } catch {
-      response.status(401).json({ error: 'Сеанс Firebase недійсний або застарів. Увійдіть ще раз.' })
+    } catch (failure) {
+      if (failure instanceof FirebaseAuthError) { firebaseErrorResponse(response, failure, 'login'); return }
+      response.status(401).json({ error: 'Сеанс недійсний. Перевірте пошту й пароль та спробуйте ще раз.' })
     }
+  })
+
+  async function signedIn(request: Request) {
+    return userForSessionToken(db, cookieToken(request), options.ready)
+  }
+
+  router.put('/profile', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Профіль тимчасово недоступний.' }); return }
+    const user = await signedIn(request)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    const parsed = usernameSchema.safeParse(request.body)
+    if (!parsed.success) { response.status(400).json({ error: 'Нікнейм має містити 3–20 літер, цифр, дефісів або підкреслень.' }); return }
+    try {
+      const result = await db.query(`UPDATE kvartal_auth_users SET username=$1,updated_at=NOW()
+        WHERE id=$2 AND role='user' RETURNING id,email,username,role`, [parsed.data.username, user.id])
+      if (!result.rows[0]) { response.status(404).json({ error: 'Обліковий запис не знайдено.' }); return }
+      response.set('Cache-Control','no-store').json({ user: publicUser(result.rows[0]) })
+    } catch (failure) {
+      if (failure && typeof failure === 'object' && 'code' in failure && failure.code === '23505') {
+        response.status(409).json({ error: 'Цей нікнейм уже зайнятий. Виберіть інший.' }); return
+      }
+      response.status(503).json({ error: 'Не вдалося зберегти профіль.' })
+    }
+  })
+
+  router.get('/social', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Соціальні функції тимчасово недоступні.' }); return }
+    const user = await signedIn(request)
+    if (!user) { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    try {
+      const [stats, friends, incoming, outgoing, invites] = await Promise.all([
+        db.query('SELECT game,played,wins FROM kvartal_auth_game_stats WHERE user_id=$1 ORDER BY game', [user.id]),
+        db.query(`SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u
+          ON u.id=CASE WHEN f.user_id=$1 THEN f.friend_id ELSE f.user_id END
+          WHERE f.status='accepted' AND (f.user_id=$1 OR f.friend_id=$1) ORDER BY lower(u.username)`, [user.id]),
+        db.query(`SELECT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u ON u.id=f.user_id
+          WHERE f.friend_id=$1 AND f.status='pending' ORDER BY f.created_at`, [user.id]),
+        db.query(`SELECT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u ON u.id=f.friend_id
+          WHERE f.user_id=$1 AND f.status='pending' ORDER BY f.created_at`, [user.id]),
+        db.query(`SELECT i.id,i.room_code AS code,i.game,u.username AS inviter FROM kvartal_auth_invites i
+          JOIN kvartal_auth_users u ON u.id=i.inviter_id WHERE i.invitee_id=$1 AND i.expires_at>NOW()
+          AND i.joined_at IS NULL ORDER BY i.created_at DESC`, [user.id]),
+      ])
+      response.set('Cache-Control','no-store').json({ user, stats: stats.rows, friends: friends.rows, incoming: incoming.rows,
+        outgoing: outgoing.rows, invites: invites.rows })
+    } catch {
+      response.status(503).json({ error: 'Не вдалося завантажити профіль.' })
+    }
+  })
+
+  router.post('/friends/request', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Список друзів тимчасово недоступний.' }); return }
+    const user = await signedIn(request)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    const parsed = friendRequestSchema.safeParse(request.body)
+    if (!parsed.success) { response.status(400).json({ error: 'Введіть коректний нікнейм.' }); return }
+    try {
+      const match = await db.query(`SELECT id,username FROM kvartal_auth_users WHERE lower(username)=lower($1) AND role='user' LIMIT 1`, [parsed.data.username])
+      const friendId = String(match.rows[0]?.id ?? '')
+      if (!friendId) { response.status(404).json({ error: 'Користувача з таким нікнеймом не знайдено.' }); return }
+      if (friendId === user.id) { response.status(400).json({ error: 'Не можна додати себе до друзів.' }); return }
+      const reverse = await db.query(`SELECT status FROM kvartal_auth_friendships WHERE user_id=$1 AND friend_id=$2`, [friendId,user.id])
+      if (reverse.rows[0]?.status === 'pending') {
+        await db.query(`UPDATE kvartal_auth_friendships SET status='accepted' WHERE user_id=$1 AND friend_id=$2`, [friendId,user.id])
+        await db.query(`INSERT INTO kvartal_auth_friendships (user_id,friend_id,status) VALUES ($1,$2,'accepted')
+          ON CONFLICT (user_id,friend_id) DO UPDATE SET status='accepted'`, [user.id,friendId])
+        response.json({ status: 'accepted', username: match.rows[0].username }); return
+      }
+      const existing = await db.query(`SELECT status FROM kvartal_auth_friendships WHERE user_id=$1 AND friend_id=$2`, [user.id,friendId])
+      if (existing.rows[0]?.status === 'accepted') { response.status(409).json({ error: 'Цей користувач уже є у друзях.' }); return }
+      await db.query(`INSERT INTO kvartal_auth_friendships (user_id,friend_id,status) VALUES ($1,$2,'pending')
+        ON CONFLICT (user_id,friend_id) DO NOTHING`, [user.id,friendId])
+      response.json({ status: 'pending', username: match.rows[0].username })
+    } catch { response.status(503).json({ error: 'Не вдалося надіслати запит у друзі.' }) }
+  })
+
+  router.post('/friends/respond', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Список друзів тимчасово недоступний.' }); return }
+    const user = await signedIn(request)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    const parsed = friendResponseSchema.safeParse(request.body)
+    if (!parsed.success) { response.status(400).json({ error: 'Запит у друзі недійсний.' }); return }
+    try {
+      const incoming = await db.query(`SELECT status FROM kvartal_auth_friendships WHERE user_id=$1 AND friend_id=$2`, [parsed.data.friendId,user.id])
+      if (incoming.rows[0]?.status !== 'pending') { response.status(404).json({ error: 'Запит уже оброблено.' }); return }
+      if (parsed.data.accept) {
+        await db.query(`UPDATE kvartal_auth_friendships SET status='accepted' WHERE user_id=$1 AND friend_id=$2`, [parsed.data.friendId,user.id])
+        await db.query(`INSERT INTO kvartal_auth_friendships (user_id,friend_id,status) VALUES ($1,$2,'accepted')
+          ON CONFLICT (user_id,friend_id) DO UPDATE SET status='accepted'`, [user.id,parsed.data.friendId])
+      } else await db.query(`DELETE FROM kvartal_auth_friendships WHERE user_id=$1 AND friend_id=$2`, [parsed.data.friendId,user.id])
+      response.json({ ok: true })
+    } catch { response.status(503).json({ error: 'Не вдалося оновити запит у друзі.' }) }
+  })
+
+  router.delete('/friends/:friendId', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Список друзів тимчасово недоступний.' }); return }
+    const user = await signedIn(request)
+    const friendId = z.string().uuid().safeParse(request.params.friendId)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    if (!friendId.success) { response.status(400).json({ error: 'Користувача не знайдено.' }); return }
+    try {
+      await db.query(`DELETE FROM kvartal_auth_friendships WHERE (user_id=$1 AND friend_id=$2) OR (user_id=$2 AND friend_id=$1)`, [user.id,friendId.data])
+      response.json({ ok: true })
+    } catch { response.status(503).json({ error: 'Не вдалося видалити друга.' }) }
+  })
+
+  router.post('/invites', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Запрошення тимчасово недоступні.' }); return }
+    const user = await signedIn(request)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    const parsed = inviteSchema.safeParse(request.body)
+    if (!parsed.success || !options.canInviteToRoom?.(user.id, parsed.success ? parsed.data.code : '')) {
+      response.status(403).json({ error: 'Запрошувати друзів можна з власного активного лобі.' }); return
+    }
+    try {
+      const friends = await db.query(`SELECT friend_id FROM kvartal_auth_friendships WHERE user_id=$1 AND status='accepted'`, [user.id])
+      let sent = 0
+      for (const friend of friends.rows) {
+        await db.query(`INSERT INTO kvartal_auth_invites (id,inviter_id,invitee_id,room_code,game,expires_at)
+          VALUES ($1,$2,$3,$4,$5,NOW()+INTERVAL '7 days') ON CONFLICT (inviter_id,invitee_id,room_code)
+          DO UPDATE SET game=EXCLUDED.game,expires_at=EXCLUDED.expires_at,accepted_at=NULL,joined_at=NULL`,
+        [randomUUID(),user.id,String(friend.friend_id),parsed.data.code,parsed.data.game])
+        sent++
+      }
+      response.json({ sent })
+    } catch { response.status(503).json({ error: 'Не вдалося надіслати запрошення.' }) }
+  })
+
+  router.post('/invites/:inviteId/accept', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Запрошення тимчасово недоступні.' }); return }
+    const user = await signedIn(request)
+    const inviteId = z.string().uuid().safeParse(request.params.inviteId)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    if (!inviteId.success) { response.status(400).json({ error: 'Запрошення недійсне.' }); return }
+    try {
+      const result = await db.query(`UPDATE kvartal_auth_invites SET accepted_at=COALESCE(accepted_at,NOW())
+        WHERE id=$1 AND invitee_id=$2 AND expires_at>NOW() AND joined_at IS NULL RETURNING id,room_code AS code,game`, [inviteId.data,user.id])
+      if (!result.rows[0]) { response.status(404).json({ error: 'Запрошення застаріло або вже використане.' }); return }
+      response.json({ inviteId: result.rows[0].id, code: result.rows[0].code, game: result.rows[0].game })
+    } catch { response.status(503).json({ error: 'Не вдалося відкрити запрошення.' }) }
+  })
+
+  router.delete('/invites/:inviteId', async (request, response) => {
+    if (!db || !await options.ready()) { response.status(503).json({ error: 'Запрошення тимчасово недоступні.' }); return }
+    const user = await signedIn(request)
+    if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
+    try {
+      await db.query('DELETE FROM kvartal_auth_invites WHERE id=$1 AND invitee_id=$2', [request.params.inviteId,user.id])
+      response.json({ ok: true })
+    } catch { response.status(503).json({ error: 'Не вдалося відхилити запрошення.' }) }
   })
 
   router.post('/admin/login', loginLimit, async (request, response) => {

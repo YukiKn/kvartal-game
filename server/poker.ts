@@ -159,13 +159,15 @@ export function pokerAction(room: RoomState, id: string, a: PokerAction, online:
   const button = nextDealer ? seats.findIndex(p=>p.id===nextDealer.id) : 0
   const small = (button + (seats.length===2 ? 0 : 1))%seats.length
   const big = (small+1)%seats.length
-  put(seats[small],1)
-  put(seats[big],2)
+  const blind=room.arcadeRules?.pokerBlind ?? 1
+  const bigBlind=blind*2
+  put(seats[small],blind)
+  put(seats[big],bigBlind)
   seats[small].action = 'Малий блайнд'
   seats[big].action = 'Великий блайнд'
   table.waiting = []
-  table.hand = {seats,button,board:cards.splice(-5),revealed:0,turn:-1,deadline:null,revision:'',price:2,minRaise:2,
-    message:'Блайнди 1 / 2 ◎',showdown:false}
+  table.hand = {seats,button,board:cards.splice(-5),revealed:0,turn:-1,deadline:null,revision:'',price:bigBlind,minRaise:bigBlind,
+    message:`Блайнди ${blind} / ${bigBlind} ◎`,showdown:false}
   advance(room,table.hand,big,now)
 }
 
@@ -256,7 +258,7 @@ export function blackjackAction(room:RoomState,id:string,a:BlackjackAction,onlin
   const ready = t.waiting.filter(p=>online.has(p.id) && (room.cardGames?.[p.id]?.balance ?? 0)>=p.buy)
   ensure(ready.some(p=>p.id===id) || room.host===id,'Спершу сядьте за стіл.')
   ensure(ready.length>=2,'Потрібно двоє або більше гравців.')
-  const cards = deck()
+  const cards = Array.from({length:room.arcadeRules?.blackjackDecks ?? 1},()=>deck()).flat()
   const seats:PokerSeat[] = ready.map(({id,buy})=>{
     room.cardGames![id].balance-=buy
     const hand = cards.splice(-2)
