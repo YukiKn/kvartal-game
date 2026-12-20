@@ -1,3 +1,4 @@
+import type { Badge } from '../shared/community.ts'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
@@ -100,10 +101,23 @@ web.use('/api/auth', createAuthRouter({
   secureCookies: production,
   adminUsername: process.env.ADMIN_USERNAME,
   adminPassword: process.env.ADMIN_PASSWORD,
-  notifyCommunity: kind => io.emit('communityChanged',kind),
+  notifyCommunity: (kind,id) => {
+    io.emit('communityChanged',kind)
+    if (id) void loadBadges([id])
+  },
+  onlineIds: () => [...presence.keys()],
+  notifyDirect: id => io.to('account:'+id).emit('communityChanged','direct'),
   canInviteToRoom: (userId, code) => Boolean(store.get(code)?.players.some(player => player.accountId === userId && !player.withdrawn)
     && store.get(code)?.status === 'lobby'),
 }))
+web.get('/api/avatars/:key', async (req,res)=>{
+  if (!authPool || !z.string().uuid().safeParse(req.params.key).success) {res.sendStatus(404);return}
+  try {
+    const result=await authPool.query('SELECT photo_bytes FROM kvartal_auth_users WHERE photo=$1',[req.params.key])
+    if (!result.rows[0]?.photo_bytes) {res.sendStatus(404);return}
+    res.set('Cache-Control','public, max-age=3600').type('image/webp').send(result.rows[0].photo_bytes)
+  } catch {res.sendStatus(503)}
+})
 web.get('/api/info', (_request, response) => {
   response.set('Cache-Control', 'no-store').json({ game: 'kvartal', build: currentBuild(), local: localAddresses(port) })
 })
@@ -141,6 +155,27 @@ const roomSockets = (code: string) => {
 }
 const onlinePlayers = (code: string) => new Set<string>(roomSockets(code).flatMap(socket =>
   socket.data.identity?.player ? [socket.data.identity.player] : []))
+const badges = new Map<string,Badge>()
+const presence = new Map<string,number>()
+async function loadBadges(ids:string[]) {
+  if(!authPool || !ids.length)return
+  try {
+    const result=await authPool.query('SELECT id,avatar,tone,photo,tags FROM kvartal_auth_users WHERE id=ANY($1::text[])',[ids])
+    const changed=new Set<string>()
+    for(const {id,...badge} of result.rows) {
+      if(JSON.stringify(badges.get(id))===JSON.stringify(badge))continue
+      badges.set(id,badge as Badge)
+      changed.add(id)
+    }
+    if(!changed.size)return
+    const codes=new Set<string>()
+    for(const socket of io.sockets.sockets.values())if(socket.data.identity)codes.add(socket.data.identity.code)
+    for(const code of codes){
+      const room=store.get(code)
+      if(room?.players.some(p=>p.accountId && changed.has(p.accountId)))broadcast(room)
+    }
+  } catch { console.warn('Не вдалося оновити аватари гравців.') }
+}
 function publicRoom(room: RoomState): PublicRoom {
   const { decks: _decks, sequence: _sequence, players, cardGames: _cardGames, poker: _poker, blackjack: _blackjack, durak: _durak, passwordHash: _passwordHash, ...state } = room
   const modes = new Map<string,Set<GameMode>>()
@@ -160,7 +195,7 @@ function publicRoom(room: RoomState): PublicRoom {
     deckCounts: [_decks[0].length, _decks[1].length],
     logs: publicHistory(room.code, Number.MAX_SAFE_INTEGER),
     chat: store.history(room.code, 'chat', Number.MAX_SAFE_INTEGER, 80),
-    players: players.map(({ passes, accountId:_accountId, ...player }) => ({ ...player, passes: passes.length, online:modes.has(player.id), modes:Array.from(modes.get(player.id) ?? []) })),
+    players: players.map(({ passes, accountId:_accountId, ...player }) => ({ ...player, badge:_accountId?badges.get(_accountId):undefined, passes: passes.length, online:modes.has(player.id), modes:Array.from(modes.get(player.id) ?? []) })),
     spectators:viewers.size, viewers:[...viewers.values()],
   }
 }
@@ -235,7 +270,7 @@ function updateDirectory(room: PublicRoom) {
   } else {
     const modes = [...new Set([...host.modes, ...online.flatMap(p => p.modes)])]
     const entry: LobbyInfo = {
-      code: room.code, host: host.name, modes, seats: members.length, playing: room.status === 'playing',
+      code: room.code, host: host.name, badge:host.badge, modes, seats: members.length, playing: room.status === 'playing',
       passwordProtected: room.passwordProtected, registeredOnly: room.registeredOnly,
     }
     if (JSON.stringify(lobbies.get(room.code)) === JSON.stringify(entry)) return
@@ -270,6 +305,7 @@ function bind(socket: Socket, hash: string, identity: Identity, room: RoomState)
   socket.data.hash = hash
   socket.data.identity = identity
   void socket.join(identity.code)
+  void loadBadges(room.players.flatMap(p=>p.accountId?[p.accountId]:[]))
   broadcast(room)
 }
 function requireValue<T>(value: T | undefined | null, error: string): T {
@@ -323,6 +359,18 @@ io.use((socket,next)=>{
 })
 
 io.on('connection', socket => {
+  const accountId:string|undefined=socket.data.authUser?.id
+  if(accountId && socket.data.authUser.username){
+    void socket.join('account:'+accountId)
+    const count=presence.get(accountId)??0
+    presence.set(accountId,count+1)
+    if(!count)io.emit('communityChanged','presence')
+    socket.once('disconnect',()=>{
+      const remaining=(presence.get(accountId)??1)-1
+      if(remaining)presence.set(accountId,remaining)
+      else {presence.delete(accountId);io.emit('communityChanged','presence')}
+    })
+  }
   showDirectory(socket)
   const last = new Map<string, number>()
   let windowStart = Date.now()

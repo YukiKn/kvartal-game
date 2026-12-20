@@ -157,6 +157,22 @@ export default function App() {
   const [siteNotifications, setSiteNotifications] = useState<SiteNotifications>({friendRequests:[],invites:[]})
   const seenNotificationIds = useRef<Set<string> | null>(null)
   const [notificationToast,setNotificationToast]=useState('')
+  const [unread,setUnread]=useState(0)
+  useEffect(()=>{
+    setUnread(0)
+    if(!authUser?.username)return
+    let serial=0
+    const refresh=()=>{
+      const id=++serial
+      void fetch('/api/auth/community/direct/unread',{cache:'no-store'}).then(response=>response.json()).then(result=>{
+        if(id===serial)setUnread(result.unread??0)
+      }).catch(()=>{})
+    }
+    refresh()
+    const stop=connection.watchCommunity?.(kind=>{if(kind==='direct'||kind==='profiles')refresh()})
+    window.addEventListener('focus',refresh)
+    return ()=>{serial++;stop?.();window.removeEventListener('focus',refresh)}
+  },[authUser?.id,authUser?.username,connection.watchCommunity])
   const [notificationRefresh,refreshNotifications]=useState(0)
   useEffect(() => {
     let active = true
@@ -462,7 +478,7 @@ export default function App() {
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
-    <AuthDialog watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} onClose={() => {
+    <AuthDialog unread={unread} watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} onClose={() => {
       setAuthOpen(false)
       if (authOpen && authUser?.role==='user') refreshNotifications(n=>n+1)
     }} onUser={handleAuthUser}
@@ -484,8 +500,8 @@ export default function App() {
           title={authUser ? authUser.role === 'admin' ? 'Панель адміністратора' : authUser.username ?? authUser.email ?? 'Обліковий запис' : 'Увійти або зареєструватися'}>
           {authUser?.role === 'admin' ? <ShieldCheck size={17}/> : <UserRound size={17}/>}<span>{authUser ? authUser.role === 'admin' ? 'Адмін' : authUser.username ?? authUser.email : 'Увійти'}</span>
         </button>
-        {authUser?.username && <button type="button" className="icon-button global-chat-trigger" onClick={()=>openAuth('chat')}
-          aria-label="Загальний чат" title="Загальний чат"><MessageCircle size={19}/></button>}
+        {authUser?.username && <button type="button" className="icon-button global-chat-trigger" onClick={()=>openAuth(unread?'direct':'chat')}
+          aria-label={unread?'Особисті повідомлення · '+unread:'Загальний чат'} title={unread?'Непрочитані повідомлення':'Загальний чат'}><MessageCircle size={19}/>{!!unread&&<span className="notification-count">{unread>99?'99+':unread}</span>}</button>}
         {authUser?.role === 'user' && <button type="button" className="notification-trigger" onClick={() => openAuth('notifications')}
           aria-label={`Сповіщення${siteNotifications.friendRequests.length+siteNotifications.invites.length ? ` · ${siteNotifications.friendRequests.length+siteNotifications.invites.length} нових` : ''}`}
           title="Запити в друзі та запрошення до гри">

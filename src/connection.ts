@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import type { CommunityEvent } from '../shared/community.ts'
 import { io } from 'socket.io-client'
 import type { LobbyInfo, Result, Session, Snapshot } from '../shared/protocol.ts'
 
@@ -133,7 +134,7 @@ export function useConnection() {
       socket.disconnect()
     }
   }, [socket])
-  const watchCommunity = useCallback((refresh: (kind: 'chat'|'profiles') => void) => {
+  const watchCommunity = useCallback((refresh: (kind: CommunityEvent) => void) => {
     const reconnect = () => refresh('profiles')
     socket.on('communityChanged',refresh)
     socket.on('connect',reconnect)

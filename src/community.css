@@ -1,12 +1,12 @@
 .auth-section-tabs.community-nav {grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:auto;gap:2px}
 .community-nav button {min-height:42px;padding-inline:6px}
 .player-hub {display:grid;grid-template-columns:minmax(0,1fr);width:100%;gap:12px;font-size:14px}
-.player-hub [data-tone="pine"] {--tone:#156458}
-.player-hub [data-tone="ocean"] {--tone:#245985}
-.player-hub [data-tone="brick"] {--tone:#a3462b}
-.player-hub [data-tone="honey"] {--tone:#895709}
-.player-hub [data-tone="slate"] {--tone:#404e60}
-.player-hub [data-tone="berry"] {--tone:#943756}
+[data-tone="pine"] {--tone:#156458}
+[data-tone="ocean"] {--tone:#245985}
+[data-tone="brick"] {--tone:#a3462b}
+[data-tone="honey"] {--tone:#895709}
+[data-tone="slate"] {--tone:#404e60}
+[data-tone="berry"] {--tone:#943756}
 .player-hub button {transition:background-color .15s,border-color .15s}
 .player-hub small,.member-settings>span,.member-stats p,.club-empty,.member-hint {font-size:13px;color:var(--muted);line-height:1.5}
 .member-hint {margin:0}
@@ -18,6 +18,43 @@
 .member-banner p,.chat-post p {margin:5px 0 0;overflow-wrap:anywhere;line-height:1.45}
 .member-icon {background:var(--tone);color:#fff;display:grid;place-items:center;flex:none;border-radius:50%;width:38px;height:38px}
 .member-icon svg {width:20px;height:20px}
+.member-icon img {width:100%;height:100%;border-radius:inherit;object-fit:cover;display:block;min-height:0}
+.member-icon {overflow:hidden;grid-template-columns:100%;grid-template-rows:100%}
+.member-banner .presence {font-size:12px;color:white}
+.presence::before {content:'';display:inline-block;width:8px;height:8px;border-radius:50%;background:#95a1a4;margin-right:6px}
+.presence[data-online=true]::before {background:#31bd78;box-shadow:0 0 0 1px #12483455}
+.global-chat-trigger {position:relative}
+.mail-peer {display:flex;gap:10px;align-items:center}
+.mail-peer>div {min-width:0}
+.mail-peer .member-back {width:34px;justify-content:center}
+.mail-count {display:block;width:fit-content;margin-left:auto;background:var(--gold);color:#142326;padding:2px 7px;border-radius:12px;font-size:12px}
+.mail-log {height:clamp(170px,calc(100dvh - 330px),390px);padding:0 2px}
+.letter {margin:5px 0;width:fit-content;max-width:85%;padding:10px 13px;background:var(--surface-2);border-radius:13px 13px 13px 3px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-wrap}
+.letter.mine {margin-left:auto;background:#175950;color:white;border-radius:13px 13px 3px 13px}
+[data-theme=dark] .letter.mine {background:#246658}
+.letter time {font-size:11px;opacity:.78;margin-left:6px;white-space:nowrap}
+.game-tags,.seat-badge {display:flex;gap:3px;flex-wrap:wrap;min-width:0;max-width:100%;align-items:center}
+.game-tags {margin-block:2px}
+.game-tags .member-tag {color:white;padding:2px 5px;font:600 10px/1.25 var(--display);background:var(--tone);white-space:normal;overflow-wrap:anywhere}
+.avatar>.member-icon,.club-roster .member-icon {width:100%;height:100%;border-radius:inherit}
+.club-roster>div>span:has(.member-icon){padding:0}
+.club-roster>div>div {min-width:0;overflow-wrap:anywhere}
+.seat-badge {justify-content:center}
+.seat-badge .member-icon {width:31px;height:31px;border:1px solid #ffffff70}
+.seat-badge .game-tags {justify-content:center}
+.dealt .rival {grid-template-columns:minmax(0,1fr)}
+.dealt .rival .seat-badge,.p-seat .seat-badge {flex-direction:column}
+.hand-bar:has(.seat-badge){flex-wrap:wrap}
+.hand-bar .seat-badge .member-icon {width:27px;height:27px}
+@media(max-width:600px) {
+  .auth-dialog .community-nav button svg {display:none}
+  .auth-dialog .community-nav {grid-auto-flow:row;grid-template-columns:repeat(3,minmax(0,1fr))}
+  .auth-dialog .community-nav:has(>:nth-child(5)) button:last-child {grid-column:span 2}
+  .auth-dialog .community-nav button {min-height:36px}
+  .rival .seat-badge .member-icon,.p-seat .seat-badge .member-icon {width:26px;height:26px}
+  .game-tags .member-tag {font-size:10px;padding-inline:3px}
+  .mail-log {height:clamp(145px,calc(100dvh - 350px),400px)}
+}
 .member-banner .member-icon {width:64px;height:64px;border:2px solid #ffffff8c;background:#0002}
 .member-banner .member-icon svg {width:32px;height:32px}
 .member-name,.member-rank,.member-tag,.member-actions,.member-back,.member-settings,.moderation h3 {display:flex;align-items:center;gap:7px}
@@ -84,7 +121,4 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
   .member-palette {flex-wrap:nowrap}
   .member-palette button {height:auto;aspect-ratio:1}
   .chat-remove {height:38px;width:34px}
-}
-@media(max-width:370px) {
-  .auth-section-tabs.community-nav {grid-template-columns:repeat(2,1fr);grid-auto-flow:row}
 }

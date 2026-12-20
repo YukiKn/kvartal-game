@@ -73,7 +73,7 @@
   .round-workspace .round-head strong {margin:0 0 0 auto;font-size:12px;gap:4px}
   .round-head .button {padding:7px}
   .round-workspace .game-mode-trigger {font-size:12px;padding:6px 8px;gap:5px}
-  .durak-layout .felt.dealt {min-height:calc(100dvh - 116px);padding-top:22px;--w:clamp(44px,14vw,64px)}
+  .durak-layout .felt.dealt {min-height:calc(100dvh - 150px);padding-top:22px;--w:clamp(44px,14vw,64px)}
   .dealt .durak-center {grid-template-columns:18% minmax(0,1fr) 18%;padding-inline:3%;gap:4px}
   .dealt .trick-pairs {gap:10px;font-size:13px}
   .dealt .stock {font-size:10px;--w:clamp(32px,9vw,50px)}
@@ -85,6 +85,10 @@
   .durak-self {--w:clamp(68px,21vw,96px)}
   .hand-bar {gap:6px;padding-inline:8px;justify-content:space-evenly}
   .hand-bar strong {font-size:12px}
+  .hand-bar:has(.game-tags) {display:grid;grid-template-columns:1fr 1fr;gap:5px 10px}
+  .hand-bar:has(.game-tags)>strong {justify-self:start}
+  .hand-bar:has(.game-tags)>.seat-badge {justify-content:flex-end}
+  .hand-bar:has(.game-tags) select {width:100%}
   .hand-bar label select {padding:3px;font-size:12px}
   .durak-action-rail {padding:0 12px;gap:8px}
   .durak-action-rail .club-actions {flex-wrap:wrap}

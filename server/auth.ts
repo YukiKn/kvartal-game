@@ -34,7 +34,9 @@ type AuthOptions = {
   secureCookies?: boolean
   adminUsername?: string
   adminPassword?: string
-  notifyCommunity?: (kind:'chat'|'profiles')=>void
+  notifyCommunity?: (kind:'chat'|'profiles',id?:string)=>void
+  onlineIds?: ()=>string[]
+  notifyDirect?: (userId:string)=>void
   canInviteToRoom?: (userId: string, code: string) => boolean
 }
 
@@ -407,7 +409,7 @@ export function createAuthRouter(options: AuthOptions) {
     return userForSessionToken(db, cookieToken(request), options.ready)
   }
 
-  if (db) router.use('/community', communityRouter(db, signedIn, options.notifyCommunity))
+  if (db) router.use('/community', communityRouter(db, signedIn, options.notifyCommunity, options.onlineIds, options.notifyDirect))
 
   router.put('/profile', async (request, response) => {
     if (!db || !await options.ready()) { response.status(503).json({ error: 'Профіль тимчасово недоступний.' }); return }
@@ -450,7 +452,8 @@ export function createAuthRouter(options: AuthOptions) {
           JOIN kvartal_auth_users u ON u.id=i.inviter_id WHERE i.invitee_id=$1 AND i.expires_at>NOW()
           AND i.joined_at IS NULL ORDER BY i.created_at DESC`, [user.id]),
       ])
-      response.set('Cache-Control','no-store').json({ user, stats: stats.rows, friends: friends.rows, incoming: incoming.rows,
+      const online=new Set(options.onlineIds?.())
+      response.set('Cache-Control','no-store').json({ user, stats: stats.rows, friends: friends.rows.map(friend=>({...friend,online:online.has(friend.id)})), incoming: incoming.rows,
         outgoing: outgoing.rows, invites: invites.rows })
     } catch (error) {
       console.warn('Не вдалося завантажити соціальний профіль:', error instanceof Error ? error.message : 'помилка бази')

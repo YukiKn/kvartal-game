@@ -1,17 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Cat, Check, ChevronRight, Crown, Dice5, Gem, MessageCircle, Pencil, Rocket, Search, Send, ShieldCheck, Spade, Star, TramFront, Trash2, UserPlus, X } from 'lucide-react'
+import { Avatar, icons } from './Badge.tsx'
+import type { CommunityEvent, Conversation, Thread, Letter } from '../shared/community.ts'
+import { ArrowLeft, Check, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera } from 'lucide-react'
 import { avatars, tones, type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone } from '../shared/community.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
 import { describeAuthError, request } from './authRequest.ts'
 import type { AuthUser } from './AuthDialog.tsx'
 import './community.css'
 
-const icons = {tram:TramFront,spade:Spade,dice:Dice5,gem:Gem,crown:Crown,cat:Cat,rocket:Rocket,star:Star}
 const labels = {tram:'Трамвай',spade:'Піка',dice:'Кубик',gem:'Кристал',crown:'Корона',cat:'Кіт',rocket:'Ракета',star:'Зірка'}
 const colors = {pine:'Хвоя',ocean:'Море',brick:'Цегла',honey:'Бурштин',slate:'Графіт',berry:'Вишня'}
 const time = (value:string) => new Date(value).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})
 const playerPath = (id:string) => '/community/players/'+encodeURIComponent(id)
-export type Watch = (callback:(kind:'chat'|'profiles')=>void)=>()=>void
+export type Watch = (callback:(kind:CommunityEvent)=>void)=>()=>void
 type Props = { user:AuthUser; watch?:Watch }
 type Open = (id:string)=>void
 
@@ -39,7 +40,8 @@ function useLive<T>(path:string,watch?:Watch,delay=0) {
       },delay)
     }
     load()
-    const unwatch=watch?.(kind=>{if(kind==='profiles'||path==='/community/chat')load()})
+    const unwatch=watch?.(kind=>{if(kind==='profiles'||(kind==='presence'&&path!=='/community/chat')||
+      (kind==='direct'&&path.startsWith('/community/direct'))||(kind==='chat'&&path==='/community/chat'))load()})
     window.addEventListener('focus',load)
     return ()=>{active=false;window.clearTimeout(timer);unwatch?.();window.removeEventListener('focus',load)}
   },[path,version,watch,delay])
@@ -62,19 +64,15 @@ function useAction(){
   return {busy,run,warning:error?<p className="auth-feedback error" role="alert">{error}</p>:null}
 }
 
-function Avatar({profile}:{profile:Style}){
-  const Icon=icons[profile.avatar]??TramFront
-  return <span className="member-icon" data-tone={profile.tone}><Icon aria-hidden="true"/></span>
-}
 function Name({profile:p}:{profile:Member}){
   return <span className="member-name"><b>{p.username}</b>
     {p.admin&&<span className="member-rank"><ShieldCheck size={14}/>{p.owner?'Власник':'Адмін'}</span>}
     {p.tags.map(t=><span key={t.name} data-tone={t.tone} className="member-tag">{t.name}</span>)}
   </span>
 }
-function Banner({profile:p}:{profile:Member}){
+function Banner({profile:p,preview}:{profile:Member;preview?:string}){
   return <div className="member-banner" data-tone={p.tone}>
-    <Avatar profile={p}/><div><Name profile={p}/>{p.bio&&<p>{p.bio}</p>}</div>
+    <Avatar profile={p} preview={preview}/><div><Name profile={p}/>{p.online!==undefined&&<span className="presence" data-online={p.online}>{p.online?"Онлайн":"Не в мережі"}</span>}{p.bio&&<p>{p.bio}</p>}</div>
   </div>
 }
 function Palette({value,change}:{value:Tone;change:(value:Tone)=>void}){
@@ -84,32 +82,58 @@ function Palette({value,change}:{value:Tone;change:(value:Tone)=>void}){
 export function MyCard({user,watch}:Props){
   const {data,status,retry}=useLive<PlayerProfile>(playerPath(user.id),watch)
   const [style,edit]=useState<Style>()
+  const picker=useRef<HTMLInputElement>(null)
+  const [upload,setUpload]=useState<{file:File;url:string}|null>()
+  const [fileError,setFileError]=useState('')
   const [saved,setSaved]=useState(false)
   const {run,busy,warning}=useAction()
   if(!data)return status
-  const preview={...data,...style}
+  const preview={...data,...style,photo:upload===null?null:data.photo}
   return <div className="player-hub">
-    <Banner profile={preview}/>
+    <Banner profile={preview} preview={upload?.url}/>
     {!style?<div className="member-settings"><span>{user.email}</span>
-      <button className="button secondary" onClick={()=>{edit({avatar:data.avatar,tone:data.tone,bio:data.bio});setSaved(false)}}><Pencil size={15}/> Оформити профіль</button></div>
+      <button className="button secondary" onClick={()=>{setUpload(undefined);setFileError("");edit({avatar:data.avatar,tone:data.tone,bio:data.bio});setSaved(false)}}><Pencil size={15}/> Оформити профіль</button></div>
     :<form className="member-editor" onSubmit={event=>{
       event.preventDefault()
       void run(async()=>{
-        await request('/community/appearance',style,'PUT')
+        if(upload){
+          const form=new FormData()
+          form.set('style',JSON.stringify(style))
+          form.set('image',upload.file)
+          await request('/community/appearance',form,'PUT')
+        } else await request('/community/appearance',{...style,removePhoto:upload===null},'PUT')
+        setUpload(undefined)
         retry();edit(undefined);setSaved(true)
       })
     }}>
+      <div className="member-actions"><input hidden type="file" ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Файл аватара" onChange={event=>{
+        const file=event.currentTarget.files?.[0]
+        event.currentTarget.value=''
+        if(!file)return
+        if(file.size>5*1024*1024||!['image/jpeg','image/png','image/webp'].includes(file.type)){
+          setFileError('Оберіть JPG, PNG або WebP розміром до 5 МБ.');return
+        }
+        const reader=new FileReader()
+        reader.onload=()=>{setFileError('');setUpload({file,url:String(reader.result)})}
+        reader.onerror=()=>setFileError('Не вдалося прочитати фото.')
+        reader.readAsDataURL(file)
+      }}/>
+        <button type="button" className="button secondary" onClick={()=>picker.current?.click()}><Camera size={16}/>Завантажити фото</button>
+        {(preview.photo||upload)&&<button type="button" className="button secondary" onClick={()=>{setUpload(null);setFileError('')}}>Прибрати фото</button>}
+        <small>JPG, PNG або WebP до 5 МБ. Фото й теги видно в лобі та грі.</small>
+      </div>
+      {fileError&&<p role="alert" className="auth-feedback error">{fileError}</p>}
       <fieldset><legend>Аватар</legend><div className="member-icons">{avatars.map(a=>{
         const Icon=icons[a]
-        return <button key={a} type="button" title={labels[a]} aria-label={labels[a]} aria-pressed={style.avatar===a}
-          onClick={()=>edit({...style,avatar:a})}><Icon size={20}/></button>
+        return <button key={a} type="button" title={labels[a]} aria-label={labels[a]} aria-pressed={!upload&&!preview.photo&&style.avatar===a}
+          onClick={()=>{setUpload(null);setFileError('');edit({...style,avatar:a})}}><Icon size={20}/></button>
       })}</div></fieldset>
       <fieldset><legend>Колір профілю</legend><Palette value={style.tone} change={tone=>edit({...style,tone})}/></fieldset>
       <label>Про мене · видно іншим гравцям<input maxLength={160} value={style.bio}
         placeholder="Кілька слів про себе" onChange={e=>edit({...style,bio:e.target.value})}/></label>
       {warning}
       <div className="member-actions"><button className="button primary" disabled={busy}>Зберегти оформлення</button>
-        <button type="button" className="button secondary" disabled={busy} onClick={()=>edit(undefined)}>Скасувати</button></div>
+        <button type="button" className="button secondary" disabled={busy} onClick={()=>{setUpload(undefined);edit(undefined);setFileError('')}}>Скасувати</button></div>
     </form>}
     {saved&&<small role="status">Оформлення збережено</small>}
     {data.admin&&<p className="member-hint">Відкрийте профіль у вкладці «Гравці», щоб призначити адміністратора, змінити теги або обмежити чат.</p>}
@@ -156,19 +180,21 @@ function Moderation({profile:p,owner,reload}:{profile:PlayerProfile;owner:boolea
   </section>
 }
 
-function Profile({id,user,watch,onFriend}:Props&{id:string;onFriend:()=>void}){
+function Profile({id,user,watch,onFriend,write}:Props&{id:string;onFriend:()=>void;write:Open}){
   const {data:p,status,retry}=useLive<PlayerProfile>(playerPath(id),watch)
   const {busy,run,warning}=useAction()
   if(!p)return status
   const other=p.id!==user.id && !p.owner
   return <>
     <Banner profile={p}/>
-    {other&&user.role==='user'&&<div className="member-actions">
+    {p.id!==user.id&&<div className="member-actions">
+      <button type="button" className="button secondary" onClick={()=>write(p.id)}><Mail size={16}/>Написати</button>
+      {other&&user.role==='user'&&<>
       {p.relationship==='accepted'?<small>У друзях</small>:p.relationship==='pending'?<small>Запит надіслано</small>:
         <button className="button primary" disabled={busy} onClick={()=>void run(async()=>{
           await request('/friends/request',{username:p.username});retry();onFriend()
         })}><UserPlus size={17}/>{p.relationship==='incoming'?'Прийняти запит':'Додати в друзі'}</button>}
-      {warning}</div>}
+      {warning}</>}</div>}
     {!p.owner&&<section className="member-stats"><h3>Статистика</h3>
       {p.stats.length?<table><thead><tr><th>Гра</th><th>Партії</th><th>Перемоги</th></tr></thead>
         <tbody>{p.stats.map(stat=><tr key={stat.game}><td>{modeLabels[stat.game as GameMode]??stat.game}</td><td>{stat.played}</td><td>{stat.wins}</td></tr>)}</tbody>
@@ -177,16 +203,17 @@ function Profile({id,user,watch,onFriend}:Props&{id:string;onFriend:()=>void}){
   </>
 }
 
-function Directory({watch,open,query,setQuery,admins,setAdmins}:{watch?:Watch;open:Open;query:string;setQuery:(q:string)=>void;admins:boolean;setAdmins:(value:boolean)=>void}){
-  const {data,status}=useLive<{players:Member[]}>('/community/players?admins='+(admins?'1':'0')+'&q='+encodeURIComponent(query.trim().replace(/^@/,'')),watch,180)
+function Directory({watch,open,query,setQuery,admins,setAdmins,online,setOnline}:{online:boolean;setOnline:(v:boolean)=>void;watch?:Watch;open:Open;query:string;setQuery:(q:string)=>void;admins:boolean;setAdmins:(value:boolean)=>void}){
+  const {data,status}=useLive<{players:Member[]}>('/community/players?online='+(online?'1':'0')+'&admins='+(admins?'1':'0')+'&q='+encodeURIComponent(query.trim().replace(/^@/,'')),watch,180)
   return <>
     <label className="member-search"><Search size={18}/><input type="search" aria-label="Пошук гравців" placeholder="Нікнейм або його частина"
       maxLength={20} value={query} onChange={e=>setQuery(e.target.value)}/></label>
-    <label className="member-filter"><input type="checkbox" checked={admins} onChange={event=>setAdmins(event.target.checked)}/>Лише адміністратори</label>
+    <div className="member-actions"><label className="member-filter"><input type="checkbox" checked={online} onChange={event=>setOnline(event.target.checked)}/>Онлайн</label>
+    <label className="member-filter"><input type="checkbox" checked={admins} onChange={event=>setAdmins(event.target.checked)}/>Лише адміністратори</label></div>
     {status}
-    {data&&(!data.players.length?<p className="club-empty">{query?'За цим нікнеймом нікого не знайдено.':admins?'Інших призначених адміністраторів немає.':'Інших гравців поки немає.'}</p>:
+    {data&&(!data.players.length?<p className="club-empty">{query?'За цим нікнеймом нікого не знайдено.':online?'Зараз нікого немає онлайн.':admins?'Інших призначених адміністраторів немає.':'Інших гравців поки немає.'}</p>:
       <div className="member-list">{data.players.map(p=><button key={p.id} onClick={()=>open(p.id)}>
-        <Avatar profile={p}/><span><Name profile={p}/>{p.bio&&<small>{p.bio}</small>}</span><ChevronRight size={17}/>
+        <Avatar profile={p}/><span><Name profile={p}/><small className="presence" data-online={p.online}>{p.online?'Онлайн':'Не в мережі'}</small>{p.bio&&<small>{p.bio}</small>}</span><ChevronRight size={17}/>
       </button>)}{data.players.length===30&&<p>Уточніть нікнейм, щоб звузити пошук.</p>}</div>)}
   </>
 }
@@ -251,15 +278,105 @@ function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:stri
   </>
 }
 
-export function Community({user,watch,section,onFriend}:Props&{section:'players'|'chat';onFriend:()=>void}){
+export function Mailbox({watch,peer,write,browse}:{watch?:Watch;peer:string;write:Open;browse:()=>void}){
+  if(peer)return <DirectThread key={peer} peer={peer} watch={watch} back={()=>write('')}/>
+  return <Conversations watch={watch} write={write} browse={browse}/>
+}
+function Conversations({watch,write,browse}:{watch?:Watch;write:Open;browse:()=>void}){
+  const {data,status}=useLive<{conversations:Conversation[]}>('/community/direct',watch)
+  return <div className="player-hub">
+    <button className="button secondary" onClick={browse}><Pencil size={16}/>Новий діалог</button>
+    {status}
+    {data&&!data.conversations.length&&<p className="club-empty">Знайдіть гравця та натисніть «Написати» в його профілі.</p>}
+    <div className="member-list">{data?.conversations.map(({peer:p,latest,unread})=>
+      <button key={p.id} onClick={()=>write(p.id)}>
+        <Avatar profile={p}/><span><Name profile={p}/><small>{latest.mine?'Ви · ':''}{latest.body}</small>
+          <small className="presence" data-online={p.online}>{p.online?'Онлайн':'Не в мережі'}</small></span>
+        <span>{!!unread&&<b className="mail-count">{unread}</b>}<small>{time(latest.created)}</small></span>
+      </button>)}</div>
+  </div>
+}
+function mergeLetters(earlier:Letter[],recent:Letter[]){
+  return Array.from(new Map([...earlier,...recent].map(message=>[message.id,message])).values())
+}
+function DirectThread({peer,watch,back}:{peer:string;watch?:Watch;back:()=>void}){
+  const path='/community/direct/'+encodeURIComponent(peer)
+  const {data,status,retry}=useLive<Thread>(path,watch)
+  const [draft,setDraft]=useState('')
+  const [history,setHistory]=useState<Letter[]>([])
+  useEffect(()=>{
+    if(data?.messages.length)setHistory(previous=>mergeLetters(previous,data.messages))
+  },[data])
+  const [start,setStart]=useState(false)
+  const log=useRef<HTMLDivElement>(null)
+  const atEnd=useRef(true)
+  const [below,setBelow]=useState(false)
+  const {busy,run,warning}=useAction()
+  const last=data?.messages.at(-1)?.id
+  useEffect(()=>{
+    const el=log.current
+    if(!last||!el)return
+    if(atEnd.current)el.scrollTop=el.scrollHeight
+    else setBelow(true)
+    const mark=()=>{
+      if(document.visibilityState==='visible' && atEnd.current)
+        void request(path+'/read',{through:last},'PUT').catch(()=>{})
+    }
+    mark()
+    document.addEventListener('visibilitychange',mark)
+    el.addEventListener('scrollend',mark)
+    return ()=>{document.removeEventListener('visibilitychange',mark);el.removeEventListener('scrollend',mark)}
+  },[last,path])
+  if(!data)return status
+  const messages=mergeLetters(history,data.messages)
+  const p=data.peer
+  return <div className="player-hub">
+    <div className="mail-peer">
+      <button className="member-back" aria-label="До діалогів" onClick={back}><ArrowLeft size={20}/></button>
+      <Avatar profile={p}/><div><Name profile={p}/><small className="presence" data-online={p.online}>{p.online?'Онлайн':'Не в мережі'}</small></div>
+    </div>
+    <div role="log" aria-label="Особисте листування" className="chat-stream mail-log" ref={log} onScroll={e=>{
+      const el=e.currentTarget
+      atEnd.current=el.scrollHeight-el.scrollTop-el.clientHeight<30
+      if(atEnd.current)setBelow(false)
+    }}>
+      {!start&&data.messages.length===60&&<button className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
+        const previous=await request<Thread>(path+'?before='+messages[0].id)
+        setHistory(current=>mergeLetters(previous.messages,current));setStart(previous.messages.length<60)
+      })}>Попередні повідомлення</button>}
+      {!messages.length&&<p className="club-empty"><Mail size={25}/>Почніть розмову з {p.username}</p>}
+      {messages.map((m,i)=><div key={m.id}>
+        {(!i||new Date(messages[i-1].created).toDateString()!==new Date(m.created).toDateString())&&
+          <div className="chat-date">{new Date(m.created).toLocaleDateString('uk-UA')}</div>}
+        <p className={'letter'+(m.mine?' mine':'')}>{m.body} <time dateTime={m.created}>{time(m.created)}</time></p>
+      </div>)}
+    </div>
+    {below&&<button className="button secondary" onClick={()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight}}>До нових повідомлень</button>}
+    {warning}
+    <form className="community-input" onSubmit={e=>{
+      e.preventDefault()
+      if(!draft.trim())return
+      void run(async()=>{
+        await request(path,{body:draft.trim()})
+        setDraft('');atEnd.current=true;retry()
+      })
+    }}>
+      <input aria-label="Особисте повідомлення" placeholder={'Написати '+p.username} maxLength={1000} readOnly={busy} value={draft} onChange={e=>setDraft(e.target.value)}/>
+      <button className="button primary" aria-label="Надіслати особисте повідомлення" disabled={busy||!draft.trim()}><Send size={18}/></button>
+    </form>
+  </div>
+}
+
+export function Community({user,watch,section,onFriend,write}:Props&{write:Open;section:'players'|'chat';onFriend:()=>void}){
   const [selected,select]=useState('')
   const [query,setQuery]=useState('')
+  const [online,setOnline]=useState(false)
   const [admins,setAdmins]=useState(false)
   const [draft,setDraft]=useState('')
   return <div className="player-hub">
     {selected?<><button type="button" className="member-back" onClick={()=>select('')}><ArrowLeft size={16}/>{section==='chat'?'До чату':'До пошуку'}</button>
-      <Profile user={user} watch={watch} id={selected} onFriend={onFriend}/></>
-    :section==='players'?<Directory watch={watch} open={select} query={query} setQuery={setQuery} admins={admins} setAdmins={setAdmins}/>:
+      <Profile user={user} watch={watch} id={selected} write={write} onFriend={onFriend}/></>
+    :section==='players'?<Directory watch={watch} open={select} query={query} setQuery={setQuery} admins={admins} setAdmins={setAdmins} online={online} setOnline={setOnline}/>:
       <GlobalChat user={user} watch={watch} open={select} draft={draft} setDraft={setDraft}/>}
   </div>
 }

@@ -1,4 +1,6 @@
 import express, { type Request } from 'express'
+import { randomUUID } from 'node:crypto'
+import sharp from 'sharp'
 import { z } from 'zod'
 import { avatars, tones } from '../shared/community.ts'
 import type { AuthDatabase, AuthUser } from './auth.ts'
@@ -6,12 +8,28 @@ import type { AuthDatabase, AuthUser } from './auth.ts'
 export const communitySchema = `
   ALTER TABLE kvartal_auth_users
     ADD COLUMN IF NOT EXISTS delegated BOOLEAN NOT NULL DEFAULT FALSE,
+    ADD COLUMN IF NOT EXISTS photo TEXT,
+    ADD COLUMN IF NOT EXISTS photo_bytes BYTEA,
+    ADD COLUMN IF NOT EXISTS last_direct TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS bio TEXT NOT NULL DEFAULT '',
     ADD COLUMN IF NOT EXISTS avatar TEXT NOT NULL DEFAULT 'tram',
     ADD COLUMN IF NOT EXISTS tone TEXT NOT NULL DEFAULT 'pine',
     ADD COLUMN IF NOT EXISTS tags JSONB NOT NULL DEFAULT '[]',
     ADD COLUMN IF NOT EXISTS muted_until TIMESTAMPTZ,
     ADD COLUMN IF NOT EXISTS last_post TIMESTAMPTZ;
+  CREATE UNIQUE INDEX IF NOT EXISTS kvartal_photo ON kvartal_auth_users(photo) WHERE photo IS NOT NULL;
+  CREATE TABLE IF NOT EXISTS kvartal_direct (
+    id BIGSERIAL PRIMARY KEY,
+    sender TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+    recipient TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 1000),
+    created TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    seen BOOLEAN NOT NULL DEFAULT FALSE,
+    CHECK (sender<>recipient)
+  );
+  CREATE INDEX IF NOT EXISTS kvartal_direct_from ON kvartal_direct(sender,recipient,id DESC);
+  CREATE INDEX IF NOT EXISTS kvartal_direct_to ON kvartal_direct(recipient,sender,id DESC);
+  CREATE INDEX IF NOT EXISTS kvartal_direct_new ON kvartal_direct(recipient) WHERE NOT seen;
   CREATE TABLE IF NOT EXISTS kvartal_global_chat (
     id BIGSERIAL PRIMARY KEY,
     author TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
@@ -21,19 +39,19 @@ export const communitySchema = `
 `
 
 const plain = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}\u202a-\u202e\u2066-\u2069]*$/u)
-const appearance = z.object({ bio: plain(160), avatar: z.enum(avatars), tone: z.enum(tones) }).strict()
+const appearance = z.object({ removePhoto:z.boolean().optional(), bio: plain(160), avatar: z.enum(avatars), tone: z.enum(tones) }).strict()
 const tag = z.object({ name: plain(22).min(1), tone: z.enum(tones) }).strict()
 const moderation = z.discriminatedUnion('action', [
   z.object({ action: z.literal('tags'), tags: z.array(tag).max(3) }).strict(),
   z.object({ action: z.literal('admin'), enabled: z.boolean() }).strict(),
   z.object({ action: z.literal('mute'), enabled: z.boolean() }).strict(),
 ])
-const member = `u.id,u.username,u.avatar,u.tone,u.bio,u.tags,(u.role='admin' OR u.delegated) AS admin,u.role='admin' AS owner`
+const member = `u.id,u.username,u.avatar,u.tone,u.photo,u.bio,u.tags,(u.role='admin' OR u.delegated) AS admin,u.role='admin' AS owner`
 const visible = 'u.email_verified_at IS NOT NULL AND u.username IS NOT NULL'
 const authorized = `EXISTS (SELECT 1 FROM kvartal_auth_users a WHERE a.id=$1 AND (a.role='admin' OR a.delegated))`
 
 export function communityRouter(db: AuthDatabase, signedIn: (request: Request) => Promise<AuthUser | null>,
-  notify?: (kind: 'chat'|'profiles') => void) {
+  notify?: (kind: 'chat'|'profiles',id?:string) => void, onlineIds:()=>string[]=()=>[], direct?:(id:string)=>void) {
   const router = express.Router()
   router.use(async (req, res, next) => {
     res.set('Cache-Control','no-store')
@@ -47,11 +65,12 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
   router.get('/players', async (req,res) => {
     const query = plain(20).safeParse(req.query.q ?? '')
     if (!query.success) { res.status(400).json({error:'Перевірте нікнейм.'}); return }
-    const result = await db.query(`SELECT ${member} FROM kvartal_auth_users u
+    const online=onlineIds()
+    const result = await db.query(`SELECT ${member},u.id=ANY($4::text[]) AS online FROM kvartal_auth_users u
       WHERE ${visible} AND u.role='user' AND u.id<>$1 AND strpos(lower(u.username),lower($2))>0
-        AND (NOT $3::boolean OR u.delegated)
+        AND (NOT $3::boolean OR u.delegated) AND (NOT $5::boolean OR u.id=ANY($4::text[]))
       ORDER BY lower(u.username)=lower($2) DESC, strpos(lower(u.username),lower($2)),lower(u.username) LIMIT 30`,
-      [res.locals.user.id,query.data,req.query.admins==='1'])
+      [res.locals.user.id,query.data,req.query.admins==='1',online,req.query.online==='1'])
     res.json({players:result.rows})
   })
 
@@ -67,16 +86,35 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
       ${authorized} AS "canModerate"
       FROM kvartal_auth_users u WHERE u.id=$2 AND ${visible}`,[viewer.id,req.params.id])
     if (!result.rows.length) { res.status(404).json({error:'Профіль не знайдено.'}); return }
-    res.json(result.rows[0])
+    res.json({...result.rows[0],online:onlineIds().includes(req.params.id)})
   })
 
-  router.put('/appearance',async (req,res) => {
-    const parsed = appearance.safeParse(req.body)
+  router.put('/appearance',express.raw({type:'multipart/form-data',limit:'6mb'}),async (req,res) => {
+    let fields=req.body
+    let photo:Buffer|undefined
+    if (Buffer.isBuffer(fields)) {
+      try {
+        const form=await new Response(new Uint8Array(fields),{headers:{'Content-Type':req.get('content-type')!}}).formData()
+        fields=JSON.parse(String(form.get('style')))
+        const file=form.get('image')
+        if (!(file instanceof File) || file.size>5*1024*1024) throw new Error()
+        const bytes=Buffer.from(await file.arrayBuffer())
+        if (!['ffd8ff','89504e470d0a1a0a','52494646'].some(prefix=>bytes.subarray(0,8).toString('hex').startsWith(prefix))) throw new Error()
+        const image=sharp(bytes,{limitInputPixels:25_000_000,failOn:'warning'})
+        const info=await image.metadata()
+        if(!['jpeg','webp','png'].includes(info.format))throw new Error()
+        photo=await image.rotate().resize(256,256,{fit:'cover'}).webp({quality:84}).toBuffer()
+      } catch {
+        res.status(400).json({error:'Виберіть справне фото JPG, PNG або WebP до 5 МБ і 25 Мп.'});return
+      }
+    }
+    const parsed = appearance.safeParse(fields)
     if (!parsed.success) { res.status(400).json({error:'Перевірте оформлення та опис профілю.'}); return }
     const {avatar,tone,bio} = parsed.data
-    await db.query('UPDATE kvartal_auth_users SET avatar=$2,tone=$3,bio=$4,updated_at=NOW() WHERE id=$1',
-      [res.locals.user.id,avatar,tone,bio])
-    notify?.('profiles')
+    await db.query(`UPDATE kvartal_auth_users SET avatar=$2,tone=$3,bio=$4,updated_at=NOW(),
+      photo=CASE WHEN $5 THEN $6 ELSE photo END,photo_bytes=CASE WHEN $5 THEN $7 ELSE photo_bytes END WHERE id=$1`,
+      [res.locals.user.id,avatar,tone,bio,Boolean(photo||parsed.data.removePhoto),photo?randomUUID():null,photo??null])
+    notify?.('profiles',res.locals.user.id)
     res.json({ok:true})
   })
 
@@ -102,8 +140,68 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
       AND (NOT u.delegated OR $4::boolean) RETURNING u.id`,
       [viewer.id,req.params.id,edit.action==='tags'?JSON.stringify(edit.tags):edit.enabled,viewer.role==='admin'])
     if (!result.rows.length) { res.status(403).json({error:'Ви не можете змінити цей профіль.'}); return }
-    notify?.('profiles')
+    notify?.('profiles',req.params.id)
     res.json({ok:true})
+  })
+
+  router.get('/direct/unread',async (_req,res)=>{
+    const result=await db.query('SELECT COUNT(*)::int AS unread FROM kvartal_direct WHERE recipient=$1 AND NOT seen',[res.locals.user.id])
+    res.json(result.rows[0])
+  })
+
+  router.get('/direct',async (_req,res)=>{
+    const result=await db.query(`WITH history AS (
+      SELECT id,body,created,sender=$1 AS mine,CASE WHEN sender=$1 THEN recipient ELSE sender END AS peer,
+        recipient=$1 AND NOT seen AS unread FROM kvartal_direct WHERE sender=$1 OR recipient=$1
+    ), recent AS (
+      SELECT DISTINCT ON(peer) *, (COUNT(*) FILTER(WHERE unread) OVER(PARTITION BY peer))::int AS pending
+      FROM history ORDER BY peer,id DESC
+    ) SELECT row_to_json(p) AS peer,r.pending AS unread,
+      json_build_object('id',r.id::text,'body',r.body,'created',r.created,'mine',r.mine) AS latest
+      FROM recent r JOIN LATERAL (SELECT ${member},u.id=ANY($2::text[]) AS online
+        FROM kvartal_auth_users u WHERE u.id=r.peer) p ON TRUE ORDER BY r.id DESC`,[res.locals.user.id,onlineIds()])
+    res.json({conversations:result.rows})
+  })
+
+  router.get('/direct/:peer',async (req,res)=>{
+    const me=res.locals.user.id
+    const peer=req.params.peer
+    const user=await db.query(`SELECT ${member} FROM kvartal_auth_users u WHERE u.id=$1 AND ${visible}`,[peer])
+    if(me===peer||!user.rows.length){res.status(404).json({error:'Співрозмовника не знайдено.'});return}
+    const before=req.query.before
+    if(before!==undefined && !z.string().regex(/^[1-9]\d{0,17}$/).safeParse(before).success){
+      res.status(400).json({error:'Некоректний номер повідомлення.'});return
+    }
+    const result=await db.query(`SELECT id::text,body,created,sender=$1 AS mine FROM kvartal_direct d
+      WHERE ((sender=$1 AND recipient=$2) OR (recipient=$1 AND sender=$2))
+      AND ($3::bigint IS NULL OR d.id<$3) ORDER BY d.id DESC LIMIT 60`,[me,peer,before??null])
+    res.json({peer:{...user.rows[0],online:onlineIds().includes(peer)},messages:result.rows.reverse()})
+  })
+
+  router.put('/direct/:peer/read',async (req,res)=>{
+    const through=z.string().regex(/^[1-9]\d{0,17}$/).safeParse(req.body?.through)
+    if(!through.success){res.status(400).json({error:'Перевірте повідомлення.'});return}
+    const me=res.locals.user.id
+    const result=await db.query(`UPDATE kvartal_direct SET seen=true
+      WHERE recipient=$1 AND sender=$2 AND id<=$3 AND NOT seen RETURNING id`,[me,req.params.peer,through.data])
+    if(result.rows.length)direct?.(me)
+    res.json({ok:true})
+  })
+
+  router.post('/direct/:peer',async (req,res)=>{
+    const me=res.locals.user.id
+    const peer=req.params.peer
+    const parsed=z.object({body:plain(1000).min(1)}).strict().safeParse(req.body)
+    if(!parsed.success||me===peer){res.status(400).json({error:'Виберіть іншого гравця і введіть до 1000 символів.'});return}
+    const result=await db.query(`WITH sender AS (
+      UPDATE kvartal_auth_users SET last_direct=NOW() WHERE id=$1
+        AND (last_direct IS NULL OR last_direct<=NOW()-INTERVAL '750 milliseconds') RETURNING id
+    ) INSERT INTO kvartal_direct(sender,recipient,body)
+      SELECT sender.id,u.id,$3 FROM sender JOIN kvartal_auth_users u ON u.id=$2 WHERE ${visible}
+      RETURNING id::text`,[me,peer,parsed.data.body])
+    if(!result.rows.length){res.status(429).json({error:'Перевірте отримувача та повторіть за секунду.'});return}
+    direct?.(me);direct?.(peer)
+    res.status(201).json(result.rows[0])
   })
 
   router.get('/chat',async (_req,res) => {
@@ -147,6 +245,7 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
     res.json({ok:true})
   })
   const unavailable: express.ErrorRequestHandler = (_err,_req,res,_next) => {
+    if(_err?.status===413){res.status(413).json({error:'Завелике фото. Ліміт 5 МБ.'});return}
     res.status(503).json({error:'Спільнота тимчасово недоступна. Спробуйте ще раз.'})
   }
   router.use(unavailable)

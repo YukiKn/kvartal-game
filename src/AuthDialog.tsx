@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { request, describeAuthError } from './authRequest.ts'
-import { Community, MyCard, type Watch } from './Community.tsx'
-import { Users, MessageCircle, Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
+import { Community, Mailbox, MyCard, type Watch } from './Community.tsx'
+import { Mail, Users, MessageCircle, Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
 import { modeLabels } from '../shared/protocol.ts'
 
 export type AuthUser = { id: string; email: string | null; username: string | null; role: 'user' | 'admin'; usernameChangeAvailable?: boolean }
 type Mode = 'login' | 'register' | 'admin'
-export type AuthSection = 'profile' | 'notifications' | 'players' | 'chat'
-type Props = { watch?:Watch; open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
+export type AuthSection = 'profile' | 'notifications' | 'players' | 'chat' | 'direct'
+type Props = { unread?:number; watch?:Watch; open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
   roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
 type AuthConfig = { registrationEnabled: boolean; adminEnabled: boolean }
 type AdminOverview = { users: number; verified: number }
-type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
+type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string;online?:boolean}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
 
-export function AuthDialog({ watch, open, user, onClose, onUser, initialSection='profile', roomCode, game='board', registeredOnly=false, onInvite }: Props) {
+export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initialSection='profile', roomCode, game='board', registeredOnly=false, onInvite }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
@@ -25,8 +25,10 @@ export function AuthDialog({ watch, open, user, onClose, onUser, initialSection=
   const [social, setSocial] = useState<SocialData>()
   const [section,setSection]=useState<AuthSection>('profile')
   const profileOpen=section==='profile'
-  const titles={profile:'Ваш профіль',notifications:'Сповіщення',players:'Гравці',chat:'Загальний чат'}
-  const HeaderIcon={profile:ShieldCheck,notifications:Bell,players:Users,chat:MessageCircle}[section]
+  const [peer,setPeer]=useState('')
+  function write(id:string){setPeer(id);setSection('direct');dialog.current?.scrollTo(0,0)}
+  const titles={direct:'Особисті повідомлення',profile:'Ваш профіль',notifications:'Сповіщення',players:'Гравці',chat:'Загальний чат'}
+  const HeaderIcon={direct:Mail,profile:ShieldCheck,notifications:Bell,players:Users,chat:MessageCircle}[section]
   useEffect(()=>{dialog.current?.scrollTo(0,0)},[section,open])
   const inbox=user?.role==='user' && section==='notifications'
   const [socialError,setSocialError]=useState('')
@@ -45,6 +47,7 @@ export function AuthDialog({ watch, open, user, onClose, onUser, initialSection=
 
   useEffect(()=>{
     if(open) {
+      setPeer('')
       setSection(initialSection)
       setFriendNote('')
       setError('')
@@ -201,12 +204,14 @@ export function AuthDialog({ watch, open, user, onClose, onUser, initialSection=
           {user.username&&<>
             <button type="button" aria-pressed={section==='players'} onClick={()=>setSection('players')}><Users size={15}/>Гравці</button>
             <button type="button" aria-pressed={section==='chat'} onClick={()=>setSection('chat')}><MessageCircle size={15}/>Чат</button>
+            <button type="button" aria-pressed={section==='direct'} onClick={()=>write('')}><Mail size={15}/>Особисті{!!unread&&<i>{unread}</i>}</button>
           </>}
           {user.role==='user'&&<button type="button" aria-pressed={section==='notifications'} onClick={()=>{setSection('notifications');setError('');setFriendNote('')}}><Bell size={15}/>Сповіщення
             {!!(social?.incoming.length||social?.invites.length) && <i>{(social?.incoming.length??0)+(social?.invites.length??0)}</i>}</button>}
         </nav>
         {open && user.username && profileOpen && <MyCard key={user.id} user={user} watch={watch}/>}
-        {open && (section==='chat'||section==='players') && <Community key={section+user.id} section={section} user={user} watch={watch} onFriend={()=>void reloadSocial()}/>}
+        {open && (section==='chat'||section==='players') && <Community write={write} key={section+user.id} section={section} user={user} watch={watch} onFriend={()=>void reloadSocial()}/>}
+        {open && section==='direct' && <Mailbox key={user.id} peer={peer} write={write} watch={watch} browse={()=>setSection('players')}/>}
         {(profileOpen||inbox) && socialError && <div className="auth-feedback error" role="alert">{socialError}
           <button type="button" className="button secondary" onClick={()=>void reloadSocial()}>Повторити</button></div>}
         {profileOpen && user.role === 'admin' && <div className="auth-admin-stats">
@@ -230,7 +235,7 @@ export function AuthDialog({ watch, open, user, onClose, onUser, initialSection=
           </div>
           <section className="auth-social"><header><h3>Друзі</h3><span>{social?.friends.length ?? 0}</span>{roomCode && <button className="button secondary" type="button" disabled={busy || !social?.friends.length} onClick={()=>void sendInvites()}><Send size={15}/> Запросити до гри</button>}</header>
             <form className="auth-friend-add" onSubmit={event=>void addFriend(event)}><input value={friendName} onChange={event=>setFriendName(event.target.value)} minLength={3} maxLength={20} required placeholder="Нікнейм гравця" aria-label="Нікнейм гравця"/><button className="button secondary" disabled={busy}><UserPlus size={16}/> Додати</button></form>
-            {social?.friends.map(item=><div className="auth-social-row" key={item.id}><span><UserRound size={15}/>@{item.username}</span><button type="button" onClick={()=>void removeFriend(item.id)} aria-label={'Видалити '+item.username}><Trash2 size={15}/></button></div>)}
+            {social?.friends.map(item=><div className="auth-social-row" key={item.id}><span className="presence" data-online={item.online} title={item.online?'Онлайн':'Не в мережі'}>@{item.username}</span><button type="button" onClick={()=>write(item.id)} aria-label={'Написати '+item.username}><Mail size={15}/></button><button type="button" onClick={()=>void removeFriend(item.id)} aria-label={'Видалити '+item.username}><Trash2 size={15}/></button></div>)}
             {!!social?.outgoing.length && <small>Очікують відповіді: {social.outgoing.map(item=>'@'+item.username).join(', ')}</small>}
           </section>
           {friendNote && <p className="auth-feedback success" role="status"><Check size={16}/>{friendNote}</p>}

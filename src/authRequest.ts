@@ -13,8 +13,8 @@ export function describeAuthError(failure: unknown) {
 export async function request<T>(path: string, body?: unknown, method?: string): Promise<T> {
   const response = await fetch(`/api/auth${path}`, {
     method: method ?? (body === undefined ? 'GET' : 'POST'),
-    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    headers: body instanceof FormData || body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body instanceof FormData ? body : body === undefined ? undefined : JSON.stringify(body),
   })
   const result = await response.json() as T & { error?: string }
   if (!response.ok) {

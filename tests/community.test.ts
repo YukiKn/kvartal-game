@@ -1,3 +1,4 @@
+import sharp from 'sharp'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import express from 'express'
@@ -21,9 +22,10 @@ test('спільнота · пошук, приватність, чат, друж
   }
   await db.query("INSERT INTO kvartal_auth_game_stats VALUES ('uid-Olena','poker',8,3)")
   const events:string[]=[]
+  const directEvents:string[]=[]
   const app=express()
   app.use(express.json())
-  app.use('/api/auth',createAuthRouter({db,ready:()=>true,notifyCommunity:k=>events.push(k)}))
+  app.use('/api/auth',createAuthRouter({db,ready:()=>true,notifyCommunity:k=>events.push(k),onlineIds:()=>['uid-Olena'],notifyDirect:id=>directEvents.push(id)}))
   const server=app.listen(0,'127.0.0.1')
   await once(server,'listening')
   t.after(()=>{server.close()})
@@ -36,12 +38,53 @@ test('спільнота · пошук, приватність, чат, друж
     assert.equal(response.status,status,path+' '+JSON.stringify(result))
     return result
   }
+  const dm='community/direct'
+  const recipient=dm+'/uid-Bohdan', sender=dm+'/uid-Olena'
+  await call('Guest',recipient,'GET',undefined,401)
+  await call('Olena',sender,'POST',{body:'Собі'},400)
+  await call('Olena',recipient,'POST',{body:'Приватне',sender:'uid-Stepan'},400)
+  const sent=await call('Olena',recipient,'POST',{body:'Приватне'},201)
+  assert.deepEqual(directEvents,['uid-Olena','uid-Bohdan'])
+  assert.equal((await call('Bohdan',dm+'/unread')).unread,1)
+  assert.equal((await call('Bohdan',dm)).conversations[0].peer.online,true)
+  assert.equal((await call('Bohdan',dm)).conversations[0].unread,1)
+  assert.equal((await call('Olena',recipient)).messages[0].mine,true)
+  assert.equal((await call('Bohdan',sender)).messages[0].body,'Приватне')
+  assert.equal((await call('Bohdan',sender+'?before='+sent.id)).messages.length,0)
+  for(const third of ['Stepan','Owner']){
+    assert.deepEqual((await call(third,dm)).conversations,[])
+    assert.deepEqual((await call(third,recipient)).messages,[])
+    assert.deepEqual((await call(third,sender)).messages,[])
+    await call(third,sender+'/read','PUT',{through:sent.id})
+  }
+  assert.equal((await call('Bohdan',dm+'/unread')).unread,1)
+  await call('Bohdan',sender+'/read','PUT',{through:sent.id})
+  assert.equal((await call('Bohdan',dm+'/unread')).unread,0)
+
   const chat='community/chat', players='community/players', olena=players+'/uid-Olena', bohdan=players+'/uid-Bohdan'
   await call('Guest',chat,'GET',undefined,401)
   await call('Guest',players,'GET',undefined,401)
   const style={avatar:'gem',tone:'brick',bio:'Люблю покер'}
   await call('Olena','community/appearance','PUT',{...style,delegated:true},400)
   await call('Olena','community/appearance','PUT',style)
+  const savePhoto=async (bytes:Uint8Array)=>{
+    const form=new FormData()
+    form.set('style',JSON.stringify(style))
+    form.set('image',new Blob([new Uint8Array(bytes)],{type:'image/png'}),'user.png')
+    return fetch('http://127.0.0.1:'+address.port+'/api/auth/community/appearance',{method:'PUT',headers:{Cookie:'kvartal_auth=Olena'},body:form})
+  }
+  assert.equal((await savePhoto(Buffer.from('invalid'))).status,400)
+  const original=await sharp({create:{width:380,height:250,channels:3,background:'red'}}).png().toBuffer()
+  assert.equal((await savePhoto(original)).status,200)
+  const file=(await db.query("SELECT photo_bytes FROM kvartal_auth_users WHERE id='uid-Olena'")).rows[0]
+  const meta=await sharp(file.photo_bytes).metadata()
+  assert.deepEqual([meta.width,meta.height,meta.format],[256,256,'webp'])
+  const online=await call('Bohdan',players+'?online=1')
+  assert.equal(online.players.length,1)
+  assert.equal(online.players[0].online,true)
+  assert(online.players[0].photo && !online.players[0].photo_bytes)
+  await call('Olena','community/appearance','PUT',{...style,removePhoto:true})
+  assert.equal((await call('Bohdan',olena)).photo,null)
   const search=await call('Bohdan',players+'?q=lEN')
   assert.equal(search.players.length,1)
   assert.equal(search.players[0].bio,style.bio)

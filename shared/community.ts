@@ -3,8 +3,11 @@ export const tones = ['pine','ocean','brick','honey','slate','berry'] as const
 export type Tone = typeof tones[number]
 export type Tag = { name: string; tone: Tone }
 export type Style = { avatar: typeof avatars[number]; tone: Tone; bio: string }
-export type Member = Style & {
-  id: string; username: string; admin: boolean; owner: boolean; tags: Tag[]
+export type Badge = Pick<Style,'avatar'|'tone'> & { photo?:string|null; tags:Tag[] }
+export type CommunityEvent = 'profiles'|'chat'|'direct'|'presence'
+export type Member = Style & Badge & {
+  online?:boolean
+  id: string; username: string; admin: boolean; owner: boolean
 }
 export type PlayerProfile = Member & {
   stats: { game: string; played: number; wins: number }[]
@@ -13,4 +16,7 @@ export type PlayerProfile = Member & {
   relationship: 'pending' | 'incoming' | 'accepted' | null
 }
 export type ChatMessage = { id: string; author: Member; body: string; created: string }
+export type Letter = { id:string; body:string; created:string; mine:boolean }
+export type Conversation = { peer:Member; latest:Letter; unread:number }
+export type Thread = { peer:Member; messages:Letter[] }
 export type Feed = { messages: ChatMessage[]; admin: boolean; mutedUntil: string | null }

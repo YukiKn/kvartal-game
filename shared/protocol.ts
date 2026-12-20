@@ -61,6 +61,7 @@ export type PlayingCard = { rank: number; suit: '♠' | '♥' | '♦' | '♣' }
 export const modeLabels = {board:'Квартал',durak:'Дурень',poker:'Покер',blackjack:'Блекджек',miner:'Мінер'} as const
 export type GameMode = keyof typeof modeLabels
 export type LobbyInfo = {
+  badge?:import('./community.ts').Badge
   code: string
   host: string
   modes: GameMode[]
@@ -105,7 +106,7 @@ export type CardGameView = Omit<CardGameState, 'miner'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}
 }
 export type PublicRoom = Omit<RoomState, 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak' | 'passwordHash'> & {
-  players: (Omit<Player, 'passes'> & { passes: number; online: boolean; modes: GameMode[] })[]
+  players: (Omit<Player, 'passes'|'accountId'> & { badge?:import('./community.ts').Badge; passes: number; online: boolean; modes: GameMode[] })[]
   deckCounts: [number, number]
   spectators: number; viewers:{name:string; mode:GameMode}[]
   passwordProtected: boolean

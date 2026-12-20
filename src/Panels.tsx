@@ -1,3 +1,4 @@
+import { Avatar, Tags } from './Badge.tsx'
 import { modeLabels } from '../shared/protocol.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
@@ -127,10 +128,11 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
         return <article key={player.id} className={`player${active ? ' player-active' : ''}${player.bankrupt ? ' bankrupt' : ''}`}
           style={{ '--player': colors[player.color] } as CSSProperties}>
           <div className="avatar" title={player.online ? 'У мережі' : 'Поза мережею'}>
-            <TokenIcon token={player.token} size={25} /><i className={player.online ? 'online' : ''} />
+            {player.badge?<Avatar profile={player.badge}/>:<TokenIcon token={player.token} size={25} />}<i className={player.online ? 'online' : ''} />
           </div>
           <div className="player-name">
             <b>{player.name}{room.host === player.id && <Crown size={13} aria-label="Організатор" />}</b>
+            <Tags badge={player.badge}/>
             <small>{player.id===you && 'Ви · '}{player.online ? player.modes.map(id=>modeLabels[id]).join(' / ') : 'Поза мережею'}
               {player.jailed ? ' · У в’язниці' : ''}</small>
           </div>
