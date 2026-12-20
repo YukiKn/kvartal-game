@@ -114,9 +114,8 @@
   .felt.preview::before,.felt.preview::after { border-radius:14px; }
 }
 
-.holdem .my-seat {width:min(100%,760px);position:relative;padding:20px 16px 15px;margin:10px auto 0;border-radius:24px 24px 9px 9px;
-  background:linear-gradient(180deg,#0b1e2d00,#071b2ad1 68%),linear-gradient(180deg,#f3d29833,#d8a76a22);border:1px solid #f5d79c55;box-shadow:0 -8px 30px #0617244f,inset 0 1px #fff2;}
-.holdem .my-seat:before {content:"";position:absolute;inset:0 9% auto;height:1px;background:linear-gradient(90deg,transparent,#ffe3aeaa,transparent)}
+.holdem .my-seat {width:min(100%,760px);position:relative;padding:5px 12px 0;margin:2px auto 0;border:0;border-radius:0;background:transparent;box-shadow:none}
+.holdem .my-seat:before {display:none}
 .hand-layout-picker {display:flex;align-items:center;gap:7px;color:#ffe5ba;font-size:12px;font-weight:650}
 .hand-layout-picker select {width:auto;min-height:30px;padding:3px 27px 3px 9px;border:1px solid #eed49a66;border-radius:8px;color:#fff4dd;background:#0c2635;font:600 12px var(--display)}
 .hand-layout-fan {gap:0;align-items:end;min-height:calc(var(--w)*1.38);padding:12px 10px 0}
@@ -131,8 +130,6 @@
 .hand-layout-fan>*:nth-child(8) {transform:rotate(21deg) translateY(17px)}
 .hand-layout-compact {gap:0;flex-wrap:nowrap;padding:4px 8px 9px;overflow-x:auto;max-width:100%}
 .hand-layout-compact>*+* {margin-left:calc(var(--w)*-.23)}
-.cheat-challenge {display:grid;justify-items:center;gap:5px;padding:12px 16px;border:1px solid #d98762;border-radius:12px;background:#4b2524;color:#fff1df;text-align:center}
-.cheat-challenge span {font-size:13px;opacity:.84}
 .arcade-rule-form {display:grid;gap:16px}
 .arcade-rule-form section {display:grid;gap:11px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel-soft)}
 .arcade-rule-form h3 {margin:0;font:700 17px var(--display)}

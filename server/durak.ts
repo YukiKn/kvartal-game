@@ -113,6 +113,7 @@ function move(room:RoomState,h:DurakHand,a:Exclude<Extract<DurakAction,{revision
       const pair=defencePair(card,h.piles,h.trump)
       if (a.type==='transfer') {
         ensure(h.mode==='transfer','Переведення вимкнене в налаштуваннях.')
+        ensure(h.piles.every(pair=>pair.length===1),'Після першого відбиття перевести атаку вже не можна.')
         ensure(h.piles.length<6,'За один хід можна атакувати лише шістьма картами.')
         ensure(matches(card,h.piles.filter(pair=>pair.length===1)),'Для переведення потрібна карта того ж рангу.')
         const target=order(h,h.defender+1).find(i=>i!==h.defender && h.seats[i].hand.length>0)

@@ -308,3 +308,34 @@
   .durak-center .trick-pairs {gap:6px;font-size:12px}
   .streets {gap:5px}
 }
+
+/* Shared felt-side betting rail */
+.club-dock.poker-dock {position:relative;z-index:1;display:grid;justify-items:center;gap:11px;padding:15px clamp(14px,3vw,28px) 18px;border:0;border-top:1px solid color-mix(in srgb,var(--gold) 18%,var(--edge));border-radius:0 0 16px 16px;background:linear-gradient(180deg,#102a31,#102229);color:#e6ece7}
+.poker-dock .club-status {width:min(100%,820px);justify-content:space-between;gap:8px 18px;color:#cfddda;font-size:13px;text-align:left}
+.poker-dock .club-status b {color:#f1d39a;font:680 13px var(--display);font-variant-numeric:tabular-nums}
+.poker-dock .street-info {color:#afc1c1}
+.poker-dock .moves {width:min(100%,900px);gap:10px}
+.poker-dock .moves form {width:min(100%,700px);display:grid;grid-template-columns:auto minmax(90px,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid #d4c28a2b;border-radius:12px;background:#ffffff08}
+.poker-dock .moves form label {gap:8px;color:#d9e2dd;font-weight:650}
+.poker-dock .moves form input[type=number] {height:40px;width:94px;border:1px solid #667d7866;border-radius:8px;background:#0e2029;color:#fff8ea;font-weight:700;font-variant-numeric:tabular-nums}
+.poker-dock .moves form input[type=range] {width:100%;min-width:70px}
+.poker-dock .moves form .button {min-height:40px;padding-inline:15px}
+.poker-dock .moves>.club-actions {gap:8px;justify-content:center}
+.poker-dock .moves>.club-actions .button {min-width:108px;min-height:40px}
+.poker-dock .inline-error {width:min(100%,700px);margin:0}
+@media(max-width:780px) {
+  .club-dock.poker-dock {gap:8px;padding:11px 10px max(13px,env(safe-area-inset-bottom))}
+  .poker-dock .club-status {font-size:12px}
+  .poker-dock .moves {gap:8px}
+  .poker-dock .moves form {grid-template-columns:1fr auto;padding:8px;gap:8px}
+  .poker-dock .moves form label {grid-column:1;justify-content:space-between}
+  .poker-dock .moves form label input[type=number] {width:86px}
+  .poker-dock .moves form input[type=range] {grid-column:1}
+  .poker-dock .moves form .button {grid-column:2;grid-row:1/3}
+  .poker-dock .moves>.club-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));width:100%}
+  .poker-dock .moves>.club-actions .button {min-width:0;width:100%}
+}
+
+.table-card-challenge {display:block;flex:none;position:relative;margin:0;padding:0;border:0;border-radius:calc(var(--w)*.092);background:transparent;color:inherit;cursor:crosshair;line-height:0;touch-action:manipulation}
+.table-card-challenge:hover,.table-card-challenge:focus-visible {z-index:3;outline:2px solid #e4b863;outline-offset:2px}
+.table-card-challenge:focus:not(:focus-visible) {outline:none}

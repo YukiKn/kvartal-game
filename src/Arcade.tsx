@@ -199,7 +199,14 @@ function DurakField({h,you,send,busy,layout,changeLayout,cardOrder,changeCardOrd
         {h.bottom ? <Face card={h.bottom}/> : <span className="pc slot">{h.trump}</span>}</div>
         <b>Козир {h.trump} · {h.deckCount}</b></div>
       <div className="trick-pairs">{h.piles.length ? h.piles.map(pair=><div className="durak-pair" key={pair[0].rank+pair[0].suit}>
-        {pair.map(card=><Face key={card.rank+card.suit} card={card}/>)}</div>) :
+        {pair.map(card=>{
+          const suspected=h.pendingCheat?.card.rank===card.rank && h.pendingCheat.card.suit===card.suit
+          const mayChallenge=!!you && h.pendingCheat?.by!==you && h.seats.some(seat=>seat.id===you && seat.count>0)
+          return suspected && mayChallenge
+            ? <button className="table-card-challenge" type="button" key={card.rank+card.suit} aria-label={'Перевірити карту '+rankText(card.rank)+card.suit} title="Перевірити цю карту"
+                disabled={busy} onClick={()=>void send({type:'challenge',revision:h.revision})}><Face card={card}/></button>
+            : <Face key={card.rank+card.suit} card={card}/>
+        })}</div>) :
         <span>{h.deadline ? mine?'Виберіть карту':h.seats[h.attacker].name+' атакує':'Партію завершено'}</span>}</div>
       <div className="stock discard"><div className="discard-stack">
         {h.discardCount ? Array.from({length:Math.min(5,h.discardCount)},(_,i)=>
@@ -209,7 +216,6 @@ function DurakField({h,you,send,busy,layout,changeLayout,cardOrder,changeCardOrd
     <div className="durak-action-rail">
       {pending ? <div className="club-actions">
         {h.deadline && <PokerTimer until={h.deadline} offset={offset}/>}
-        <b>{rankText(pending.card.rank)}{pending.card.suit}</b>
         {!pending.cheat && <button className="button secondary" disabled={busy} onClick={()=>void send({type:'play',index:pending.index,revision:h.revision})}>Відбити</button>}
         <button className="button primary" disabled={busy} onClick={()=>void send({type:pending.cheat?'cheat':'transfer',index:pending.index,revision:h.revision})}>
           {pending.cheat?'Зіграти як шулер':'Перевести'}</button>
@@ -220,7 +226,7 @@ function DurakField({h,you,send,busy,layout,changeLayout,cardOrder,changeCardOrd
       {rows.map((row,line)=><div key={line} className={'playable spread-'+layout} style={{'--intervals':Math.max(row.length-1,1)} as CSSProperties}>
         {row.map(({card,index},position)=>{
           const valid=mine && (defending ? !!defencePair(card,h.piles,h.trump) : !h.piles.length || matches(card,h.piles))
-          const transfer=mine && defending && h.mode==='transfer' && h.piles.length<6 && matches(card,open)
+          const transfer=mine && defending && h.mode==='transfer' && h.piles.length<6 && h.piles.every(pair=>pair.length===1) && matches(card,open)
           const cheat=mine && !!h.cheaters && !valid && !transfer && !h.cheatBlocked?.includes(me.id) && (h.cheatUses?.[me.id] ?? 0)<3
           const fan=(position-(row.length-1)/2)*Math.min(4,(split?12:22)/Math.max(1,row.length-1))
           return <button key={card.rank+card.suit} disabled={busy || (!valid && !transfer && !cheat)} onClick={()=>{
@@ -247,9 +253,6 @@ function DurakDock({h,you,send,busy,offset}:{h:DurakRound;you:string|null;send:P
       {h.deadline && <b>{h.pendingCheat?'Перевірка':mine?'Ваш хід':'Ходить '+current.name} · <PokerTimer until={h.deadline} offset={offset}/></b>}
       {!!h.cheatBlocked?.includes(you ?? '') && <small>Вас викрили. Шулерство вимкнене до кінця роздачі.</small>}
     </div>
-    {h.pendingCheat && <div className="cheat-challenge"><strong>{h.seats.find(p=>p.id===h.pendingCheat?.by)?.name} зробив підозрілий хід</strong><span>Викрийте порушення протягом 6 секунд.</span>
-      {you && you!==h.pendingCheat.by && h.seats.some(seat=>seat.id===you && seat.count>0) && <button className="button danger" disabled={busy} onClick={()=>void send({type:'challenge',revision:h.revision})}>Викрити шулера</button>}
-    </div>}
     {mine && (defending || !!h.piles.length) && <div className="club-actions">
       {defending ? <button className="button secondary" disabled={busy} onClick={()=>void send({type:'take',revision:h.revision})}>Забрати карти</button>
         : !!h.piles.length && <button className="button primary" disabled={busy} onClick={()=>void send({type:'pass',revision:h.revision})}>{h.taking || h.seats.length>2?'Пас':'Бито'}</button>}
@@ -329,7 +332,7 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
           <div className="streets">{['Префлоп','Флоп','Терн','Ривер'].map((name,i)=>
             <span key={name} aria-current={h.revealed===[0,3,4,5][i]?'step':undefined} className={h.revealed>=[0,3,4,5][i]?'dealt':''}>{name}</span>)}</div></>}
         </div>
-        {me && <div className={'seat my-seat'+(turn===me?' acting':'')+(me.payout?' paid':'')}><Hand cards={me.hand} made={made} layout={layout}/><HandLayoutPicker value={layout} onChange={changeLayout}/>
+        {me && <div className={'seat my-seat'+(turn===me?' acting':'')+(me.payout?' paid':'')}><Hand cards={me.hand} made={made} layout="fan"/>
           {bj ? <small>Ви · {blackjackValue(me.hand)} оч. · {h.deadline ? turn===me?'Ваш хід':me.action : 'Виплата '+fmt(me.payout)}</small> : <small>{h.seats[h.button]===me?'Ⓓ ':''}Ви · {me.folded?'Пас':pokerNames[me.rank!]} · {h.deadline?'Стек '+fmt(me.stack):'Повернуто '+fmt(me.stack+me.payout)}</small>}
         </div>}
       </>}

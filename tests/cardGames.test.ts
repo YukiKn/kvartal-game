@@ -189,13 +189,13 @@ test('дурень · сортування руки лишає козирі ос
 
   const {room,h,ids,online}=startDurak(3,{durakMode:'transfer'})
   h.attacker=0;h.defender=1;h.turn=1;h.limit=6
-  h.piles=[[c(7,'♠'),c(8,'♠')],[c(10,'♦')]]
+  h.piles=[[c(7,'♠')],[c(10,'♦')]]
   h.seats[0].hand=[c(6,'♣'),c(9,'♣'),c(11,'♣')]
   h.seats[1].hand=[c(10,'♥'),c(13,'♣')]
-  h.seats[2].hand=[c(4,'♣'),c(5,'♦')]
+  h.seats[2].hand=[c(4,'♣'),c(5,'♦'),c(6,'♥')]
   durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1)
   assert.equal(h.defender,2)
-  assert.equal(h.seats[2].hand.length,2)
+  assert.equal(h.seats[2].hand.length,3)
   assert.equal(h.piles.length,3)
 
   const two=startDurak(2,{durakMode:'transfer'})
@@ -221,6 +221,17 @@ test('дурень · обидві атаки після переведення 
     assert.equal(h.discard.length,4)
     assert.equal(h.piles.length,0)
   }
+})
+test('дурень · забороняє переведення після першого відбиття',()=>{
+  const {room,h,ids,online}=startDurak(3,{durakMode:'transfer'})
+  h.attacker=0;h.defender=1;h.turn=1;h.trump='♣'
+  h.piles=[[c(8,'♠'),c(9,'♠')],[c(8,'♥')]]
+  h.seats[0].hand=[c(8,'♦')]
+  h.seats[1].hand=[c(8,'♦'),c(12,'♥')]
+  h.seats[2].hand=[c(8,'♣'),c(13,'♦')]
+  const before=structuredClone(h)
+  assert.throws(()=>durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1),/першого відбиття/)
+  assert.deepEqual(h,before)
 })
 test('дурень · замало карт для переведення, хід і рука не змінюються',()=>{
   const {room,h,ids,online}=startDurak(2,{durakMode:'transfer'})
