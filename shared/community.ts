@@ -15,7 +15,13 @@ export type PlayerProfile = Member & {
   mutedUntil?: string | null
   relationship: 'pending' | 'incoming' | 'accepted' | null
 }
-export type ChatMessage = { id: string; author: Member; body: string; created: string }
+export const stickerIds = ['tram', 'dice', 'clover', 'fire', 'crown', 'cat', 'ace', 'trophy'] as const
+export type StickerId = typeof stickerIds[number]
+export const stickerLabels: Record<StickerId,string> = {
+  tram:'Привіт!', dice:'Зіграємо?', clover:'Удачі!', fire:'Вогонь!',
+  crown:'Топ!', cat:'Ой!', ace:'Мій хід!', trophy:'Браво!'
+}
+export type ChatMessage = { id: string; author: Member; body: string; sticker: StickerId | null; created: string }
 export type Letter = { id:string; body:string; created:string; mine:boolean }
 export type Conversation = { peer:Member; latest:Letter; unread:number }
 export type Thread = { peer:Member; messages:Letter[] }

@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Avatar, icons } from './Badge.tsx'
 import type { CommunityEvent, Conversation, Thread, Letter } from '../shared/community.ts'
-import { ArrowLeft, Check, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera } from 'lucide-react'
-import { avatars, tones, type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone } from '../shared/community.ts'
+import { ArrowLeft, Check, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera, Sticker } from 'lucide-react'
+import { ChatSticker } from './ChatSticker.tsx'
+import { stickerIds, stickerLabels, type StickerId, avatars, tones, type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone } from '../shared/community.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
 import { describeAuthError, request } from './authRequest.ts'
 import type { AuthUser } from './AuthDialog.tsx'
@@ -223,6 +224,47 @@ function Directory({watch,open,query,setQuery,admins,setAdmins,online,setOnline}
   </>
 }
 
+export function HomeChat(props:Props&{open:Open}){
+  const [draft,setDraft]=useState('')
+  return <section className="panel player-hub home-chat" aria-label="Загальний чат">
+    <div className="panel-head"><h2><MessageCircle size={18}/>Загальний чат</h2></div>
+    <GlobalChat {...props} draft={draft} setDraft={setDraft}/>
+  </section>
+}
+
+function StickerPicker({send,busy}:{send:(id:StickerId)=>void;busy:boolean}){
+  const [expanded,toggle]=useState(false)
+  const root=useRef<HTMLDivElement>(null)
+  const trigger=useRef<HTMLButtonElement>(null)
+  useEffect(()=>{
+    if(!expanded)return
+    function dismiss(event:Event){
+      if(!root.current?.contains(event.target as Node))toggle(false)
+    }
+    document.addEventListener('pointerdown',dismiss)
+    document.addEventListener('focusin',dismiss)
+    return ()=>{
+      document.removeEventListener('pointerdown',dismiss)
+      document.removeEventListener('focusin',dismiss)
+    }
+  },[expanded])
+  return <div ref={root} onKeyDown={event=>{
+    if(expanded&&event.key==='Escape'){
+      event.preventDefault()
+      event.stopPropagation()
+      toggle(false)
+      trigger.current?.focus()
+    }
+  }}>
+    <button ref={trigger} type="button" className="sticker-toggle" title="Наліпки" aria-label="Наліпки"
+      aria-expanded={expanded} disabled={busy} onClick={()=>toggle(!expanded)}><Sticker size={22}/></button>
+    {expanded&&<div className="sticker-picker" role="group" aria-label="Виберіть наліпку">
+      {stickerIds.map(id=><button key={id} type="button" title={stickerLabels[id]} aria-label={'Надіслати наліпку «'+stickerLabels[id]+'»'}
+        onClick={()=>{toggle(false);send(id)}}><ChatSticker id={id}/></button>)}
+    </div>}
+  </div>
+}
+
 function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:string;setDraft:(v:string)=>void}){
   const {data,status,retry}=useLive<Feed>('/community/chat',watch)
   const log=useRef<HTMLDivElement>(null)
@@ -241,6 +283,16 @@ function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:stri
     const timer=setTimeout(retry,Math.max(1000,Date.parse(data.mutedUntil)-Date.now()+100))
     return ()=>clearTimeout(timer)
   },[data?.mutedUntil,retry])
+  function send(sticker?:StickerId){
+    if(!sticker&&!draft.trim())return
+    void run(async()=>{
+      await request('/community/chat',sticker?{sticker}:{body:draft.trim()})
+      if(!sticker)setDraft('')
+      bottom.current=true
+      setUnread(false)
+      retry()
+    })
+  }
   if(!data)return status
   return <>
     <div className="chat-stream" ref={log} role="log" aria-label="Загальний чат" onScroll={e=>{
@@ -261,7 +313,7 @@ function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:stri
               onClick={()=>{if(window.confirm('Видалити повідомлення від @'+m.author.username+'?'))void run(async()=>{
                 await request('/community/chat/'+m.id,undefined,'DELETE');retry()
               })}}><Trash2 size={15}/></button>}
-            <p>{m.body}</p>
+            <p>{m.sticker && stickerIds.includes(m.sticker) ? <ChatSticker id={m.sticker}/> : m.body}</p>
           </article>
         </div>
       })}
@@ -269,15 +321,9 @@ function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:stri
     {unread&&<button className="button secondary" onClick={()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight}}>До останніх повідомлень</button>}
     {warning}
     {data.mutedUntil?<p className="member-hint">Ви зможете писати після {time(data.mutedUntil)}.</p>:
-    <form className="community-input" onSubmit={e=>{
-      e.preventDefault()
-      if(!draft.trim())return
-      void run(async()=>{
-        await request('/community/chat',{body:draft.trim()})
-        bottom.current=true;setDraft('');retry()
-      })
-    }}>
-      <input aria-label="Повідомлення в загальний чат" placeholder="Написати всім гравцям" maxLength={500} value={draft} readOnly={busy} onChange={e=>setDraft(e.target.value)}/>
+    <form className="community-input chat-composer" onSubmit={e=>{e.preventDefault();send()}}>
+      <input aria-label="Повідомлення в загальний чат" placeholder="Написати всім…" maxLength={500} value={draft} readOnly={busy} onChange={e=>setDraft(e.target.value)}/>
+      <StickerPicker send={send} busy={busy}/>
       <button className="button primary" aria-label="Надіслати" disabled={busy||!draft.trim()}><Send size={18}/></button>
     </form>}
   </>

@@ -128,3 +128,33 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
   .member-palette button {height:auto;aspect-ratio:1}
   .chat-remove {height:38px;width:34px}
 }
+
+.sidebar .home-chat {padding:13px 14px 14px;gap:10px}
+.home-chat .panel-head {border-bottom:1px solid var(--edge);padding:0 0 11px}
+.home-chat .panel-head h2 {font-size:16px}
+.home-chat .chat-stream {height:clamp(168px,26dvh,264px);padding:0 3px 0 0;overscroll-behavior:auto}
+.home-chat .chat-date {padding:3px 0 6px;display:flex;align-items:center;gap:10px;justify-content:center}
+.home-chat .chat-post {padding:3px 0 9px 41px}
+.home-chat .chat-author .member-icon {width:33px;height:33px;top:6px}
+.home-chat .chat-author {font-size:13px}
+.home-chat .chat-author .member-name {gap:4px}
+.home-chat .chat-post p {font-size:14px}
+.home-chat .chat-remove {height:30px;width:30px}
+.chat-composer {position:relative;gap:6px}
+.chat-composer input {padding-inline:11px 44px;height:44px}
+.chat-composer .button {width:44px;min-width:44px;min-height:44px;flex:none}
+.chat-composer .sticker-toggle {display:grid;place-items:center;background:none;border:none;color:var(--muted);border-radius:8px;width:40px;height:40px;margin-left:-48px}
+.chat-composer .sticker-toggle:is(:hover,[aria-expanded=true]) {background:var(--edge);color:var(--ink)}
+.sticker-picker {position:absolute;bottom:calc(100% + 6px);right:0;width:min(100%,340px);z-index:3;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px;padding:7px;border-radius:12px;background:var(--surface);border:1px solid var(--edge);box-shadow:0 5px 22px #05191c38}
+.sticker-picker button {background:none;border:none;padding:2px;border-radius:7px;min-width:0}
+.sticker-picker button:is(:hover,:focus-visible) {background:var(--surface-2)}
+.chat-sticker {display:block;width:100%;height:auto;filter:drop-shadow(1px 0 #fff) drop-shadow(-1px 0 #fff) drop-shadow(0 1px #fff) drop-shadow(0 -1px #fff) drop-shadow(0 2px 1px #122f3533)}
+.chat-post .chat-sticker {width:104px;margin:2px 0 3px}
+@media (prefers-reduced-motion:no-preference) {
+  .sticker-picker .chat-sticker {transition:transform .16s ease-out}
+  .sticker-picker button:is(:hover,:focus-visible) .chat-sticker {transform:rotate(5deg) scale(1.07)}
+}
+@media(max-width:700px){
+  .entry-workspace .sidebar .home-chat {margin-top:8px}
+  .chat-composer input {font-size:16px}
+}

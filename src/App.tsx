@@ -11,6 +11,7 @@ import { useBoardSounds } from './sound.ts'
 import { GameBoard } from './Board.tsx'
 import { LogoFilters } from './Icons.tsx'
 import { CellDirectory } from './CellDirectory.tsx'
+import { HomeChat } from './Community.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { CardDetail, DeckShelf, deckNames, Roulette } from './CityTable.tsx'
 import { Activity, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
@@ -613,6 +614,7 @@ export default function App() {
               {previousRoom && mode !== 'browse' && <button type="button" className="text-button resume-link" disabled={inactive || restoring}
                 onClick={() => void run(() => connection.resume(previousRoom))}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button>}
             </section>
+            {authUser?.username && <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/>}
             {gameMode === 'board' && <button className="guide-link" type="button" onClick={() => show('help')}>
               <CircleHelp size={19} /> Як грати в «Квартал» <ArrowUpRight size={16} />
             </button>}

@@ -2,7 +2,7 @@ import express, { type Request } from 'express'
 import { randomUUID } from 'node:crypto'
 import sharp from 'sharp'
 import { z } from 'zod'
-import { avatars, tones } from '../shared/community.ts'
+import { avatars, tones, stickerIds, stickerLabels } from '../shared/community.ts'
 import type { AuthDatabase, AuthUser } from './auth.ts'
 
 export const communitySchema = `
@@ -36,6 +36,7 @@ export const communitySchema = `
     body TEXT NOT NULL CHECK (length(body) BETWEEN 1 AND 500),
     created TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
+  ALTER TABLE kvartal_global_chat ADD COLUMN IF NOT EXISTS sticker TEXT;
 `
 
 const plain = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}\u202a-\u202e\u2066-\u2069]*$/u)
@@ -224,7 +225,7 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
 
   router.get('/chat',async (_req,res) => {
     const viewer = res.locals.user
-    const messages = await db.query(`SELECT c.id::text,c.body,c.created, row_to_json(p) AS author
+    const messages = await db.query(`SELECT c.id::text,c.body,c.sticker,c.created, row_to_json(p) AS author
       FROM kvartal_global_chat c JOIN LATERAL (SELECT ${member} FROM kvartal_auth_users u WHERE u.id=c.author) p ON TRUE
       ORDER BY c.id DESC LIMIT 80`)
     const access = await db.query(`SELECT (role='admin' OR delegated) AS admin,
@@ -233,17 +234,22 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
   })
 
   router.post('/chat', async (req,res) => {
-    const parsed = z.object({body:plain(500).min(1)}).strict().safeParse(req.body)
-    if (!parsed.success) { res.status(400).json({error:'Введіть від 1 до 500 символів.'}); return }
+    const parsed = z.union([
+      z.object({body:plain(500).min(1)}).strict(),
+      z.object({sticker:z.enum(stickerIds)}).strict()
+    ]).safeParse(req.body)
+    if (!parsed.success) { res.status(400).json({error:'Виберіть наліпку або введіть від 1 до 500 символів.'}); return }
+    const sticker = 'sticker' in parsed.data ? parsed.data.sticker : null
+    const body = 'body' in parsed.data ? parsed.data.body : 'Наліпка · '+stickerLabels[parsed.data.sticker]
     const result = await db.query(`WITH sender AS (
       UPDATE kvartal_auth_users SET last_post=NOW() WHERE id=$1
         AND (muted_until IS NULL OR muted_until<=NOW()) AND (last_post IS NULL OR last_post<=NOW()-INTERVAL '2 seconds')
       RETURNING id
     ), posted AS (
-      INSERT INTO kvartal_global_chat(author,body) SELECT id,$2 FROM sender RETURNING id
+      INSERT INTO kvartal_global_chat(author,body,sticker) SELECT id,$2,$3 FROM sender RETURNING id
     ), cleanup AS (
       DELETE FROM kvartal_global_chat WHERE id <= (SELECT id-500 FROM posted)
-    ) SELECT id::text FROM posted`,[res.locals.user.id,parsed.data.body])
+    ) SELECT id::text FROM posted`,[res.locals.user.id,body,sticker])
     if (!result.rows.length) {
       const muted = await db.query('SELECT id FROM kvartal_auth_users WHERE id=$1 AND muted_until>NOW()',[res.locals.user.id])
       if (muted.rows.length) res.status(403).json({error:'Вам тимчасово заборонено писати в чат.'})
