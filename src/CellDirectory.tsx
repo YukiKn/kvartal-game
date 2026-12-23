@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronRight, Search } from 'lucide-react'
 import { board, groups, money, mortgageTurnsRemaining, rentLabel, rentRate, turnCountLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
 import type { PublicRoom } from '../shared/protocol.ts'
-import { CellIcon } from './Icons.tsx'
+import { CellIcon, useCities } from './Icons.tsx'
 import { PropertyCard } from './Panels.tsx'
 import type { Act } from './Panels.tsx'
 
@@ -34,6 +34,7 @@ function describe(cell: Cell, room?: PublicRoom) {
 export function CellDirectory({ room, you, ownOnly, act, pending, clearError }: {
   room?: PublicRoom; you: string | null; ownOnly: boolean; act: Act; pending: boolean; clearError: () => void
 }) {
+  const cities = useCities()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<Filter>(ownOnly ? 'mine' : 'all')
   const [selected, setSelected] = useState<Cell>()
@@ -58,7 +59,7 @@ export function CellDirectory({ room, you, ownOnly, act, pending, clearError }: 
     if (filter === 'free' && (!('price' in cell) || asset)) return false
     if (filter === 'pledged' && !asset?.mortgaged) return false
     const label = 'price' in cell ? cell.label ?? '' : ''
-    return [cell.name, label, category(cell)].some(value => normalize(value).includes(needle))
+    return [cell.name, label, category(cell), cities[cell.id]?.[0] ?? ''].some(value => normalize(value).includes(needle))
   })
   const options: Filter[] = ['all', 'free']
   if (you) options.push('mine')
@@ -66,7 +67,7 @@ export function CellDirectory({ room, you, ownOnly, act, pending, clearError }: 
   return <>
     <div hidden={Boolean(selected)}>
       <label className="cell-search"><Search size={18} />
-        <input type="search" ref={search} aria-label="Пошук клітинки" placeholder="Назва компанії або групи" value={query}
+        <input type="search" ref={search} aria-label="Пошук клітинки" placeholder="Компанія, група або місто" value={query}
           onChange={event => { setQuery(event.target.value); list.current?.scrollTo(0, 0) }} />
       </label>
       <div className="cell-options">
@@ -77,6 +78,7 @@ export function CellDirectory({ room, you, ownOnly, act, pending, clearError }: 
       <div className="cell-results" ref={list}>
         {!matches.length && <p>{ownOnly && !needle ? 'Куплені компанії з’являться тут.' : 'Збігів немає. Змініть пошук або фільтр.'}</p>}
         {matches.map(cell => {
+          const city = cities[cell.id]?.[0]
           const { detail, amount } = describe(cell, room)
           return <button type="button" className="cell-result" key={cell.id} onClick={event => {
             lastRow.current = event.currentTarget
@@ -84,7 +86,7 @@ export function CellDirectory({ room, you, ownOnly, act, pending, clearError }: 
             setSelected(cell)
           }}>
             <CellIcon cell={cell} size={32} />
-            <span><b>{cell.name}</b><small>{detail}</small></span>
+            <span><b>{city && city+' · '}{cell.name}</b><small>{detail}</small></span>
             <strong>{amount}</strong><ChevronRight size={16} />
           </button>
         })}

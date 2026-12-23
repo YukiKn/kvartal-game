@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
+import { Map as MapIcon, MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
   Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
 import { board, colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
@@ -9,7 +9,8 @@ import type { Action, Entry, LobbyInfo, Message, PublicRoom, Session, Trade } fr
 import { VictorySummary } from './BoardEffects.tsx'
 import { useBoardSounds } from './sound.ts'
 import { GameBoard } from './Board.tsx'
-import { LogoFilters } from './Icons.tsx'
+import { CellIcon, LogoFilters, MapContext, useCities } from './Icons.tsx'
+import { mapIds, mapNames, type BoardMap } from './boardMaps.ts'
 import { CellDirectory } from './CellDirectory.tsx'
 import type { StickerId } from '../shared/community.ts'
 import { HomeChat } from './Community.tsx'
@@ -27,7 +28,7 @@ import type { Mode, CardAct } from './Arcade.tsx'
 import { AuthDialog } from './AuthDialog.tsx'
 import type { AuthUser, AuthSection } from './AuthDialog.tsx'
 
-type Panel = 'help' | 'rules' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
+type Panel = 'maps' | 'help' | 'rules' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
 type SiteNotifications = { friendRequests: {id:string;username:string}[]; invites: {id:string;code:string;game:string;inviter:string}[] }
 function copyText(text: string) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text)
@@ -44,6 +45,8 @@ function copyText(text: string) {
 function ActionBar({ room, you, act, pending, open, offset }: {
   room?: PublicRoom; you: string | null; act: Act; pending: boolean; open: (panel: Panel) => void; offset: number
 }) {
+  const cities = useCities()
+  const cardName = (id:number) => cities[id]?.[0] ?? board[id].name
   const [bid, setBid] = useState('')
   const self = room?.players.find(player => player.id === you)
   const current = room?.players[room.turn]
@@ -80,7 +83,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     if (room.phase === 'auction' && auction) {
       const leader = room.players.find(player => player.id === auction.leader)
       const minBid = minimumBid(board[auction.cell], auction.price)
-      title = `Аукціон · ${board[auction.cell].name}`
+      title = `Аукціон · ${cardName(auction.cell)}`
       detail = leader ? `${leader.name} лідирує зі ставкою ${money(auction.price)}.` : `Перша ставка від ${money(minBid)}.`
       if (self && !self.bankrupt && !auction.passed.includes(self.id) && auction.leader !== self.id) {
         actions = <><form className="bid-form" onSubmit={event => { event.preventDefault(); void act({ type: 'bid', amount: fromCrowns(Number(bid)) }) }}>
@@ -105,7 +108,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     } else if (room.phase === 'buy') {
       const cell = board[current.position]
       const shortfall = 'price' in cell ? Math.max(0, cell.price - current.cash) : 0
-      detail = `${cell.name}${isTurn && shortfall ? ' · бракує ' + money(shortfall) : ''}`
+      detail = `${cardName(cell.id)}${isTurn && shortfall ? ' · бракує ' + money(shortfall) : ''}`
       if (isTurn && 'price' in cell) actions = <>
         {shortfall > 0 && <button className="button secondary" disabled={pending} onClick={() => open('mortgagePurchase')}>
           <LockKeyhole size={16} /> Заставити компанії
@@ -121,7 +124,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
         <button className="button danger" disabled={pending} onClick={() => open('bankrupt')}>Оголосити банкрутство</button>
       </>
     } else if (room.phase === 'manage') {
-      detail = room.extra ? 'Дубль дає право кинути ще раз.' : rentCharge ? '' : board[current.position].name
+      detail = room.extra ? 'Дубль дає право кинути ще раз.' : rentCharge ? '' : cardName(current.position)
       if (isTurn) actions = <button className="button primary" disabled={pending} onClick={click('end')}>
         {room.extra ? 'До додаткового кидка' : 'Завершити хід'} <ArrowRight size={16} /></button>
     } else if (room.phase === 'roll') {
@@ -143,7 +146,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     </div>
     {rentCharge && <div className={`rent-charge${rentCharge.paid ? '' : ' rent-debt'}`} role="status">
       <div><strong>{rentChargeLabel(rentCharge)}</strong>
-        <small>{board[rentCharge.cell].name} · {rentPayer?.name} → {rentOwner?.name}</small></div>
+        <small>{cardName(rentCharge.cell)} · {rentPayer?.name} → {rentOwner?.name}</small></div>
       <b>{money(rentCharge.amount)}</b>
     </div>}
     {actions && <div className="action-group control-actions">{actions}</div>}
@@ -151,6 +154,12 @@ function ActionBar({ room, you, act, pending, open, offset }: {
 }
 
 export default function App() {
+  const [boardMap,setBoardMap] = useState<BoardMap>(() => {
+    try {
+      const saved = localStorage.getItem('kvartal-board-map')
+      return mapIds.find(id => id === saved) ?? 'local'
+    } catch { return 'local' }
+  })
   const connection = useConnection()
   const { snapshot, connected, restoring, error, setError } = connection
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
@@ -486,7 +495,7 @@ export default function App() {
 
   const modePicker = <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
         turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
-  return <>
+  return <MapContext value={boardMap}>
     <a className="skip-game" href="#play-area" onClick={event => {
       event.preventDefault()
       document.getElementById('play-area')?.focus()
@@ -503,6 +512,10 @@ export default function App() {
         <strong>Квартал</strong>
       </button>
       {modePicker}
+      {gameMode === 'board' && <button className="map-trigger" type="button" onClick={()=>show('maps')}
+        title={'Мапа · '+mapNames[boardMap]} aria-label={'Мапа · '+mapNames[boardMap]} aria-haspopup="dialog">
+        <MapIcon size={18}/><span>{boardMap==='local' ? 'Мапа' : mapNames[boardMap]}</span>
+      </button>}
       <div className="top-actions">
         <span className={`network ${connected ? '' : 'offline'}`} title={connected ? 'Сервер у мережі' : 'З’єднання…'}>
           {connected ? <i /> : <WifiOff size={15} />}<span>{connected ? 'У мережі' : 'З’єднання…'}</span></span>
@@ -643,9 +656,22 @@ export default function App() {
     </main>
 
     {(panel || cell) && <Modal key={cell?.id ?? panel} close={close} title={cell ? 'Картка клітинки' : ({
-      help: 'Правила гри', rules: 'Налаштування правил', profile: 'Мій профіль', trade: tradeDraft ? 'Зустрічна пропозиція' : 'Обмін', tradeView: 'Умови обміну', victory: 'Підсумки партії',
+      maps: 'Мапа поля', help: 'Правила гри', rules: 'Налаштування правил', profile: 'Мій профіль', trade: tradeDraft ? 'Зустрічна пропозиція' : 'Обмін', tradeView: 'Умови обміну', victory: 'Підсумки партії',
       assets: 'Моя власність', invite: 'Запросити друзів', bankrupt: 'Банкрутство', exit: 'Вийти з гри', leave: 'Залишити кімнату?', cells: 'Клітинки поля', roulette: 'Рулетка', casino: 'Казино', card: 'Картка події', mortgagePurchase: 'Застава для купівлі',
     } as const)[panel!]}>
+      {panel === 'maps' && <div className="map-options">
+        {mapIds.map(id => <button key={id} type="button" aria-pressed={id===boardMap} onClick={()=>{
+          setBoardMap(id)
+          try { localStorage.setItem('kvartal-board-map',id) } catch { /* Available for this tab only. */ }
+          close()
+        }}>
+          <span className="map-samples" aria-hidden="true"><MapContext value={id}>
+            {[1,9,39].map(index=><CellIcon key={index} cell={board[index]}/>)}
+          </MapContext></span>
+          <b>{mapNames[id]}</b>{id===boardMap && <Check size={18}/>}
+        </button>)}
+        <p>Мапа змінює вигляд карток тільки для вас. Ціни, правила та власники залишаються ті самі.</p>
+      </div>}
       {cell && <PropertyCard cell={cell} room={room} you={you} act={act} pending={inactive} />}
       {panel === 'mortgagePurchase' && room && <MortgagePurchase room={room} you={you} act={act}
         pending={inactive} owned={() => show('assets')} close={close} />}
@@ -712,5 +738,5 @@ export default function App() {
     {directToast&&unread>0&&authUser?.username&&<div className="notification-toast direct-toast" role="status"><button type="button" onClick={()=>{setDirectToast(false);openAuth('direct')}}>
       <MessageCircle size={18}/><span>Нове особисте повідомлення<small>Натисніть, щоб відкрити діалоги</small></span>
     </button><button type="button" aria-label="Закрити сповіщення про повідомлення" onClick={()=>setDirectToast(false)}><X size={16}/></button></div>}
-  </>
+  </MapContext>
 }
