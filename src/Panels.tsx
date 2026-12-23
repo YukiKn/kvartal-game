@@ -7,13 +7,13 @@ import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeftRight, Banknote, Building2, Check, CircleHelp,
   Clock3, Coins, Crown, Eye, Flag, Gavel, History, House, LockKeyhole, MessageCircle,
   Send, Settings2, ShieldCheck, Ticket, UserMinus, Users, X } from 'lucide-react'
-import { board, canMortgage, colors, developmentLevels, groupRentMultiplier, groups, money, mortgageTurnsRemaining,
+import { canMortgage, colors, developmentLevels, groupRentMultiplier, groups, money, mortgageTurnsRemaining,
   mortgageDurationTurns, properties, rentLabel, rentRate, stationRents, turnCountLabel, utilityRates } from '../shared/board.ts'
-import type { Cell } from '../shared/board.ts'
+import { category, mapText, type MapCell as Cell } from './boardMaps.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
 import { defaultRules } from '../shared/protocol.ts'
 import type { Action, Bundle, Entry, Message, PublicRoom, Rules, Trade as TradeValue } from '../shared/protocol.ts'
-import { CellIcon, TokenIcon, tokenNames } from './Icons.tsx'
+import { CellIcon, TokenIcon, tokenNames, useBoard } from './Icons.tsx'
 import { ownerInitials } from './ownership.ts'
 import { rouletteChancePercent, rouletteMaximum, tokenIds } from '../shared/city.ts'
 import type { TokenId } from '../shared/city.ts'
@@ -115,6 +115,7 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
   room: PublicRoom; you: string | null; owned: () => void; act: Act; pending: boolean; negotiate: (player: string) => void
   ownerFocus?: string; focusOwner: (player: string) => void; openProfile?:(id:string)=>void
 }) {
+  const board = useBoard()
   const self = room.players.find(player => player.id === you)
   const playing = room.status === 'playing'
   const lobby = room.status === 'lobby'
@@ -196,6 +197,7 @@ export function RoomChat({error,...props}:ActivityProps & {error:string}) {
 }
 
 export function Activity({room, send, history, connected, chatOnly=false}:ActivityProps & {chatOnly?:boolean}) {
+  const board = useBoard()
   const [tab, setTab] = useState<'log' | 'chat'>(chatOnly?'chat':'log')
   const [text, setText] = useState('')
   const [old, setOld] = useState<(Entry | Message)[]>([])
@@ -238,7 +240,7 @@ export function Activity({room, send, history, connected, chatOnly=false}:Activi
       {!entries.length && <div className="empty-activity"><MessageCircle size={23} /> Розпочніть розмову</div>}
       {entries.map(entry => 'name' in entry
         ? <div className="message" key={entry.id}><div><b style={{ '--author': entry.color === null ? undefined : colors[entry.color] } as CSSProperties}>{entry.name}</b><time>{timestamp(entry.at)}</time></div><p><MessageContent sticker={entry.sticker} text={entry.text}/></p></div>
-        : <div className={`log-item log-${entry.kind}`} key={entry.id}><span /> <p>{entry.text}</p><time>{timestamp(entry.at)}</time></div>)}
+        : <div className={`log-item log-${entry.kind}`} key={entry.id}><span /> <p>{entry.kind==='game'||entry.kind==='money'?mapText(board,entry.text):entry.text}</p><time>{timestamp(entry.at)}</time></div>)}
     </div>
     {tab === 'chat' && <form className="chat-form" onSubmit={async event => { event.preventDefault(); if (text.trim() && await send(text)) setText('') }}>
       <input placeholder="Повідомлення…" aria-label="Повідомлення" maxLength={280} value={text} onChange={event => setText(event.target.value)} />
@@ -270,7 +272,7 @@ export function PropertyCard({ cell, room, you, act, pending }: { cell: Cell; ro
   }
   return <div className="property-card">
     <div className="property-banner" style={{ '--district': group?.[1] ?? '#eab761' } as CSSProperties}>
-      <CellIcon cell={cell} size={29} /><div><small>{group?.[0] ?? ('price' in cell ? cell.kind === 'station' ? 'Цифровий сервіс' : 'Кінотеатр' : 'Міська клітинка')}</small>
+      <CellIcon cell={cell} size={29} /><div><small>{category(cell)}</small>
         <b>{cell.name}</b></div>
       {'price' in cell && <div className="property-amount"><small>{rent ? 'Поточна оренда' : 'Ціна купівлі'}</small>
         <strong>{rent ? rentLabel(rent) : money(cell.price)}</strong></div>}
@@ -289,7 +291,7 @@ export function PropertyCard({ cell, room, you, act, pending }: { cell: Cell; ro
         {cell.kind === 'street' && <div><dt>Базова оренда повної групи без застав</dt><dd>{money(cell.rents![0] * groupRentMultiplier)}</dd></div>}
         {cell.kind === 'station' && stationRents.map((rate, index) => <div key={rate}><dt>Цифрових сервісів без застави · {index + 1}</dt><dd>{money(rate)}</dd></div>)}
         {cell.kind === 'utility' && utilityRates.map((rate, index) => <div key={rate}>
-          <dt>Кінотеатрів без застави · {index + 1}</dt><dd>Сума кубиків × {money(rate)}</dd></div>)}
+          <dt>{cell.logo ? 'Відеосервісів' : 'Кінотеатрів'} без застави · {index + 1}</dt><dd>Сума кубиків × {money(rate)}</dd></div>)}
         {group && <div><dt>Вартість будівництва</dt><dd>{money(group[2])}</dd></div>}
         <div><dt>Вартість застави</dt><dd>{money(cell.price / 2)}</dd></div>
         <div><dt>Викуп застави</dt><dd>{money(redemption)}</dd></div>
@@ -313,6 +315,7 @@ export function PropertyCard({ cell, room, you, act, pending }: { cell: Cell; ro
 export function MortgagePurchase({ room, you, act, pending, owned, close }: {
   room: PublicRoom; you: string | null; act: Act; pending: boolean; owned: () => void; close: () => void
 }) {
+  const board = useBoard()
   const self = room.players[room.turn]
   const target = board[self.position]
   if (room.status !== 'playing' || room.phase !== 'buy' || self.id !== you || !('price' in target)) {
@@ -325,7 +328,7 @@ export function MortgagePurchase({ room, you, act, pending, owned, close }: {
       {shortfall > 0 ? <> Бракує <b>{money(shortfall)}</b>.</> : <> Можна купувати.</>}</p>
     {eligible.length ? <div className="asset-list">{eligible.map(cell =>
       <article className="asset-row mortgage-row" key={cell.id}>
-        <span><CellIcon cell={cell} size={21} /></span><b>{cell.name}</b>
+        <span><CellIcon cell={board[cell.id]} size={21} /></span><b>{board[cell.id].name}</b>
         <button type="button" className="button secondary" disabled={pending}
           onClick={() => void act({ type: 'mortgage', cell: cell.id })}>Заставити за {money(Math.floor(cell.price / 2))}</button>
       </article>)}</div> : <p>Серед вашої власності немає компаній, готових до застави.</p>}
@@ -340,6 +343,7 @@ export function MortgagePurchase({ room, you, act, pending, owned, close }: {
 function BundleFields({ title, player, room, value, set }: {
   title: string; player: Member; room: PublicRoom; value: Bundle; set: (value: Bundle) => void
 }) {
+  const board = useBoard()
   return <fieldset className="bundle"><legend>{title}</legend>
     <label className="field">Готівка, ₡ <input type="number" min={0} max={toCrowns(player.cash)} step={crownStep} required
       value={Number.isFinite(value.cash) ? toCrowns(value.cash) : ''}
@@ -351,7 +355,7 @@ function BundleFields({ title, player, room, value, set }: {
       return <label className="check-line swap-company" key={cell.id}><input type="checkbox" disabled={Boolean(built)}
         checked={value.cells.includes(cell.id)}
         onChange={event => set({ ...value, cells: event.target.checked ? [...value.cells, cell.id] : value.cells.filter(id => id !== cell.id) })} />
-        <CellIcon cell={cell} size={21} />{cell.name}{room.assets[cell.id].mortgaged ? ' · застава' : ''}</label>
+        <CellIcon cell={board[cell.id]} size={21} />{board[cell.id].name}{room.assets[cell.id].mortgaged ? ' · застава' : ''}</label>
     })}
   </fieldset>
 }
@@ -383,19 +387,20 @@ export function TradeForm({ room, you, send, pending, targetId, counter }: {
       <ArrowLeftRight size={16} /> {counter ? 'Надіслати зустрічну' : 'Запропонувати обмін'}</button>
   </form>
 }
-function summarize(bundle: Bundle) {
+function summarize(board: Cell[], bundle: Bundle) {
   return [bundle.cash ? money(bundle.cash) : '', ...bundle.cells.map(id => board[id].name),
     bundle.passes ? 'Перепустки · ' + bundle.passes : ''].filter(Boolean).join(', ') || '—'
 }
 export function TradeNotice({ room, trade, you, pending, act, counter }: {
   room: PublicRoom; trade: TradeValue; you: string | null; pending: boolean; act: Act; counter: () => void
 }) {
+  const board = useBoard()
   const received = trade.to === you
   const member = room.players.find(player => player.id === (received ? trade.from : trade.to))
   return <article className="trade-notice">
     <h3><ArrowLeftRight size={16} /> {(trade.revision ?? 1) > 1 ? 'Зустрічна пропозиція' : 'Пропозиція обміну'} · {member?.name}</h3>
-    <p><b>Ви віддаєте</b> {summarize(received ? trade.want : trade.offer)}</p>
-    <p><b>Ви отримуєте</b> {summarize(received ? trade.offer : trade.want)}</p>
+    <p><b>Ви віддаєте</b> {summarize(board, received ? trade.want : trade.offer)}</p>
+    <p><b>Ви отримуєте</b> {summarize(board, received ? trade.offer : trade.want)}</p>
     <div className="action-group">{received && <button className="button primary" disabled={pending || room.phase === 'auction'}
       onClick={() => void act({ type: 'accept', id: trade.id })}>Прийняти</button>}
       {received && <button type="button" className="button secondary" disabled={pending || room.phase === 'auction'}

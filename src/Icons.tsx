@@ -4,9 +4,9 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { createContext, useContext, type CSSProperties } from 'react'
-import { destinations, landmarks, type BoardMap } from './boardMaps.ts'
+import { mapBoard, type MapCell } from './boardMaps.ts'
+import brandSheet from './map-brands.svg'
 import './boardMaps.css'
-import type { Cell } from '../shared/board.ts'
 import type { TokenId } from '../shared/city.ts'
 
 const cellSymbols = {
@@ -20,29 +20,15 @@ const officialMarks: Record<number, string> = {
 }
 const movedCompanyImages: Record<number, number> = { 11: 8, 12: 21, 31: 29 }
 
-export const MapContext = createContext<BoardMap>('local')
+export const MapContext = createContext(mapBoard('local'))
+export const useBoard = () => useContext(MapContext)
 
-export function useCities() {
-  return destinations[useContext(MapContext)]
-}
-
-export function CellIcon({ cell, size }: { cell: Cell; size?: number }) {
-  const map = useContext(MapContext)
+export function CellIcon({ cell, size }: { cell: MapCell; size?: number }) {
   if ('price' in cell) {
-    const city = destinations[map][cell.id]
-    if (city) {
-      const [name, landmark] = city
-      return <span className="company-mark city-print" data-map={map} role="img" aria-label={name}
-        style={{ '--mark-size': (size ?? 28)+'px', '--letters': name.length } as CSSProperties}>
-        <svg viewBox="0 0 80 44" preserveAspectRatio="xMidYMax meet">
-          <circle cx={cell.id%2 ? 62 : 18} cy="14" r="11" fill="var(--sun)" />
-          <path fill="var(--hills)" d={cell.id%3 ? 'M-120 32 -9 24 18 17 52 34 90 16 200 26V44H-120Z' : 'M-120 25 -19 17 30 32 61 15 98 33 200 22V44H-120Z'}/>
-          <path d={landmarks[landmark]} fill="var(--silhouette)" fillRule="evenodd"/>
-          <path d="M-120 40H200V44H-120Z" fill="var(--silhouette)"/>
-        </svg>
-        <span>{name}</span>
-      </span>
-    }
+    if (cell.logo) return <span className="company-mark map-logo"
+      style={size ? { '--mark-size': size + 'px' } as CSSProperties : undefined}>
+      <svg role="img" aria-label={cell.name}><use href={brandSheet+'#'+cell.logo}/></svg>
+    </span>
     const official = officialMarks[cell.id]
     const imageId = movedCompanyImages[cell.id] ?? cell.id
     const photographic = !official && (imageId === 6 || imageId === 8)

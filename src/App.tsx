@@ -1,16 +1,16 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Map as MapIcon, MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
   Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
-import { board, colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
+import { colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
 import type { Action, Entry, LobbyInfo, Message, PublicRoom, Session, Trade } from '../shared/protocol.ts'
 import { VictorySummary } from './BoardEffects.tsx'
 import { useBoardSounds } from './sound.ts'
 import { GameBoard } from './Board.tsx'
-import { CellIcon, LogoFilters, MapContext, useCities } from './Icons.tsx'
-import { mapIds, mapNames, type BoardMap } from './boardMaps.ts'
+import { CellIcon, LogoFilters, MapContext, useBoard } from './Icons.tsx'
+import { mapBoard, mapText, mapIds, mapNames, type BoardMap } from './boardMaps.ts'
 import { CellDirectory } from './CellDirectory.tsx'
 import type { StickerId } from '../shared/community.ts'
 import { HomeChat } from './Community.tsx'
@@ -45,8 +45,7 @@ function copyText(text: string) {
 function ActionBar({ room, you, act, pending, open, offset }: {
   room?: PublicRoom; you: string | null; act: Act; pending: boolean; open: (panel: Panel) => void; offset: number
 }) {
-  const cities = useCities()
-  const cardName = (id:number) => cities[id]?.[0] ?? board[id].name
+  const board = useBoard()
   const [bid, setBid] = useState('')
   const self = room?.players.find(player => player.id === you)
   const current = room?.players[room.turn]
@@ -83,7 +82,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     if (room.phase === 'auction' && auction) {
       const leader = room.players.find(player => player.id === auction.leader)
       const minBid = minimumBid(board[auction.cell], auction.price)
-      title = `Аукціон · ${cardName(auction.cell)}`
+      title = `Аукціон · ${board[auction.cell].name}`
       detail = leader ? `${leader.name} лідирує зі ставкою ${money(auction.price)}.` : `Перша ставка від ${money(minBid)}.`
       if (self && !self.bankrupt && !auction.passed.includes(self.id) && auction.leader !== self.id) {
         actions = <><form className="bid-form" onSubmit={event => { event.preventDefault(); void act({ type: 'bid', amount: fromCrowns(Number(bid)) }) }}>
@@ -108,7 +107,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     } else if (room.phase === 'buy') {
       const cell = board[current.position]
       const shortfall = 'price' in cell ? Math.max(0, cell.price - current.cash) : 0
-      detail = `${cardName(cell.id)}${isTurn && shortfall ? ' · бракує ' + money(shortfall) : ''}`
+      detail = `${cell.name}${isTurn && shortfall ? ' · бракує ' + money(shortfall) : ''}`
       if (isTurn && 'price' in cell) actions = <>
         {shortfall > 0 && <button className="button secondary" disabled={pending} onClick={() => open('mortgagePurchase')}>
           <LockKeyhole size={16} /> Заставити компанії
@@ -124,7 +123,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
         <button className="button danger" disabled={pending} onClick={() => open('bankrupt')}>Оголосити банкрутство</button>
       </>
     } else if (room.phase === 'manage') {
-      detail = room.extra ? 'Дубль дає право кинути ще раз.' : rentCharge ? '' : cardName(current.position)
+      detail = room.extra ? 'Дубль дає право кинути ще раз.' : rentCharge ? '' : board[current.position].name
       if (isTurn) actions = <button className="button primary" disabled={pending} onClick={click('end')}>
         {room.extra ? 'До додаткового кидка' : 'Завершити хід'} <ArrowRight size={16} /></button>
     } else if (room.phase === 'roll') {
@@ -146,7 +145,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     </div>
     {rentCharge && <div className={`rent-charge${rentCharge.paid ? '' : ' rent-debt'}`} role="status">
       <div><strong>{rentChargeLabel(rentCharge)}</strong>
-        <small>{cardName(rentCharge.cell)} · {rentPayer?.name} → {rentOwner?.name}</small></div>
+        <small>{board[rentCharge.cell].name} · {rentPayer?.name} → {rentOwner?.name}</small></div>
       <b>{money(rentCharge.amount)}</b>
     </div>}
     {actions && <div className="action-group control-actions">{actions}</div>}
@@ -160,6 +159,7 @@ export default function App() {
       return mapIds.find(id => id === saved) ?? 'local'
     } catch { return 'local' }
   })
+  const cards = useMemo(()=>mapBoard(boardMap),[boardMap])
   const connection = useConnection()
   const { snapshot, connected, restoring, error, setError } = connection
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
@@ -239,7 +239,12 @@ export default function App() {
       document.removeEventListener('visibilitychange', onFocus)
     }
   }, [authUser?.id,authUser?.role,notificationRefresh])
-  const room = snapshot?.room
+  const room = useMemo(()=>{
+    const current = snapshot?.room
+    if (!current?.card || boardMap==='local') return current
+    const card = current.card
+    return {...current,card:{...card,title:mapText(cards,card.title),detail:mapText(cards,card.detail)}}
+  },[snapshot?.room,boardMap,cards])
   const you = snapshot?.you ?? null
   const self = room?.players.find(player => player.id === you)
   const sounds = useBoardSounds(room, you)
@@ -495,7 +500,7 @@ export default function App() {
 
   const modePicker = <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
         turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
-  return <MapContext value={boardMap}>
+  return <MapContext value={cards}>
     <a className="skip-game" href="#play-area" onClick={event => {
       event.preventDefault()
       document.getElementById('play-area')?.focus()
@@ -665,9 +670,9 @@ export default function App() {
           try { localStorage.setItem('kvartal-board-map',id) } catch { /* Available for this tab only. */ }
           close()
         }}>
-          <span className="map-samples" aria-hidden="true"><MapContext value={id}>
-            {[1,9,39].map(index=><CellIcon key={index} cell={board[index]}/>)}
-          </MapContext></span>
+          <span className="map-samples" aria-hidden="true">
+            {mapBoard(id).filter(cell=>[3,21,37].includes(cell.id)).map(cell=><CellIcon key={cell.id} cell={cell}/>)}
+          </span>
           <b>{mapNames[id]}</b>{id===boardMap && <Check size={18}/>}
         </button>)}
         <p>Мапа змінює вигляд карток тільки для вас. Ціни, правила та власники залишаються ті самі.</p>

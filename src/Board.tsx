@@ -2,11 +2,11 @@ import { useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Dice5, LockKeyhole, Star, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { toCrowns } from '../shared/money.ts'
-import { board, boardCoordinates, colors, developmentLevels, groups, money, mortgageTurnsRemaining, rentChargeLabel,
+import { boardCoordinates, colors, developmentLevels, groups, money, mortgageTurnsRemaining, rentChargeLabel,
   rentLabel, rentRate, turnCountLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
 import type { PublicRoom } from '../shared/protocol.ts'
-import { CellIcon, TokenIcon, useCities } from './Icons.tsx'
+import { CellIcon, TokenIcon, useBoard } from './Icons.tsx'
 import { BoardEffects } from './BoardEffects.tsx'
 import { ownerInitials } from './ownership.ts'
 
@@ -16,7 +16,7 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
   room?: PublicRoom; you?: string | null; select: (cell: Cell) => void
   ownerFocus?: string; clearOwnerFocus: () => void; children?: ReactNode
 }) {
-  const cities = useCities()
+  const board = useBoard()
   const players = room?.players
   const movement = room?.movement
   const [animated, setAnimated] = useState<{ id: string; position: number; serial: number }>()
@@ -92,7 +92,7 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
           : `${occupied ? 'Оренда' : isProperty ? 'Ціна' : 'Збір'}: ${propertyValue}`
         : ''
       const development = asset && developmentLevels[asset.level]
-      const description = [cities[cell.id]?.[0], cell.name, valueDescription, owner && 'Власник: ' + owner.name,
+      const description = [cell.name, valueDescription, owner && 'Власник: ' + owner.name,
         asset?.mortgaged ? 'У заставі' : development, active && 'Тут гравець ' + held.name,
         yours && 'Тут ваша фішка'].filter(Boolean).join(' · ')
       return <button key={cell.id} className={`tile ${side} tile-${cell.kind}${isProperty ? ' tile-property' : ''}${occupied ? ' owned' : ''}${asset?.mortgaged ? ' mortgaged' : ''}${active ? ' tile-active' : ''}${yours ? ' tile-you' : ''}${focusedOwner && isProperty ? asset?.owner === focusedOwner.id ? ' ownership-match' : ' ownership-muted' : ''}`}
