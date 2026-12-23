@@ -67,9 +67,9 @@ const cells: (Property | Special)[] = [
   street('Ощадбанк', 'gold', 280, [44, 100, 180, 270, 380, 510]),
   { kind: 'arrest', name: 'До в’язниці' },
   street('Київстар', 'teal', 300, [48, 110, 195, 295, 410, 550]),
-  street('lifecell', 'teal', 300, [48, 110, 195, 295, 410, 550]),
-  civic,
   street('Vodafone', 'teal', 320, [54, 122, 215, 320, 445, 590]),
+  civic,
+  street('lifecell', 'teal', 300, [48, 110, 195, 295, 410, 550]),
   station('ЄОселя'),
   chance,
   street('Український католицький університет', 'blue', 350, [60, 135, 235, 350, 485, 640], 'УКУ'),
@@ -79,6 +79,12 @@ const cells: (Property | Special)[] = [
 export const board: Cell[] = cells.map((cell, id) => ({ ...cell, id }))
 export const properties = board.filter((cell): cell is Property & { id: number } => 'price' in cell)
 export const colors = ['#d5a32f', '#3f865e', '#4c779e', '#bc5a4a', '#816a8b', '#2f8a82'] as const
+
+export function houseCost(cell: Property & { id: number }) {
+  if (cell.kind !== 'street' || !cell.group) return 0
+  const withinGroup = properties.filter(item => item.group === cell.group).findIndex(item => item.id === cell.id)
+  return groups[cell.group][2] + Math.max(0, withinGroup) * 10
+}
 
 export const mortgageDurationTurns = 6
 

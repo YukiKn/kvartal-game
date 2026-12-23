@@ -1,5 +1,5 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { board, canMortgage, cardUtilityRate, groups, minimumBid, mortgageDurationTurns, properties, rentRate } from '../shared/board.ts'
+import { board, canMortgage, cardUtilityRate, houseCost, minimumBid, mortgageDurationTurns, properties, rentRate } from '../shared/board.ts'
 import { formatUnits as money } from '../shared/money.ts'
 import type { Property } from '../shared/board.ts'
 import { rouletteChancePercent, rouletteColor, rouletteMaximum, rouletteNames, tokenIds } from '../shared/city.ts'
@@ -62,7 +62,7 @@ function requireGame(condition: unknown, text: string): asserts condition {
 }
 export function playerFor(id: string, profile: { name: string; color: number; token?: TokenId }): Player {
   return { id, ...profile, token: profile.token ?? tokenIds[profile.color] ?? tokenIds[0], ready: false, position: 0, cash: 0, jailed: false,
-    jailAttempts: 0, passes: [], bankrupt: false, estateFees: 0 }
+    jailAttempts: 0, passes: [], bankrupt: false, estateFees: 0, lapsCompleted: 0 }
 }
 export function log(room: RoomState, text: string, kind: Entry['kind'], now: number) {
   room.logs.push({ id: ++room.sequence, at: now, text, kind })
@@ -137,9 +137,16 @@ function move(room: RoomState, player: Player, steps: number, now: number) {
   for (let i = 0; i < Math.abs(steps); i++) {
     player.position = (player.position + direction + 40) % 40
     path.push(player.position)
-    if (player.position === 0 && direction > 0 && room.rules.salary) {
-      player.cash += room.rules.salary
-      log(room, `${player.name} отримує ${money(room.rules.salary)} за старт.`, 'money', now)
+    if (player.position === 0 && direction > 0) {
+      player.lapsCompleted = (player.lapsCompleted ?? 0) + 1
+      const laps = player.lapsCompleted
+      const salary = !room.rules.salary || laps >= 30 ? 0 : laps >= 15 ? 100 : room.rules.salary
+      if (salary > 0) {
+        player.cash += salary
+        log(room, `${player.name} отримує ${money(salary)} за коло ${laps}.`, 'money', now)
+      } else {
+        log(room, `${player.name} завершив ${laps}-те коло. Бонус за старт більше не нараховується.`, 'money', now)
+      }
     }
   }
   room.movement = { player: player.id, serial: room.rollNumber, path }
@@ -366,7 +373,7 @@ function manageAsset(room: RoomState, player: Player, action: Extract<Action, { 
     delete asset.mortgageReleaseTurn
   } else {
     requireGame(cell.group, 'На цій клітинці не можна будувати.')
-    const cost = groups[cell.group][2]
+    const cost = houseCost(cell)
     const stock = inventory(room)
     if (action.type === 'build') {
       requireGame(!room.builtThisTurn, 'За один хід можна побудувати лише один рівень забудови.')
@@ -380,8 +387,8 @@ function manageAsset(room: RoomState, player: Player, action: Extract<Action, { 
     } else if (action.type === 'sellGroup') {
       const levels = neighbors.reduce((total, item) => total + (item?.level ?? 0), 0)
       requireGame(neighbors.every(item => item?.owner === player.id) && levels > 0, 'У цій групі немає ваших будівель.')
+      const payout = groupCells(cell.group).reduce((total, item) => total + (room.assets[item.id]?.level ?? 0) * Math.floor(houseCost(item) / 2), 0)
       for (const item of neighbors) item.level = 0
-      const payout = levels * Math.floor(cost / 2)
       player.cash += payout
       log(room, `${player.name} продає всю забудову групи · ${money(payout)}.`, 'money', now)
     } else {
@@ -453,7 +460,7 @@ function bankrupt(room: RoomState, player: Player, now: number) {
   for (const cell of properties) {
     const asset = room.assets[cell.id]
     if (!asset || asset.owner !== player.id) continue
-    if (asset.level && cell.group) player.cash += asset.level * Math.floor(groups[cell.group][2] / 2)
+    if (asset.level && cell.group) player.cash += asset.level * Math.floor(houseCost(cell) / 2)
     if (creditor) {
       asset.owner = creditor.id
       asset.level = 0

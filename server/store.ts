@@ -84,6 +84,7 @@ export function openStore(path: string) {
       room.builtThisTurn ??= false
       for (const player of room.players) {
         player.token ??= tokenIds[player.color] ?? tokenIds[0]
+        player.lapsCompleted ??= 0
         if ('rentBonus' in player) delete player.rentBonus
       }
       for (const asset of Object.values(room.assets)) {

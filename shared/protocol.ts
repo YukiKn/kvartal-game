@@ -24,7 +24,7 @@ export const defaultArcadeRules: ArcadeRules = {
 
 export type Player = {
   id: string; name: string; color: number; token: TokenId; ready: boolean; position: number
-  cash: number; jailed: boolean; jailAttempts: number; passes: number[]; bankrupt: boolean; estateFees: number; withdrawn?: boolean
+  cash: number; jailed: boolean; jailAttempts: number; passes: number[]; bankrupt: boolean; estateFees: number; lapsCompleted?: number; withdrawn?: boolean
   accountId?: string | null
 }
 export type Phase = 'roll' | 'draw' | 'roulette' | 'buy' | 'manage' | 'auction' | 'debt'

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
-import { board, boardCoordinates, money, properties, rentLabel, rentRate } from '../shared/board.ts'
+import { board, boardCoordinates, houseCost, money, properties, rentLabel, rentRate } from '../shared/board.ts'
 import { displayMoneyInText, fromCrowns } from '../shared/money.ts'
 import { actionSchema } from '../shared/validation.ts'
 import type { Action, RoomState } from '../shared/protocol.ts'
@@ -35,8 +35,34 @@ test('поле має 40 унікальних позицій і 28 об’єкт
   assert.equal(properties.length, 28)
   assert.deepEqual(properties.map(cell => cell.price), [
     60, 60, 200, 100, 100, 120, 140, 150, 140, 160, 200, 180, 180, 200,
-    220, 220, 240, 200, 260, 260, 150, 280, 300, 300, 320, 200, 350, 400,
+    220, 220, 240, 200, 260, 260, 150, 280, 300, 320, 300, 200, 350, 400,
   ])
+})
+test('Водафон і lifecell помінялись місцями, а вартість будинку зростає на 100 ₡ у межах групи', () => {
+  assert.equal(board[32].name,'Vodafone')
+  assert.equal(board[34].name,'lifecell')
+  const cost = (name: string) => money(houseCost(properties.find(cell => cell.name === name)!)).replace(/\s/g,'')
+  assert.deepEqual(['Вареники ТУТ','Галя Балувана','100 r.a.d.s. bar','Бра Кабанос','Добрий друг']
+    .map(cost), ['500₡','600₡','500₡','600₡','700₡'])
+  assert.deepEqual(['Клуб Нульовий','Atlas Weekend','!FEST'].map(cost), ['1000₡','1100₡','1200₡'])
+  assert.deepEqual(['Bolt','Uklon','Таксі 838'].map(cost), ['1500₡','1600₡','1700₡'])
+})
+test('гравець отримує стандартний бонус до 14-го проходження, 1 000 ₡ з 15-го і без бонусу з 30-го кола', () => {
+  const { room, alice, play } = fixture()
+  room.rules.salary = 200
+  room.rules.auctions = false
+  for (let lap = 1; lap <= 31; lap++) {
+    alice.position = 39
+    room.phase = 'roll'
+    room.doubles = 0
+    room.extra = false
+    const before = alice.cash
+    play({ type: 'roll' }, alice, dice(1,1))
+    const expected = lap < 15 ? 200 : lap < 30 ? 100 : 0
+    assert.equal(alice.cash - before, expected, `коло ${lap}`)
+    assert.equal(alice.lapsCompleted,lap)
+  }
+  assert.ok(room.logs.some(entry => entry.text.includes('Бонус за старт більше не нараховується')))
 })
 test('гра показує 15 000 ₡ на старті, ціну бару 1 000 ₡ та оренду 60 ₡', () => {
   const { room, alice, bob, play } = fixture()
@@ -77,6 +103,7 @@ test('купівля, оренда, повна група, будівлі та �
   assert.equal(alice.cash, 1440)
   own(room, 1, alice.id)
   play({ type: 'build', cell: 1 })
+  assert.equal(alice.cash,1390)
   assert.throws(() => play({ type: 'build', cell: 3 }), /один хід/)
   assert.throws(() => play({ type: 'mortgage', cell: 3 }), /продайте/)
   play({ type: 'end' })
@@ -95,15 +122,16 @@ test('купівля, оренда, повна група, будівлі та �
   assert.equal(room.rentCharge, null)
   assert.throws(() => play({ type: 'build', cell: 1 }), /рівномірно/)
   play({ type: 'build', cell: 3 })
+  assert.equal(alice.cash,1346)
   play({ type: 'sellGroup', cell: 1 })
   assert.equal(room.assets[3].level, 0)
   assert.throws(() => play({ type: 'build', cell: 1 }), /один хід/)
-  assert.equal(alice.cash, 1406)
+  assert.equal(alice.cash, 1401)
   play({ type: 'mortgage', cell: 3 })
-  assert.equal(alice.cash, 1436)
+  assert.equal(alice.cash, 1431)
   assert.deepEqual(rentRate(properties.find(cell => cell.id === 1)!, room.assets), { basis: 'fixed', rate: 6 })
   play({ type: 'redeem', cell: 3 })
-  assert.equal(alice.cash, 1403)
+  assert.equal(alice.cash, 1398)
 })
 test('проходження старту, податок, джекпот казино і міська карта', () => {
   const { room, alice, play } = fixture()

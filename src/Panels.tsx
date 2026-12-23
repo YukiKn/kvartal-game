@@ -7,7 +7,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeftRight, Banknote, Building2, Check, CircleHelp,
   Clock3, Coins, Crown, Eye, Flag, Gavel, History, House, LockKeyhole, MessageCircle,
   Send, Settings2, ShieldCheck, Ticket, UserMinus, Users, X } from 'lucide-react'
-import { canMortgage, colors, developmentLevels, groupRentMultiplier, groups, money, mortgageTurnsRemaining,
+import { canMortgage, colors, developmentLevels, houseCost, groupRentMultiplier, groups, money, mortgageTurnsRemaining,
   mortgageDurationTurns, properties, rentLabel, rentRate, stationRents, turnCountLabel, utilityRates } from '../shared/board.ts'
 import { category, mapText, type MapCell as Cell } from './boardMaps.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
@@ -282,9 +282,9 @@ export function PropertyCard({ cell, room, you, act, pending }: { cell: Cell; ro
       {asset?.mortgaged ? <span><LockKeyhole size={14} /> У заставі · ще {turnCountLabel(mortgageTurnsRemaining(asset, room?.turnNumber ?? 0))}</span>
         : asset?.level ? <span><House size={14} /> {developmentLevels[asset.level]}</span> : null}</div>
       {mine && group && asset && <button className="button primary build-now" disabled={pending || room?.phase === 'debt' || room?.builtThisTurn
-          || !buildable || asset.level === 5 || (owner?.cash ?? 0) < group[2]}
+          || !buildable || asset.level === 5 || (owner?.cash ?? 0) < houseCost(cell)}
           onClick={() => void act({ type: 'build', cell: cell.id })}><House size={16} />
-          {room?.builtThisTurn ? 'Ліміт забудови на цей хід вичерпано' : `Побудувати за ${money(group[2])}`}</button>}
+          {room?.builtThisTurn ? 'Ліміт забудови на цей хід вичерпано' : `Побудувати за ${money(houseCost(cell))}`}</button>}
       <dl className="rent-table">
         {cell.rents?.map((rate, index) => <div key={index}>
           <dt>{developmentLevels[index]}</dt><dd>{money(rate)}</dd></div>)}
@@ -292,7 +292,7 @@ export function PropertyCard({ cell, room, you, act, pending }: { cell: Cell; ro
         {cell.kind === 'station' && stationRents.map((rate, index) => <div key={rate}><dt>Цифрових сервісів без застави · {index + 1}</dt><dd>{money(rate)}</dd></div>)}
         {cell.kind === 'utility' && utilityRates.map((rate, index) => <div key={rate}>
           <dt>{cell.logo ? 'Відеосервісів' : 'Кінотеатрів'} без застави · {index + 1}</dt><dd>Сума кубиків × {money(rate)}</dd></div>)}
-        {group && <div><dt>Вартість будівництва</dt><dd>{money(group[2])}</dd></div>}
+        {group && <div><dt>Вартість будівництва одного рівня</dt><dd>{money(houseCost(cell))}</dd></div>}
         <div><dt>Вартість застави</dt><dd>{money(cell.price / 2)}</dd></div>
         <div><dt>Викуп застави</dt><dd>{money(redemption)}</dd></div>
       </dl>
