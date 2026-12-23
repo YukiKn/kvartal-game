@@ -466,7 +466,12 @@ input::placeholder { color: #768783; }
 .victory-caption, .modal .victory-caption { color: #f0c64c; }
 .victory-stats div { border-color: #56777a; background: #20484d; }
 .victory-stats dt { color: #d3e1db; }
-.city-art { background: #ffe8b3 url('/lviv-tram.png') center / cover; box-shadow: none; }
+[data-board-map] { --board-art: url('/lviv-tram.png'); --art-focus: 92%; }
+[data-board-map="world"] { --board-art: url('/board-world.webp'); --art-focus: 70%; }
+[data-board-map="usa"] { --board-art: url('/board-usa.webp'); --art-focus: 83%; }
+[data-board-map="europe"] { --board-art: url('/board-europe.webp'); --art-focus: 68%; }
+[data-board-map="asia"] { --board-art: url('/board-asia.webp'); --art-focus: 77%; }
+.city-art { background: #ffe8b3 var(--board-art) center / cover; box-shadow: none; }
 .city-heading { margin-top: 6.5%; color: var(--petrol); text-shadow: none; }
 .city-title {
   margin: 0; padding: 0 .07em; color: var(--petrol);
@@ -477,9 +482,9 @@ input::placeholder { color: #768783; }
 .board-play .city-art { filter: none; }
 @media (min-width: 691px) {
   .board-play .city-art { background: var(--petrol); }
-  .board-lobby .board-console::before {
-    content: ''; flex: 0 0 clamp(70px, 14vh, 180px);
-    background: #ffe4aa url('/lviv-tram.png') center 92% / cover;
+  .board-console::before {
+    content: ''; flex: 0 10 clamp(70px, 14vh, 180px);
+    background: #ffe4aa var(--board-art) center var(--art-focus) / cover;
     border-radius: 6px;
   }
   .board-lobby .control-bar { padding: 12px; }
@@ -500,7 +505,7 @@ input::placeholder { color: #768783; }
   .play-workspace .avatar { width: 34px; height: 34px; }
   .play-workspace .player-balance b, .play-workspace .player-name b { font-size: 13px; }
   .play-workspace .player-trade { font-size: 11px; }
-  .board-console .deck-layers, .board-lobby .board-console::before { display: none; }
+  .board-console .deck-layers { display: none; }
   .board-console .control-actions .button { font-size: 11px; min-height: 31px; padding: 6px; }
   .board-console .deck-art { display: none; }
   .board-console .deck-copy strong { font-size: 11px; }
@@ -509,6 +514,9 @@ input::placeholder { color: #768783; }
   .board-console .console-brand strong { font-size: 14px; }
   .balance-link { font-size: 12px; padding-inline: 2px; }
   .room-chip { font-size: 12px; padding: 6px; }
+}
+@media (min-width: 691px) and (max-width: 760px) and (orientation: landscape) {
+  .board-console::before { display: none; }
 }
 @media (min-width: 691px) and (max-width: 840px) and (orientation: portrait) {
   .workspace.play-workspace { --board-size: min(100vw - 32px, 740px); padding-inline: 16px; max-width: 772px; }

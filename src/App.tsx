@@ -556,7 +556,7 @@ export default function App() {
       </div>
     </div></header>
 
-    <main id="play-area" tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
+    <main id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
         <span>Сайт відкрився, але гра не підключилась. Перевірте, чи сервер запущений, і оновіть сторінку.</span></div>}
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}

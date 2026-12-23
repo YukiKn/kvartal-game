@@ -118,10 +118,9 @@
 [data-theme="dark"] .cell-options button:hover { background: var(--highlight); }
 [data-theme="dark"] .cell-result:is(:hover, :focus-visible) { background: var(--surface-2); }
 
-/* A dusk sky over the same tram print. */
 [data-theme="dark"] .city-art {
   background-image: linear-gradient(180deg, #0d202afc 0%, #152e3bf2 23%, #492c34ad 46%, #101f3033 72%, #07161d72),
-    url('/lviv-tram.png');
+    var(--board-art);
 }
 [data-theme="dark"] .city-title { color: #fff0cb; text-shadow: .22cqw .32cqw 0 #a65425; }
 [data-theme="dark"] .city-caption { color: #ffde9a; }
@@ -156,5 +155,5 @@
 [data-theme="dark"] .board-console .text-button { color: #ffda81; }
 @media (min-width: 691px) {
   [data-theme="dark"] .board-play .city-art { background: var(--petrol); }
-  [data-theme="dark"] .board-lobby .board-console::before { background-color: #baa798; background-blend-mode: multiply; }
+  [data-theme="dark"] .board-console::before { background-color: #baa798; background-blend-mode: multiply; }
 }
