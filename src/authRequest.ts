@@ -6,6 +6,10 @@ export function describeAuthError(failure: unknown) {
   if (code === 'auth/too-many-requests') return 'Забагато спроб. Спробуйте трохи пізніше.'
   if (code === 'auth/network-request-failed') return 'Не вдалося з’єднатися з сервісом. Перевірте інтернет.'
   if (code === 'auth/invalid-credential' || code === 'auth/user-not-found' || code === 'auth/wrong-password') return 'Електронна пошта або пароль неправильні.'
+  if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') return 'Вхід через Google скасовано.'
+  if (code === 'auth/popup-blocked') return 'Дозвольте спливні вікна для «Кварталу» і повторіть вхід через Google.'
+  if (code === 'auth/account-exists-with-different-credential') return 'Ця пошта вже прив’язана до профілю. Увійдіть за паролем.'
+  if (code.startsWith('auth/')) return 'Вхід через Google тимчасово недоступний. Спробуйте увійти поштою.'
   if (failure instanceof TypeError) return 'Не вдалося з’єднатися із сервером «Кварталу». Перевірте інтернет і повторіть спробу.'
   return failure instanceof Error ? failure.message : 'Не вдалося виконати запит. Спробуйте ще раз.'
 }

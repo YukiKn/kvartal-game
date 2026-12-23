@@ -163,7 +163,10 @@ export default function App() {
   const connection = useConnection()
   const { snapshot, connected, restoring, error, setError } = connection
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
-  const [authOpen, setAuthOpen] = useState(() => new URLSearchParams(location.search).get('verified') === '1')
+  const [authOpen, setAuthOpen] = useState(() => {
+    const query = new URLSearchParams(location.search)
+    return query.get('verified') === '1' || query.get('reset') === '1'
+  })
   const [authSection,setAuthSection]=useState<AuthSection>('profile')
   const [selectedPlayerId,setSelectedPlayerId]=useState('')
   const [siteNotifications, setSiteNotifications] = useState<SiteNotifications>({friendRequests:[],invites:[]})

@@ -49,6 +49,9 @@ for (const file of ['../package.json', 'index.ts', 'auth.ts', 'community.ts', '.
 function currentBuild() {
   return runtime.copy().update(production ? readFileSync(index) : 'dev').digest('hex').slice(0, 16)
 }
+const authHost = process.env.FIREBASE_AUTH_DOMAIN || (process.env.FIREBASE_PROJECT_ID + '.firebaseapp.com')
+const firebaseAuthDomain = process.env.FIREBASE_PROJECT_ID && /^[a-z0-9.-]+$/i.test(authHost) ? authHost : undefined
+const firebaseFrame = firebaseAuthDomain ? 'https://' + firebaseAuthDomain : ''
 const web = express()
 web.disable('x-powered-by')
 web.set('trust proxy', 1)
@@ -56,7 +59,7 @@ web.use((_request, response, next) => {
   response.set('X-Content-Type-Options', 'nosniff')
   response.set('Referrer-Policy', 'no-referrer')
   if (production) response.set('Content-Security-Policy',
-    "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+    "default-src 'self'; script-src 'self' https://apis.google.com; frame-src 'self' " + firebaseFrame + "; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
   next()
 })
 web.use(express.json({ limit: '16kb', strict: true }))
@@ -92,7 +95,7 @@ web.use('/api/auth', createAuthRouter({
   db: authPool as unknown as AuthDatabase | null,
   ready: ensureAuthDatabase,
   firebaseApiKey: process.env.FIREBASE_API_KEY,
-  firebaseAuthDomain: process.env.FIREBASE_AUTH_DOMAIN,
+  firebaseAuthDomain,
   firebaseProjectId: process.env.FIREBASE_PROJECT_ID,
   firebaseAppId: process.env.FIREBASE_APP_ID,
   verifyFirebaseIdToken: process.env.FIREBASE_PROJECT_ID

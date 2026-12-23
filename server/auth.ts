@@ -18,7 +18,7 @@ const adminLoginSchema = z.object({ username: z.string().trim().min(3).max(32), 
 export type AuthRole = 'user' | 'admin'
 export type AuthUser = { id: string; email: string | null; username: string | null; role: AuthRole; usernameChangeAvailable: boolean }
 export type PlayerAccount = { id?: string; username?: string | null; role?: string } | null | undefined
-export type FirebaseIdentity = { uid: string; email: string; emailVerified: boolean }
+export type FirebaseIdentity = { uid: string; email: string; emailVerified: boolean; provider?: string; authTime?: number }
 type QueryResult = { rows: any[]; rowCount?: number | null }
 export type AuthDatabase = { query(sql: string, values?: any[]): Promise<QueryResult> }
 
@@ -94,11 +94,15 @@ export async function verifyFirebaseIdToken(idToken: string, projectId: string):
   const { payload } = await jwtVerify(idToken, firebaseJwks, {
     issuer: `https://securetoken.google.com/${projectId}`,
     audience: projectId,
+    algorithms: ['RS256'],
+    requiredClaims: ['exp', 'iat', 'sub', 'auth_time'],
   })
-  if (typeof payload.sub !== 'string' || payload.sub.length > 128 || typeof payload.email !== 'string') {
+  if (typeof payload.sub !== 'string' || !payload.sub || payload.sub.length > 128 || typeof payload.email !== 'string' || typeof payload.auth_time !== 'number') {
     throw new Error('Firebase token is missing required identity fields.')
   }
-  return { uid: payload.sub, email: payload.email, emailVerified: payload.email_verified === true }
+  const firebase = z.object({ sign_in_provider: z.string() }).parse(payload.firebase)
+  return { uid: payload.sub, email: payload.email, emailVerified: payload.email_verified === true,
+    provider: firebase.sign_in_provider, authTime: payload.auth_time }
 }
 
 function derivePassword(password: string, salt: Buffer) {
@@ -297,12 +301,18 @@ export function createAuthRouter(options: AuthOptions) {
   const firebaseRequest = options.firebaseRequest ?? (options.firebaseApiKey ? createFirebaseRequest(options.firebaseApiKey) : undefined)
   const secure = options.secureCookies === true
   const databaseAvailable = async () => Boolean(db && await options.ready())
+  const resetLimit = createRateLimit(4, 15 * 60_000)
   const registerLimit = createRateLimit(4, 15 * 60_000)
   const loginLimit = createRateLimit(8, 15 * 60_000)
 
   router.get('/config', async (_request, response) => {
     const ready = await databaseAvailable()
-    response.set('Cache-Control', 'no-store').json({ registrationEnabled: Boolean(ready && firebaseReady), adminEnabled: Boolean(ready && options.adminUsername && options.adminPassword) })
+    const google = ready && firebaseReady && options.firebaseAuthDomain ? {
+      apiKey: options.firebaseApiKey, projectId: options.firebaseProjectId,
+      authDomain: options.firebaseAuthDomain, appId: options.firebaseAppId,
+    } : undefined
+    response.set('Cache-Control', 'no-store').json({ google, registrationEnabled: Boolean(ready && firebaseReady),
+      adminEnabled: Boolean(ready && options.adminUsername && options.adminPassword) })
   })
 
   router.get('/me', async (request, response) => {
@@ -381,6 +391,59 @@ export function createAuthRouter(options: AuthOptions) {
     setSessionCookie(response, token, secure)
   }
 
+  router.post('/password-reset', resetLimit, async (request, response) => {
+    if (!firebaseReady || !firebaseRequest) { response.status(503).json({ error: 'Відновлення пароля тимчасово недоступне.' }); return }
+    const parsed = z.object({ email: emailSchema }).strict().safeParse(request.body)
+    if (!parsed.success) { response.status(400).json({ error: 'Перевірте адресу електронної пошти.' }); return }
+    try {
+      const origin = process.env.RENDER_EXTERNAL_URL || request.get('origin') || request.protocol + '://' + request.get('host')
+      await firebaseRequest('sendOobCode', { requestType: 'PASSWORD_RESET', email: emailKey(parsed.data.email),
+        continueUrl: new URL('/?reset=1', origin).toString() })
+    } catch (failure) {
+      const code = failure && typeof failure === 'object' && 'code' in failure ? failure.code : ''
+      if (code !== 'EMAIL_NOT_FOUND' && code !== 'USER_DISABLED') {
+        if (code === 'TOO_MANY_ATTEMPTS_TRY_LATER') { firebaseErrorResponse(response, failure, 'login'); return }
+        response.status(503).json({ error: 'Не вдалося надіслати лист. Спробуйте пізніше.' }); return
+      }
+    }
+    response.set('Cache-Control', 'no-store').json({ ok: true })
+  })
+
+  async function finishLogin(identity: FirebaseIdentity, idToken: string, response: Response) {
+    const { users } = await firebaseRequest!('lookup', { idToken })
+    const account = Array.isArray(users) && users[0]
+    const validSince = Number(account?.validSince ?? 0)
+    if (account?.localId !== identity.uid || account.disabled || !account.emailVerified ||
+        emailKey(account.email) !== emailKey(identity.email) || (identity.authTime ?? 0) < validSince) {
+      response.status(401).json({ error: 'Сеанс недійсний. Увійдіть ще раз.' }); return
+    }
+    const row = await findOrCreateFirebaseUser(identity, true)
+    // Firebase resets invalidate its tokens. Retire older game sessions on the next login too.
+    if (validSince > 0) await db!.query('DELETE FROM kvartal_auth_sessions WHERE user_id=$1 AND created_at < to_timestamp($2)', [row.id, validSince])
+    await createSession(String(row.id), response)
+    response.set('Cache-Control', 'no-store').json({ user: publicUser(row) })
+  }
+
+  router.post('/google', loginLimit, async (request, response) => {
+    if (!await databaseAvailable() || !firebaseReady || !firebaseRequest) { response.status(503).json({ error: 'Вхід через Google тимчасово недоступний.' }); return }
+    const parsed = z.object({ idToken: z.string().min(80).max(8192) }).strict().safeParse(request.body)
+    if (!parsed.success) { response.status(400).json({ error: 'Невірний формат запиту.' }); return }
+    try {
+      const identity = await options.verifyFirebaseIdToken!(parsed.data.idToken)
+      const age = Date.now() / 1000 - (identity.authTime ?? 0)
+      if (identity.provider !== 'google.com' || !identity.emailVerified || !emailSchema.safeParse(identity.email).success ||
+          !Number.isFinite(age) || age < -60 || age > 300) {
+        response.status(401).json({ error: 'Повторіть вхід через Google з підтвердженою поштою.' }); return
+      }
+      await finishLogin(identity, parsed.data.idToken, response)
+    } catch (failure) {
+      if (failure && typeof failure === 'object' && 'code' in failure && failure.code === '23505') {
+        response.status(409).json({ error: 'Ця пошта вже прив’язана до іншого профілю. Увійдіть за паролем.' }); return
+      }
+      response.status(401).json({ error: 'Не вдалося підтвердити вхід через Google. Спробуйте ще раз.' })
+    }
+  })
+
   router.post('/login', loginLimit, async (request, response) => {
     if (!db || !await options.ready() || !firebaseReady || !firebaseRequest) { response.status(503).json({ error: 'Вхід тимчасово недоступний.' }); return }
     const parsed = credentialsSchema.safeParse(request.body)
@@ -396,9 +459,7 @@ export function createAuthRouter(options: AuthOptions) {
         await firebaseRequest('sendOobCode', { requestType: 'VERIFY_EMAIL', idToken, continueUrl: new URL('/?verified=1', origin).toString() }).catch(() => undefined)
         response.status(403).json({ error: 'Пошта ще не підтверджена. Перевірте лист, а за потреби повторіть вхід для нового посилання.' }); return
       }
-      const row = await findOrCreateFirebaseUser(identity, true)
-      await createSession(String(row.id), response)
-      response.set('Cache-Control', 'no-store').json({ user: publicUser(row) })
+      await finishLogin(identity, idToken, response)
     } catch (failure) {
       if (failure instanceof FirebaseAuthError) { firebaseErrorResponse(response, failure, 'login'); return }
       response.status(401).json({ error: 'Сеанс недійсний. Перевірте пошту й пароль та спробуйте ще раз.' })

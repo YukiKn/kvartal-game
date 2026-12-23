@@ -171,3 +171,14 @@
   .auth-section-tabs button {padding:4px;gap:4px}
   .auth-section-tabs svg {display:none}
 }
+
+.auth-dialog:has(.auth-google, .auth-reset-copy, .auth-tabs) { max-width: 440px; }
+.auth-google { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 44px; border: 1px solid var(--edge); border-radius: 10px; color: var(--ink); background: var(--surface-2); font-size: 14px; font-weight: 600; }
+.auth-google:hover:not(:disabled) { border-color: var(--muted); }
+.auth-or { display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: 12px; }
+.auth-or::before, .auth-or::after { content: ""; flex: 1; height: 1px; background: var(--edge); }
+.auth-reset-copy { margin: 18px 0; color: var(--muted); line-height: 1.5; font-size: 14px; }
+.auth-link { justify-self: end; margin: -8px 0 -6px; min-height: 30px; padding: 0; background: none; border: 0; color: var(--gold); font-size: 13px; font-weight: 650; }
+.auth-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+.auth-submit + .auth-link { margin-top: 0; justify-self: center; }
+[data-theme="light"] .auth-link { color: #275e4e; }

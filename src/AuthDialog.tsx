@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import brandSheet from './map-brands.svg'
+import type { FirebaseOptions } from 'firebase/app'
 import type { FormEvent } from 'react'
 import { request, describeAuthError } from './authRequest.ts'
 import { Community, Mailbox, MyCard, type Watch } from './Community.tsx'
@@ -6,11 +8,11 @@ import { Mail, Users, MessageCircle, Bell, Check, CircleAlert, LogIn, LogOut, Sh
 import { modeLabels } from '../shared/protocol.ts'
 
 export type AuthUser = { id: string; email: string | null; username: string | null; role: 'user' | 'admin'; usernameChangeAvailable?: boolean }
-type Mode = 'login' | 'register' | 'admin'
+type Mode = 'reset' | 'login' | 'register' | 'admin'
 export type AuthSection = 'profile' | 'notifications' | 'players' | 'chat' | 'direct'
 type Props = { unread?:number; watch?:Watch; open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
   initialPlayerId?:string; roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
-type AuthConfig = { registrationEnabled: boolean; adminEnabled: boolean }
+type AuthConfig = { google?: FirebaseOptions; registrationEnabled: boolean; adminEnabled: boolean }
 type AdminOverview = { users: number; verified: number }
 type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string;online?:boolean}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
 
@@ -56,13 +58,19 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
   },[open,initialSection,initialPlayerId])
 
   useEffect(() => {
-    void request<AuthConfig>('/config').then(setConfig).catch(() => {})
-  }, [open])
+    if (!open || user) return
+    void request<AuthConfig>('/config').then(data => {
+      setConfig(data)
+      if (data.google) void import('./googleSignIn.ts').catch(() => {})
+    }).catch(() => setError('Не вдалося завантажити налаштування входу. Відкрийте вікно ще раз.'))
+  }, [open, user])
 
   useEffect(() => {
-    if (new URLSearchParams(location.search).get('verified') !== '1') return
-    setMessage('Електронну пошту підтверджено. Тепер увійдіть у профіль.')
     const next = new URL(location.href)
+    const reset = next.searchParams.get('reset') === '1'
+    if (!reset && next.searchParams.get('verified') !== '1') return
+    setMessage(reset ? 'Увійдіть із новим паролем.' : 'Електронну пошту підтверджено. Тепер увійдіть у профіль.')
+    next.searchParams.delete('reset')
     next.searchParams.delete('verified')
     history.replaceState(null, '', next)
   }, [])
@@ -90,13 +98,38 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
     setPassword('')
   }
 
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault()
+  async function loginWithGoogle() {
+    if (busy || !config.google) return
     setBusy(true)
     setError('')
     setMessage('')
     try {
-      if (mode === 'register') {
+      const { googleToken } = await import('./googleSignIn.ts')
+      const idToken = await googleToken(config.google)
+      const result = await request<{ user: AuthUser }>('/google', { idToken })
+      setPassword('')
+      setSection('profile')
+      onUser(result.user)
+      setMessage(result.user.username ? 'Вхід виконано.' : '')
+    } catch (failure) {
+      setError(describeAuthError(failure))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (busy) return
+    setBusy(true)
+    setError('')
+    setMessage('')
+    try {
+      if (mode === 'reset') {
+        await request('/password-reset', { email: email.trim() })
+        choose('login')
+        setMessage('Якщо для цієї пошти є акаунт, ви отримаєте лист із посиланням. Перевірте також папку «Спам».')
+      } else if (mode === 'register') {
         const result = await request<{ verificationSent: boolean }>('/register', { email: email.trim(), password, username: username.trim() })
         setMessage(result.verificationSent
           ? 'Надіслали лист для підтвердження. Перевірте пошту та папку «Спам».'
@@ -191,7 +224,7 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
     <div className="auth-card">
       <header className="auth-header">
         <div className="auth-title-mark"><HeaderIcon size={19}/></div>
-        <div><span className="auth-eyebrow">Квартал</span><h2 id="auth-title">{user ? titles[section] : 'Вхід у «Квартал»'}</h2></div>
+        <div><span className="auth-eyebrow">Квартал</span><h2 id="auth-title">{user ? titles[section] : mode === 'reset' ? 'Відновлення пароля' : mode === 'register' ? 'Реєстрація' : 'Вхід у «Квартал»'}</h2></div>
         <button className="auth-close" type="button" aria-label="Закрити" onClick={onClose}><X size={18}/></button>
       </header>
 
@@ -261,6 +294,7 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
         </div>}
         {profileOpen && <button type="button" className="auth-submit secondary" disabled={busy} onClick={() => void logout()}><LogOut size={16}/> Вийти</button>}
       </section> : <>
+        {mode === 'reset' ? <p className="auth-reset-copy">Вкажіть пошту свого акаунта. У листі буде посилання, за яким можна створити новий пароль.</p> :
         <nav className="auth-tabs" aria-label="Варіант входу">
           <button type="button" aria-pressed={mode === 'login'} onClick={() => choose('login')}>Вхід</button>
           <button type="button" aria-pressed={mode === 'register'} disabled={!config.registrationEnabled}
@@ -268,36 +302,45 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
             onClick={() => choose('register')}>Реєстрація</button>
           <button type="button" aria-pressed={mode === 'admin'} disabled={!config.adminEnabled}
             onClick={() => choose('admin')}>Адмін</button>
-        </nav>
+        </nav>}
         <form className="auth-form" onSubmit={event => void submit(event)}>
+          {config.google && (mode === 'login' || mode === 'register') && <>
+            <button type="button" className="auth-google" disabled={busy} onClick={loginWithGoogle}>
+              <svg width="19" height="19" aria-hidden="true"><use href={brandSheet + '#google'}/></svg>
+              Продовжити з Google
+            </button>
+            <div className="auth-or">або</div>
+          </>}
           {mode === 'admin' ? <label>Логін адміністратора
             <input value={username} onChange={event => setUsername(event.target.value)} required minLength={3} maxLength={32} autoComplete="username" />
           </label> : <>
           <label>Електронна пошта
             <input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254}
-              autoComplete={mode === 'register' ? 'email' : 'username'} placeholder="name@example.com" />
+              autoComplete={mode === 'login' ? 'username' : 'email'} placeholder="name@example.com" />
           </label>
           {mode==='register' && <label>Унікальний нікнейм
             <input value={username} onChange={event=>setUsername(event.target.value)} required minLength={3} maxLength={20} pattern="[\p{L}\p{N}_\-]{3,20}"
               autoComplete="nickname" placeholder="Наприклад, MistoFox" />
             <small>3–20 літер, цифр, дефісів або підкреслень</small>
           </label>}</>}
-          <label>Пароль
+          {mode !== 'reset' && <label>Пароль
             <input type="password" value={password} onChange={event => setPassword(event.target.value)} required
               minLength={mode === 'register' ? 10 : 1} maxLength={128} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
             {mode === 'register' && <small>Щонайменше 10 символів</small>}
-          </label>
+          </label>}
+          {mode === 'login' && <button type="button" disabled={busy} className="auth-link" onClick={() => choose('reset')}>Забули пароль?</button>}
           {mode === 'register' && <p className="auth-privacy">Firebase обробляє пароль і надсилає лист підтвердження. Профіль та ігрова сесія зберігаються в базі «Кварталу».</p>}
           {error && <p className="auth-feedback error" role="alert"><CircleAlert size={16}/>{error}</p>}
           {message && <p className="auth-feedback success" role="status"><Check size={16}/>{message}</p>}
           {mode === 'register' && !config.registrationEnabled && <p className="auth-feedback hint">Реєстрація стане доступною після налаштування Firebase і бази даних.</p>}
           <button className="auth-submit" disabled={busy || (mode === 'register' && !config.registrationEnabled)}>
-            {busy ? 'Зачекайте…' : mode === 'register' ? 'Створити акаунт' : mode === 'admin' ? 'Увійти як адмін' : 'Увійти'}
-            {mode === 'admin' ? <ShieldCheck size={17}/> : <LogIn size={17}/>}
+            {busy ? 'Зачекайте…' : mode === 'reset' ? 'Надіслати посилання' : mode === 'register' ? 'Створити акаунт' : mode === 'admin' ? 'Увійти як адмін' : 'Увійти'}
+            {mode === 'reset' ? <Mail size={17}/> : mode === 'admin' ? <ShieldCheck size={17}/> : <LogIn size={17}/>}
           </button>
+          {mode === 'reset' && <button type="button" className="auth-link" disabled={busy} onClick={() => choose('login')}>Повернутися до входу</button>}
         </form>
       </>}
-      {!user && <footer className="auth-footer">{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Для гри потрібен зареєстрований акаунт'}</footer>}
+      {!user && mode !== 'reset' && <footer className="auth-footer">{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Для гри потрібен зареєстрований акаунт'}</footer>}
     </div>
   </dialog>
 }
