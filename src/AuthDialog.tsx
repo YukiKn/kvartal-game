@@ -30,7 +30,7 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
   const [peer,setPeer]=useState('')
   function write(id:string){setPeer(id);setSection('direct');dialog.current?.scrollTo(0,0)}
   const titles={direct:'Особисті повідомлення',profile:'Ваш профіль',notifications:'Сповіщення',players:'Гравці',chat:'Загальний чат'}
-  const HeaderIcon={direct:Mail,profile:ShieldCheck,notifications:Bell,players:Users,chat:MessageCircle}[section]
+  const HeaderIcon={direct:Mail,profile:user?.role==='admin'?ShieldCheck:UserRound,notifications:Bell,players:Users,chat:MessageCircle}[section]
   useEffect(()=>{dialog.current?.scrollTo(0,0)},[section,open])
   const inbox=user?.role==='user' && section==='notifications'
   const [socialError,setSocialError]=useState('')
@@ -44,8 +44,11 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
     const element = dialog.current
     if (!element) return
     if (open && !element.open) element.showModal()
-    else if (!open && element.open) element.close()
-  }, [open])
+    if (!open) {
+      if (element.open) element.close()
+      if (!busy) choose('login')
+    }
+  }, [open, busy])
 
   useEffect(()=>{
     if(open) {
@@ -224,7 +227,7 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
     <div className="auth-card">
       <header className="auth-header">
         <div className="auth-title-mark"><HeaderIcon size={19}/></div>
-        <div><span className="auth-eyebrow">Квартал</span><h2 id="auth-title">{user ? titles[section] : mode === 'reset' ? 'Відновлення пароля' : mode === 'register' ? 'Реєстрація' : 'Вхід у «Квартал»'}</h2></div>
+        <div><h2 id="auth-title">{user ? titles[section] : mode === 'reset' ? 'Відновлення пароля' : mode === 'register' ? 'Реєстрація' : mode === 'admin' ? 'Вхід адміністратора' : 'Вхід у «Квартал»'}</h2></div>
         <button className="auth-close" type="button" aria-label="Закрити" onClick={onClose}><X size={18}/></button>
       </header>
 
@@ -294,14 +297,12 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
         </div>}
         {profileOpen && <button type="button" className="auth-submit secondary" disabled={busy} onClick={() => void logout()}><LogOut size={16}/> Вийти</button>}
       </section> : <>
-        {mode === 'reset' ? <p className="auth-reset-copy">Вкажіть пошту свого акаунта. У листі буде посилання, за яким можна створити новий пароль.</p> :
+        {mode === 'admin' ? null : mode === 'reset' ? <p className="auth-reset-copy">Вкажіть пошту свого акаунта. У листі буде посилання, за яким можна створити новий пароль.</p> :
         <nav className="auth-tabs" aria-label="Варіант входу">
           <button type="button" aria-pressed={mode === 'login'} onClick={() => choose('login')}>Вхід</button>
           <button type="button" aria-pressed={mode === 'register'} disabled={!config.registrationEnabled}
             title={!config.registrationEnabled ? 'Надсилання листів ще налаштовується' : undefined}
             onClick={() => choose('register')}>Реєстрація</button>
-          <button type="button" aria-pressed={mode === 'admin'} disabled={!config.adminEnabled}
-            onClick={() => choose('admin')}>Адмін</button>
         </nav>}
         <form className="auth-form" onSubmit={event => void submit(event)}>
           {config.google && (mode === 'login' || mode === 'register') && <>
@@ -337,10 +338,13 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
             {busy ? 'Зачекайте…' : mode === 'reset' ? 'Надіслати посилання' : mode === 'register' ? 'Створити акаунт' : mode === 'admin' ? 'Увійти як адмін' : 'Увійти'}
             {mode === 'reset' ? <Mail size={17}/> : mode === 'admin' ? <ShieldCheck size={17}/> : <LogIn size={17}/>}
           </button>
-          {mode === 'reset' && <button type="button" className="auth-link" disabled={busy} onClick={() => choose('login')}>Повернутися до входу</button>}
+          {(mode === 'reset' || mode === 'admin') && <button type="button" className="auth-link" disabled={busy} onClick={() => choose('login')}>Повернутися до входу</button>}
         </form>
       </>}
-      {!user && mode !== 'reset' && <footer className="auth-footer">{registeredOnly?'Для цієї кімнати потрібен обліковий запис':'Для гри потрібен зареєстрований акаунт'}</footer>}
+      {!user && mode === 'login' && (registeredOnly || config.adminEnabled) && <footer className="auth-footer">
+        {registeredOnly && <span>Для цієї кімнати потрібен акаунт</span>}
+        {config.adminEnabled && <button type="button" disabled={busy} onClick={()=>choose('admin')}><ShieldCheck size={15}/>Вхід для адміністратора</button>}
+      </footer>}
     </div>
   </dialog>
 }

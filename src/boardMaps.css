@@ -1,20 +1,3 @@
-.topbar .topbar-inner:has(.map-trigger) {container-type:inline-size}
-.topbar .game-mode-picker:has(+ .map-trigger) {margin-right:8px}
-.map-trigger {
-  display:flex;align-items:center;justify-content:center;gap:7px;margin-right:auto;
-  flex:none;min-height:40px;padding:0 10px;border:1px solid #ffffff3d;border-radius:8px;
-  background:#ffffff0d;color:#fff;font-size:13px;font-weight:700;
-}
-.map-trigger + .top-actions {margin-left:8px}
-@container (max-width:1250px) {
-  .topbar .map-trigger + .top-actions :is(.directory-toggle span,.directory-toggle kbd,.network:not(.offline) span,.field-screen span,.exit-game span) {display:none}
-}
-@media (min-width:601px) and (max-width:690px) {
-  .topbar .map-trigger + .top-actions :is(.icon-button,.directory-toggle,.account-trigger,.notification-trigger) {width:32px;min-width:32px;padding:0;justify-content:center}
-  .topbar .game-mode-picker:has(+ .map-trigger) .game-mode-trigger {gap:5px;padding-inline:6px}
-}
-.map-trigger:hover {background:#ffffff20}
-.map-trigger svg {color:#ffcc65}
 .map-options {display:grid;gap:8px}
 .map-options button {
   display:flex;align-items:center;gap:16px;padding:9px 12px;
@@ -34,11 +17,3 @@
 .tile-stars:not(.tile-stars-visible):has(+ .tile-logo .map-logo) {display:none}
 .tile-stars:not(.tile-stars-visible) + .tile-logo:has(.map-logo) {grid-row:1/3}
 .tile-logo .map-logo {padding:4% 2%}
-@media (min-width:601px) and (max-width:1240px), (max-width:365px) {
-  .map-trigger span {display:none}
-  .map-trigger {padding:0 8px}
-}
-@media (max-width:600px) {
-  .map-trigger + .top-actions {margin-left:0}
-  .map-trigger {margin-right:0;margin-left:auto;min-height:34px}
-}

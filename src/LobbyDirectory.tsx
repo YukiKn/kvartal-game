@@ -31,16 +31,16 @@ export function LobbyDirectory({ rooms, gameMode, disabled, join, resume, openPr
   return <div className="lobby-directory">
     <div className="lobby-heading">
       <h2>Відкриті лобі</h2>
-      <span role="status">{rooms ? rooms.length : 'З’єднання…'}</span>
+      <span role="status">{rooms ? (query ? visibleRows.length + ' з ' : '') + rooms.length : 'З’єднання…'}</span>
     </div>
     {!!rows.length && <label className="lobby-search">
       <Search size={17} aria-hidden="true" />
-      <input type="search" aria-label="Пошук лобі за ім’ям, грою або кодом" placeholder="Ім’я організатора або код"
+      <input type="search" aria-label="Пошук лобі за ім’ям, грою або кодом" placeholder="Організатор, гра або код"
         value={query} onChange={event => setQuery(event.target.value)} />
       {query && <button type="button" aria-label="Очистити пошук" onClick={() => setQuery('')}><X size={16} /></button>}
     </label>}
-    {rooms && !rows.length && <p className="lobby-empty">Зараз немає відкритих лобі. Створіть своє або введіть код від друга.</p>}
-    {!!rows.length && !visibleRows.length && <p className="lobby-empty" role="status">За цим запитом лобі не знайдено.</p>}
+    {rooms && !rows.length && <p className="lobby-empty">Поки що відкритих кімнат немає.</p>}
+    {!!rows.length && !visibleRows.length && <p className="lobby-empty" role="status">Нічого не знайдено. Спробуйте інше ім’я, гру або код.</p>}
     {!!visibleRows.length && <ul className="lobby-rows">
       {visibleRows.map(({ room, mode, watch, session }) => {
         const [label, Icon] = modes[mode]
@@ -53,7 +53,7 @@ export function LobbyDirectory({ rooms, gameMode, disabled, join, resume, openPr
             <span className="lobby-copy">
               <strong title={room.host}>{room.host}</strong><Tags badge={room.badge}/>
               <span>{label} · <b>{room.code}</b></span>
-              {(room.passwordProtected || room.registeredOnly) && <small className="lobby-access">{room.passwordProtected && <><LockKeyhole size={12}/> Пароль</>}{room.registeredOnly && <><ShieldCheck size={12}/> Лише з акаунтом</>}</small>}
+              {(room.passwordProtected || room.registeredOnly) && <small className="lobby-access">{room.passwordProtected && <span><LockKeyhole size={13}/> Пароль</span>}{room.registeredOnly && <span><ShieldCheck size={13}/> З акаунтом</span>}</small>}
               {watch && <small>{room.playing ? 'Гра триває' : 'Місць немає'}</small>}
             </span>
             <span className="lobby-action">

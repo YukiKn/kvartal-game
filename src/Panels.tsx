@@ -4,9 +4,9 @@ import { Avatar, Tags } from './Badge.tsx'
 import { modeLabels } from '../shared/protocol.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { ArrowLeftRight, Banknote, Building2, Check, CircleHelp,
+import { ArrowLeftRight, Banknote, Building2, Check, ChevronDown, CircleHelp,
   Clock3, Coins, Crown, Eye, Flag, Gavel, History, House, LockKeyhole, MessageCircle,
-  Send, Settings2, ShieldCheck, Ticket, UserMinus, Users, X } from 'lucide-react'
+  Send, Settings2, Ticket, UserMinus, Users, X } from 'lucide-react'
 import { canMortgage, colors, developmentLevels, houseCost, groupRentMultiplier, groups, money, mortgageTurnsRemaining,
   mortgageDurationTurns, properties, rentLabel, rentRate, stationRents, turnCountLabel, utilityRates } from '../shared/board.ts'
 import { category, mapText, type MapCell as Cell } from './boardMaps.ts'
@@ -29,13 +29,11 @@ export const initialProfile: Profile = (() => {
 export type Act = (action: Action) => Promise<boolean>
 type Member = PublicRoom['players'][number]
 
-export function ProfileFields({ profile, change, used = [], showToken = true, readOnlyName = false }: {
-  profile: Profile; change: (profile: Profile) => void; used?: number[]; showToken?: boolean; readOnlyName?: boolean
+export function ProfileFields({ profile, change, used = [], showToken = true, readOnlyName = false, compact = false }: {
+  profile: Profile; change: (profile: Profile) => void; used?: number[]; showToken?: boolean; readOnlyName?: boolean; compact?: boolean
 }) {
   const colorNames = ['Бурштиновий', 'Зелений', 'Синій', 'Червоний', 'Фіолетовий', 'Бірюзовий']
-  return <>
-    <label className="field">Ваше ім’я<input autoComplete="nickname" placeholder="Введіть ім’я" maxLength={24} value={profile.name} readOnly={readOnlyName}
-      onChange={event => change({ ...profile, name: event.target.value })} /></label>
+  const choices = <>
     {showToken && <div className="field color-field">Колір фішки
       <div className="swatches" aria-label="Колір фішки">
         {colors.map((color, index) => <button key={color} type="button" className="swatch"
@@ -54,6 +52,15 @@ export function ProfileFields({ profile, change, used = [], showToken = true, re
         </button>)}
       </div>
     </div>}
+  </>
+  return <>
+    {(!compact || !readOnlyName) && <label className="field">Ваше ім’я<input autoComplete="nickname" placeholder="Введіть ім’я" maxLength={24} value={profile.name} readOnly={readOnlyName}
+      onChange={event => change({ ...profile, name: event.target.value })} /></label>}
+    {compact && showToken ? <details className="token-options">
+      <summary><span style={{color: colors[profile.color]}}><TokenIcon token={profile.token} size={22}/></span>
+        Моя фішка <small>{tokenNames[profile.token]}</small><ChevronDown size={16}/></summary>
+      {choices}
+    </details> : choices}
   </>
 }
 
@@ -136,7 +143,7 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
             {player.badge?<Avatar profile={player.badge}/>:<TokenIcon token={player.token} size={25} />}<i className={player.online ? 'online' : ''} />
           </div>}
           <div className="player-name">
-            <b>{player.name}{room.host === player.id && <Crown size={13} aria-label="Організатор" />}</b>
+            <b><span title={player.name}>{player.name}</span>{room.host === player.id && <Crown size={13} aria-label="Організатор" />}</b>
             <Tags badge={player.badge}/>
             <small>{player.id===you && 'Ви · '}{player.online ? player.modes.map(id=>modeLabels[id]).join(' / ') : 'Поза мережею'}
               {player.jailed ? ' · У в’язниці' : ''}</small>
@@ -169,7 +176,7 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
     <div className="player-footer"><span><Eye size={15} /> Глядачі <b>{room.spectators}</b></span>
       {self && !lobby && <button className="text-button" onClick={owned}><Building2 size={15} /> Моя власність</button>}</div>
     {!!room.viewers.length && <p className="ownership-hint">{room.viewers.map(v=>v.name+' · '+modeLabels[v.mode]).join(', ')}</p>}
-    {!lobby && <p className="ownership-hint">Натисніть на кількість компаній гравця, щоб виділити їх на полі.</p>}
+    {!lobby && Object.values(room.assets).some(asset => asset.owner) && <p className="ownership-hint">Натисніть на кількість компаній гравця, щоб виділити їх на полі.</p>}
   </section>
 }
 
@@ -442,8 +449,4 @@ export function Timer({ room, offset }: { room: PublicRoom; offset: number }) {
   </div>
 }
 
-export function SessionHints() {
-  return <div className="mini-features"><span><Users size={15} /> 2–6 гравців</span>
-    <span><ShieldCheck size={15} /> Гра з друзями</span></div>
-}
 export { Banknote, Building2, CircleHelp, Coins, Settings2, Ticket }
