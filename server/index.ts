@@ -16,6 +16,7 @@ import { defaultArcadeRules, type LobbyInfo, type PublicRoom, type Result, type 
 import { displayMoneyInText } from '../shared/money.ts'
 import { applyAction, createRoom, GameError, log, playerFor, tick, withdrawPlayer } from './game.ts'
 import { applyCardAction, cardActionSchema, cardView } from './cardGames.ts'
+import { applyRouletteAction, rouletteSchema } from './roulette.ts'
 import { blackjackAction, blackjackSchema, blackjackTick, blackjackView, pokerAction, pokerSchema, pokerView, pokerTick, removePokerPlayer } from './poker.ts'
 import { durakAction, durakSchema, durakTick, durakView, finishAbandonedDurak } from './durak.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
@@ -42,7 +43,7 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
+for (const file of ['../package.json', 'index.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
   '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
@@ -206,18 +207,20 @@ function publicRoom(room: RoomState): PublicRoom {
 function publicHistory(code: string, before: number) {
   return store.history(code, 'log', before, 80).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
 }
-function recordGameStats(room:RoomState,game:GameMode,onlyPlayerId?:string) {
+function recordGameStats(room:RoomState,game:GameMode,onlyPlayerId?:string,completedWon?:boolean) {
   if(!authPool) return
   void ensureAuthDatabase().then(async ready=>{
     if(!ready) return
     const eventId=randomUUID()
     const winners=new Set(game==='board' && room.winner ? [room.winner] : [])
     const participantsIds=game==='board'?room.players.map(player=>player.id)
-      :game==='miner'?(onlyPlayerId?[onlyPlayerId]:[])
+      :game==='miner'||game==='roulette'?(onlyPlayerId?[onlyPlayerId]:[])
       :room[game]?.hand?.seats.map(seat=>seat.id) ?? []
     const participants=room.players.filter(player=>player.accountId && !player.withdrawn && participantsIds.includes(player.id))
     for(const player of participants) {
+      const spin=game==='roulette'?room.rouletteGame?.history.find(result=>result.player===player.id):undefined
       const won=game==='board'?winners.has(player.id):game==='miner'?room.cardGames?.[player.id]?.miner?.status==='won'
+        :game==='roulette'?completedWon??Boolean(spin && spin.payout>spin.stake)
         :hasWonCardHand(room[game]?.hand?.seats ?? [],player.id,game)
       await authPool!.query(`WITH inserted AS (
         INSERT INTO kvartal_auth_stat_events(event_id,user_id,game,won) VALUES($1,$2,$3,$4)
@@ -603,6 +606,21 @@ io.on('connection', socket => {
   handle('durak', durakSchema, action => tableMove('durak',action,durakAction))
   handle('blackjack', blackjackSchema, action => tableMove('blackjack',action,blackjackAction))
   handle('poker', pokerSchema, action => tableMove('poker',action,pokerAction))
+  handle('roulette', rouletteSchema, action => {
+    const member = identity()
+    const player = requireValue(member.player, 'Глядачі не беруть участі у грі.')
+    let won=false
+    const room = store.transaction(() => {
+      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+      const result=applyRouletteAction(state, player, action)
+      won=result.payout>result.stake
+      refreshSeats(state)
+      store.save(state)
+      return state
+    })
+    recordGameStats(room,'roulette',player,won)
+    broadcast(room)
+  })
   handle('cardAction', cardActionSchema, action => {
     const member = identity()
     const player = requireValue(member.player, 'Глядачі не можуть грати в карти.')

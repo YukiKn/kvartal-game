@@ -289,7 +289,7 @@ export default function App() {
   const [fromList,setFromList]=useState(false)
   const [gameMode, setGameMode] = useState<Mode>(()=> {
     const id = new URLSearchParams(location.search).get('game')
-    return id==='poker' || id==='blackjack' || id==='miner' || id==='durak' ? id : 'board'
+    return id==='poker' || id==='blackjack' || id==='miner' || id==='durak' || id==='roulette' ? id : 'board'
   })
   const screen = useFieldScreen()
   const pokerHand = snapshot?.poker?.hand
@@ -608,7 +608,7 @@ export default function App() {
             {mode !== 'browse' && <button type="button" className="text-button back-lobbies" onClick={browseRooms}><ArrowLeft size={16}/>Усі лобі</button>}
             <div className="entry-title">
               <h1 tabIndex={-1} ref={entryHeading}>{mode === 'create' ? 'Нова кімната' : mode === 'browse' ? 'Гра з друзями' : 'Вхід за кодом'}</h1>
-              {gameMode !== 'miner' && <span><Users size={16}/>2–6 гравців</span>}
+              {gameMode !== 'miner' && <span><Users size={16}/>{gameMode==='roulette'?'1–6':'2–6'} гравців</span>}
             </div>
             {mode === 'browse' ? <>
               {!canPlay && <p className="entry-intro">{authUser?.role === 'user' ? 'Оберіть нікнейм у профілі, щоб почати гру.' : 'Увійдіть або зареєструйтеся, щоб створити кімнату чи приєднатися до гри.'}</p>}

@@ -57,9 +57,10 @@ export type RoomState = {
   poker?: PokerTable
   durak?: DurakTable
   cardGames?: Record<string, CardGameState>
+  rouletteGame?: RouletteGameState
 }
 export type PlayingCard = { rank: number; suit: '♠' | '♥' | '♦' | '♣' }
-export const modeLabels = {board:'Квартал',durak:'Дурень',poker:'Покер',blackjack:'Блекджек',miner:'Мінер'} as const
+export const modeLabels = {board:'Квартал',durak:'Дурень',poker:'Покер',blackjack:'Блекджек',miner:'Мінер',roulette:'Рулетка'} as const
 export type GameMode = keyof typeof modeLabels
 export type LobbyInfo = {
   badge?:import('./community.ts').Badge
@@ -103,6 +104,11 @@ export type CardGameState = {
   balance: number
   miner?: { bet:number; mines:number[]; safe:number[]; status:'playing'|'won'|'lost'; payout:number; revision:string; hit?:number }
 }
+export type RouletteSpin = {
+  id: number; player: string; number: number; color: RouletteColor; kind: 'number'|'color'|'parity'|'dozen'
+  value: string; stake: number; payout: number; at: number
+}
+export type RouletteGameState = { serial: number; history: RouletteSpin[] }
 export type CardGameView = Omit<CardGameState, 'miner'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}
 }

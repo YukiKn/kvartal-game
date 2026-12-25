@@ -13,6 +13,7 @@ import { promisify } from 'node:util'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import type { LobbyInfo, Result, Session, Snapshot } from '../shared/protocol.ts'
+import { rouletteColor } from '../shared/city.ts'
 
 async function registerPort() {
   const listener = createServer().listen(0, '127.0.0.1')
@@ -106,6 +107,15 @@ test('меню показує активні лобі, зберігає прив
   const seat = await value<Session>(visitor, 'join', lobbyJoin(a.code))
   await until(() => menu.list?.find(item => item.code === a.code)?.seats === 2)
   assert.deepEqual(first.state?.room.players.map(p => p.color), [0, 1])
+  await value(first,'cardAction',{type:'grant',to:seat.playerId,amount:25})
+  await value(first,'mode','roulette')
+  await value(visitor,'roulette',{type:'spin',bet:5,pick:{kind:'color',value:'red'}})
+  await until(()=>first.state?.room.rouletteGame?.history.length===1)
+  assert.equal(first.state?.room.rouletteGame?.history[0].player,seat.playerId)
+  assert.ok((first.state?.room.rouletteGame?.history[0].number ?? -1)>=0)
+  const spin=first.state!.room.rouletteGame!.history[0]
+  assert.equal(spin.color,rouletteColor(spin.number))
+  assert.equal(first.state?.balances?.[seat.playerId!],25-5+spin.payout)
   assert.equal((await request(visitor, 'listing', false)).ok, false)
   await value(visitor, 'detach', null)
   await until(() => visitor.list?.length === 2)
