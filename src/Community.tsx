@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { Avatar, icons } from './Badge.tsx'
 import type { CommunityEvent, Conversation, Thread, Letter } from '../shared/community.ts'
-import { ArrowLeft, Check, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera } from 'lucide-react'
 import { MessageContent, StickerPicker } from './ChatSticker.tsx'
 import { type StickerId, avatars, tones, type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone } from '../shared/community.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
@@ -226,9 +226,16 @@ function Directory({watch,open,query,setQuery,admins,setAdmins,online,setOnline}
 
 export function HomeChat(props:Props&{open:Open}){
   const [draft,setDraft]=useState('')
-  return <section className="panel player-hub home-chat" aria-label="Загальний чат">
-    <div className="panel-head"><h2><MessageCircle size={18}/>Загальний чат</h2></div>
-    <GlobalChat {...props} draft={draft} setDraft={setDraft}/>
+  const [collapsed,setCollapsed]=useState(false)
+  return <section className={`panel player-hub home-chat${collapsed?' is-collapsed':''}`} aria-label="Загальний чат">
+    <div className="panel-head"><h2><MessageCircle size={18}/>Загальний чат</h2>
+      <button type="button" className="chat-collapse-trigger" aria-controls="home-chat-content" aria-expanded={!collapsed}
+        aria-label={collapsed?'Розгорнути загальний чат':'Згорнути загальний чат'} title={collapsed?'Розгорнути чат':'Згорнути чат'}
+        onClick={()=>setCollapsed(value=>!value)}><ChevronDown size={18}/></button>
+    </div>
+    <div className="home-chat-content" id="home-chat-content" hidden={collapsed}>
+      <GlobalChat {...props} draft={draft} setDraft={setDraft}/>
+    </div>
   </section>
 }
 

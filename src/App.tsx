@@ -27,9 +27,10 @@ import { Arcade, ArcadeRules, ArcadeRulesForm, ModeTabs, Preview } from './Arcad
 import type { Mode, CardAct } from './Arcade.tsx'
 import { AuthDialog } from './AuthDialog.tsx'
 import type { AuthUser, AuthSection } from './AuthDialog.tsx'
+import { NotificationsPopover } from './NotificationsPopover.tsx'
+import type { SiteNotifications } from './NotificationsPopover.tsx'
 
 type Panel = 'maps' | 'help' | 'rules' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
-type SiteNotifications = { friendRequests: {id:string;username:string}[]; invites: {id:string;code:string;game:string;inviter:string}[] }
 function copyText(text: string) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text)
   const input = document.createElement('textarea')
@@ -175,6 +176,7 @@ export default function App() {
   const [authSection,setAuthSection]=useState<AuthSection>('profile')
   const [selectedPlayerId,setSelectedPlayerId]=useState('')
   const [siteNotifications, setSiteNotifications] = useState<SiteNotifications>({friendRequests:[],invites:[]})
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
   const seenNotificationIds = useRef<Set<string> | null>(null)
   const [notificationToast,setNotificationToast]=useState('')
   const [directToast,setDirectToast]=useState(false)
@@ -197,6 +199,14 @@ export default function App() {
     return ()=>{serial++;stop?.();window.removeEventListener('focus',refresh)}
   },[authUser?.id,authUser?.username,connection.watchCommunity,authOpen,authSection])
   const [notificationRefresh,refreshNotifications]=useState(0)
+  function showNotifications() {
+    refreshNotifications(value => value + 1)
+    setNotificationsOpen(true)
+  }
+  function toggleNotifications() {
+    if (notificationsOpen) setNotificationsOpen(false)
+    else showNotifications()
+  }
   useEffect(() => {
     let active = true
     void fetch('/api/auth/me').then(response => response.ok ? response.json() : { user: null })
@@ -206,6 +216,7 @@ export default function App() {
   useEffect(() => {
     if (!authUser || authUser.role !== 'user') {
       setSiteNotifications({friendRequests:[],invites:[]})
+      setNotificationsOpen(false)
       seenNotificationIds.current = null
       setNotificationToast('')
       return
@@ -555,12 +566,14 @@ export default function App() {
       <div className="top-actions">
         {authUser?.username && <button type="button" className="icon-button global-chat-trigger" onClick={()=>openAuth('direct')}
           aria-label={`Особисті повідомлення${unread ? ' · '+unread : ''}`} title="Особисті повідомлення"><Mail size={19}/>{!!unread&&<span className="notification-count">{unread>99?'99+':unread}</span>}</button>}
-        {authUser?.role === 'user' && <button type="button" className="notification-trigger" onClick={() => openAuth('notifications')}
+        {authUser?.role === 'user' && <button type="button" className="notification-trigger" onClick={toggleNotifications}
           aria-label={`Сповіщення${siteNotifications.friendRequests.length+siteNotifications.invites.length ? ` · ${siteNotifications.friendRequests.length+siteNotifications.invites.length} нових` : ''}`}
-          title="Запити в друзі та запрошення до гри">
+          title="Запити в друзі та запрошення до гри" aria-controls="site-notifications" aria-expanded={notificationsOpen}>
           <Bell size={17}/>{!!(siteNotifications.friendRequests.length+siteNotifications.invites.length) && <span className="notification-count">
             {siteNotifications.friendRequests.length+siteNotifications.invites.length > 99 ? '99+' : siteNotifications.friendRequests.length+siteNotifications.invites.length}</span>}
         </button>}
+        {authUser?.role === 'user' && <NotificationsPopover open={notificationsOpen} notifications={siteNotifications}
+          onOpenChange={setNotificationsOpen} onRefresh={() => refreshNotifications(value => value + 1)} onInvite={invite => void receiveInvite(invite)}/>}
         <button type="button" className="icon-button preferences-toggle" popoverTarget="preferences" aria-label="Налаштування сайту" title="Налаштування сайту"><Settings2 size={20}/></button>
         <div id="preferences" className="preferences" popover="auto" ref={settings}>
           <div>Тема сайту <ThemePicker /></div>
@@ -762,7 +775,7 @@ export default function App() {
       {error && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
     </Modal>}
     {notice && <div className="toast" role="status"><Check size={17} /> {notice}</div>}
-    {notificationToast && <div className="notification-toast" role="status"><button type="button" onClick={()=>openAuth('notifications')}>
+    {notificationToast && <div className="notification-toast" role="status"><button type="button" onClick={showNotifications}>
       <Bell size={18}/><span>{notificationToast}<small>Натисніть, щоб переглянути</small></span>
     </button><button type="button" aria-label="Закрити сповіщення" onClick={()=>setNotificationToast('')}><X size={16}/></button></div>}
     {directToast&&unread>0&&authUser?.username&&<div className="notification-toast direct-toast" role="status"><button type="button" onClick={()=>{setDirectToast(false);openAuth('direct')}}>
