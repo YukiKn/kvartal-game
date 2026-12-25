@@ -73,7 +73,10 @@ function Name({profile:p}:{profile:Member}){
 }
 function Banner({profile:p,preview}:{profile:Member;preview?:string}){
   return <div className="member-banner" data-tone={p.tone}>
-    <Avatar profile={p} preview={preview}/><div><Name profile={p}/>{p.online!==undefined&&<span className="presence" data-online={p.online}>{p.online?"Онлайн":"Не в мережі"}</span>}{p.bio&&<p>{p.bio}</p>}</div>
+    <Avatar profile={p} preview={preview}/><div className="member-banner-copy">
+      <div className="member-banner-title"><Name profile={p}/>{p.online!==undefined&&<span className="presence" data-online={p.online}>{p.online?"Онлайн":"Не в мережі"}</span>}</div>
+      {p.bio&&<p className="member-bio">{p.bio}</p>}
+    </div>
   </div>
 }
 function Palette({value,change}:{value:Tone;change:(value:Tone)=>void}){
@@ -92,7 +95,8 @@ export function MyCard({user,watch}:Props){
   const preview={...data,...style,photo:upload===null?null:data.photo}
   return <div className="player-hub">
     <Banner profile={preview} preview={upload?.url}/>
-    {!style?<div className="member-settings"><span>{user.email}</span>
+    {!style?<div className="member-settings profile-settings">
+      {user.email&&<div className="profile-email"><Mail size={17}/><span><small>Пошта акаунта</small><strong>{user.email}</strong></span></div>}
       <button className="button secondary" onClick={()=>{setUpload(undefined);setFileError("");edit({avatar:data.avatar,tone:data.tone,bio:data.bio});setSaved(false)}}><Pencil size={15}/> Оформити профіль</button></div>
     :<form className="member-editor" onSubmit={event=>{
       event.preventDefault()
@@ -107,6 +111,7 @@ export function MyCard({user,watch}:Props){
         retry();edit(undefined);setSaved(true)
       })
     }}>
+      <header className="profile-editor-head"><h3>Оформлення профілю</h3><p>Аватар, колір і короткий опис, які бачитимуть інші гравці.</p></header>
       <div className="member-actions"><input hidden type="file" ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Файл аватара" onChange={event=>{
         const file=event.currentTarget.files?.[0]
         event.currentTarget.value=''
@@ -130,8 +135,11 @@ export function MyCard({user,watch}:Props){
           onClick={()=>{setUpload(null);setFileError('');edit({...style,avatar:a})}}><Icon size={20}/></button>
       })}</div></fieldset>
       <fieldset><legend>Колір профілю</legend><Palette value={style.tone} change={tone=>edit({...style,tone})}/></fieldset>
-      <label>Про мене · видно іншим гравцям<input maxLength={160} value={style.bio}
-        placeholder="Кілька слів про себе" onChange={e=>edit({...style,bio:e.target.value})}/></label>
+      <label className="profile-bio-field">Про мене
+        <textarea maxLength={160} rows={3} value={style.bio} aria-describedby="profile-bio-hint"
+          placeholder="Кілька слів про себе" onChange={e=>edit({...style,bio:e.target.value})}/>
+        <small id="profile-bio-hint">Видно іншим гравцям · {style.bio.length}/160</small>
+      </label>
       {warning}
       <div className="member-actions"><button className="button primary" disabled={busy}>Зберегти оформлення</button>
         <button type="button" className="button secondary" disabled={busy} onClick={()=>{setUpload(undefined);edit(undefined);setFileError('')}}>Скасувати</button></div>
@@ -187,24 +195,32 @@ function Profile({id,user,watch,onFriend,write,roomCode,game}:Props&{id:string;o
   const [inviteNote,setInviteNote]=useState('')
   if(!p)return status
   const other=p.id!==user.id && !p.owner
+  const totalPlayed=p.stats.reduce((sum,item)=>sum+Number(item.played),0)
+  const totalWins=p.stats.reduce((sum,item)=>sum+Number(item.wins),0)
+  const winRate=totalPlayed?Math.round(totalWins/totalPlayed*100):0
   return <>
     <Banner profile={p}/>
-    {p.id!==user.id&&<div className="member-actions">
-      <button type="button" className="button secondary" onClick={()=>write(p.id)}><Mail size={16}/>Написати</button>
-      {roomCode&&other&&user.role==='user'&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
-        await request(playerPath(p.id)+'/invite',{code:roomCode,game})
-        setInviteNote('Запрошення до гри надіслано.')
-      })}><Send size={16}/>Запросити до гри</button>}
-      {other&&user.role==='user'&&<>
-      {p.relationship==='accepted'?<small>У друзях</small>:p.relationship==='pending'?<small>Запит надіслано</small>:
-        <button className="button primary" disabled={busy} onClick={()=>void run(async()=>{
-          await request('/friends/request',{username:p.username});retry();onFriend()
-        })}><UserPlus size={17}/>{p.relationship==='incoming'?'Прийняти запит':'Додати в друзі'}</button>}
-      {warning}</>}</div>}{inviteNote&&<small className="profile-action-note" role="status">{inviteNote}</small>}
-    {!p.owner&&<section className="member-stats"><h3>Статистика</h3>
-      {p.stats.length?<table><thead><tr><th>Гра</th><th>Партії</th><th>Перемоги</th></tr></thead>
-        <tbody>{p.stats.map(stat=><tr key={stat.game}><td>{modeLabels[stat.game as GameMode]??stat.game}</td><td>{stat.played}</td><td>{stat.wins}</td></tr>)}</tbody>
-      </table>:<p>Завершених партій ще немає.</p>}</section>}
+    {p.id!==user.id&&<div className="player-profile-actions">
+      <div className="member-actions">
+        <button type="button" className="button secondary" onClick={()=>write(p.id)}><Mail size={16}/>Написати</button>
+        {roomCode&&other&&user.role==='user'&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
+          await request(playerPath(p.id)+'/invite',{code:roomCode,game})
+          setInviteNote('Запрошення до гри надіслано.')
+        })}><Send size={16}/>Запросити до гри</button>}
+        {other&&user.role==='user'&&<>
+        {p.relationship==='accepted'?<span className="profile-relationship">У друзях</span>:p.relationship==='pending'?<span className="profile-relationship">Запит надіслано</span>:
+          <button className="button primary" disabled={busy} onClick={()=>void run(async()=>{
+            await request('/friends/request',{username:p.username});retry();onFriend()
+          })}><UserPlus size={17}/>{p.relationship==='incoming'?'Прийняти запит':'Додати в друзі'}</button>}
+        {warning}</>}</div>
+    </div>}{inviteNote&&<small className="profile-action-note" role="status">{inviteNote}</small>}
+    {!p.owner&&<section className="member-stats">
+      <header className="member-stats-head"><div><h3>Статистика</h3><p>Результати за всіма іграми</p></div>
+        {!!totalPlayed&&<div className="member-stats-total"><strong>{totalPlayed}</strong><span>партій</span><small>{totalWins} перемог · {winRate}%</small></div>}
+      </header>
+      {p.stats.length?<div className="member-stats-table-wrap"><table><thead><tr><th scope="col">Гра</th><th scope="col">Партії</th><th scope="col">Перемоги</th></tr></thead>
+        <tbody>{p.stats.map(stat=><tr key={stat.game}><th scope="row">{modeLabels[stat.game as GameMode]??stat.game}</th><td>{stat.played}</td><td>{stat.wins}</td></tr>)}</tbody>
+      </table></div>:<p className="member-stats-empty">Завершених партій ще немає.</p>}</section>}
     {other&&p.canModerate&&(!p.admin||user.role==='admin')&&<Moderation profile={p} owner={user.role==='admin'} reload={retry}/>}
   </>
 }
