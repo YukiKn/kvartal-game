@@ -139,3 +139,17 @@
   .field-expanded .play-topbar:has(+ .play-workspace:not(.club-workspace)) .brand {display:none}
   .field-expanded .play-topbar:has(+ .play-workspace:not(.club-workspace)) .game-mode-menu {left:0}
 }
+
+.preferences { box-shadow: 0 16px 38px #081e2038; }
+.preferences>div,.preferences>button { border-radius: 8px; transition: background-color .15s ease,color .15s ease; }
+.preferences>button:hover,.preferences>button:focus-visible { background: color-mix(in srgb,var(--mint) 13%,var(--surface-2)); color: var(--ink); }
+.preferences>button:active { background: color-mix(in srgb,var(--mint) 20%,var(--surface-2)); }
+.preferences .network { border-top-color: color-mix(in srgb,var(--edge) 75%,var(--gold)); }
+.topbar .notification-count { border-color: var(--petrol); }
+[data-theme="dark"] .preferences { box-shadow: 0 16px 38px #0007; }
+[data-theme="dark"] .topbar .notification-count { border-color: #102327; }
+.turn-reminders .board-reminder { border: 1px solid color-mix(in srgb,var(--gold) 52%,var(--mint)); border-radius: 9px; background: linear-gradient(100deg,color-mix(in srgb,var(--gold) 19%,var(--surface)),color-mix(in srgb,var(--mint) 13%,var(--surface))); color: var(--ink); box-shadow: 0 3px 10px #071b1c24,inset 0 1px 0 #ffffff80; }
+.turn-reminders .board-reminder svg { color: color-mix(in srgb,var(--gold) 70%,var(--petrol)); }
+[data-theme="dark"] .turn-reminders .board-reminder { border-color: color-mix(in srgb,var(--gold) 58%,var(--mint)); background: linear-gradient(100deg,#3a3325,#193638); box-shadow: inset 0 1px 0 #ffffff12,0 4px 12px #0003; }
+[data-theme="dark"] .turn-reminders .board-reminder svg { color: var(--gold); }
+@media (prefers-reduced-motion: reduce) { .preferences>div,.preferences>button { transition: none; } }

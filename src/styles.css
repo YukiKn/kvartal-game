@@ -520,3 +520,51 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
 .mortgage-purchase .asset-row { display: flex; }
 .mortgage-row .button { flex-shrink: 0; min-height: 31px; font-size: 11px; padding: 6px 8px; }
 
+
+/* Shared tactile controls and readable paper surfaces. */
+.button, button.primary, button.secondary, button.danger {
+  border-width: 1px;
+  box-shadow: inset 0 1px 0 #ffffff35, 0 1px 2px #081a1c20;
+  transition: background-color .16s ease, border-color .16s ease, box-shadow .16s ease, transform .12s ease;
+}
+.button:active:not(:disabled), button.primary:active:not(:disabled), button.secondary:active:not(:disabled), button.danger:active:not(:disabled) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px #081a1c28;
+}
+:is(button,.button,[role=button],input,select,textarea):focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
+.primary { border-color: #d9a94f; background: linear-gradient(180deg,#f8cf82 0%,#edb653 100%); color: #272019; box-shadow: inset 0 1px 0 #fff5d5, 0 2px 4px #4c351b25; }
+.primary:hover:not(:disabled) { border-color: #c99538; background: linear-gradient(180deg,#ffdc97,#f2c26b); box-shadow: inset 0 1px 0 #fff8df, 0 4px 10px #4c351b28; }
+.secondary { border-color: color-mix(in srgb,var(--edge) 78%,var(--ink)); }
+.secondary:hover:not(:disabled) { border-color: var(--link); box-shadow: inset 0 1px 0 #ffffff65,0 3px 8px #123b3920; }
+.danger { border-color: #b66b61; background: linear-gradient(180deg,#a94d46,#873b38); color: #fff7f3; }
+.danger:hover:not(:disabled) { border-color: #9e433d; background: linear-gradient(180deg,#b95b52,#97443e); }
+input:not([type=checkbox]):not([type=radio]), select, textarea { border-radius: 9px; transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease; }
+input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus { border-color: var(--link); box-shadow: 0 0 0 3px color-mix(in srgb,var(--link) 18%,transparent); }
+.inline-error { border-color: #e0a39b; background: #fff1ee; color: #8e2c25; }
+.board-console .inline-error, .club-play .inline-error { border-color: #71424c; background: #3a232b; color: #ffc5c4; }
+.toast { border-color: #4c9377; background: linear-gradient(145deg,#1d5145,#173d37); box-shadow: 0 10px 28px #081b1b42, inset 0 1px 0 #ffffff20; }
+:where(*):not(.logo-filters) { scrollbar-color: color-mix(in srgb,var(--muted) 55%,var(--surface)) transparent; }
+:where(*):not(.logo-filters)::-webkit-scrollbar { width: 9px; height: 9px; }
+:where(*):not(.logo-filters)::-webkit-scrollbar-track { background: transparent; }
+:where(*):not(.logo-filters)::-webkit-scrollbar-thumb { border: 2px solid transparent; border-radius: 9px; background: color-mix(in srgb,var(--muted) 45%,var(--surface)); background-clip: padding-box; }
+:where(*):not(.logo-filters)::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb,var(--link) 65%,var(--surface)); }
+@media (prefers-reduced-motion: reduce) {
+  .button, button.primary, button.secondary, button.danger, input, select, textarea { transition: none; }
+  .button:active:not(:disabled), button.primary:active:not(:disabled), button.secondary:active:not(:disabled), button.danger:active:not(:disabled) { transform: none; }
+}
+
+/* The tabletop console keeps a compact, distinct control hierarchy. */
+.board-console { border-radius: 10px; }
+.board-console .control-bar { border-radius: 10px; box-shadow: inset 0 1px 0 #ffffff0e,0 3px 9px #040b1425; }
+.board-console .control-main { align-items: center; }
+.board-console .control-main .turn-info { padding-inline: 2px; }
+.board-console .deck-button { position: relative; border-radius: 9px; box-shadow: inset 0 1px 0 #ffffff25,0 2px 5px #02091245; transition: transform .12s ease,box-shadow .15s ease,background-color .15s ease; }
+.board-console .deck-button:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff30,0 4px 9px #02091255; }
+.board-console .deck-button:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 5px #0005; }
+.board-console .activity { border-radius: 10px; }
+.board-console .activity-tabs { gap: 4px; padding-inline: 8px; background: #111b2a; }
+.board-console .activity-tabs button { position: relative; border-radius: 6px 6px 0 0; transition: color .15s ease,background-color .15s ease; }
+.board-console .activity-tabs button:hover { color: #f5ead2; background: #ffffff0b; }
+.board-console .activity-tabs button.selected { background: #1b293b; }
+.board-console .activity-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+@media(prefers-reduced-motion:reduce) { .board-console .deck-button,.board-console .activity-tabs button { transition:none; } .board-console .deck-button:active:not(:disabled) { transform:none; } }

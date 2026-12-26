@@ -6,3 +6,9 @@
 .net-line button {margin-left:auto;white-space:nowrap}
 .invite-list .invite-row input {min-width:0;flex:1;font-size:13px}
 .invite-note {padding:10px 12px;border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:13px}
+
+.invite-list .net-line { border-color: color-mix(in srgb,var(--link) 30%,var(--edge)); box-shadow: inset 0 1px 0 #ffffff3d; }
+.invite-list .invite-row { display:flex;align-items:center;gap:8px;padding:8px;border:1px solid var(--edge);border-radius:9px;background:var(--surface-2); }
+.invite-list .invite-row:focus-within { border-color:var(--link);box-shadow:0 0 0 2px color-mix(in srgb,var(--link) 15%,transparent); }
+.invite-list .invite-row input { background:transparent;border:0;box-shadow:none; }
+.invite-note { border:1px solid var(--edge);line-height:1.5; }

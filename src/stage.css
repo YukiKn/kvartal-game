@@ -599,3 +599,16 @@ input::placeholder { color: #768783; }
   .board .tile.tile-tax .tile-icon { height: 2.1cqw; }
   .board .tile-property:not(.owned) .tile-value { font-size: 1.93cqw; }
 }
+
+/* Room and player hierarchy. */
+.room-chip { border-color: #9ba98d; box-shadow: inset 0 1px 0 #ffffff20,0 2px 5px #06181930; }
+.play-workspace .players-panel .player { position: relative; border-color: color-mix(in srgb,var(--edge) 82%,var(--player)); background: color-mix(in srgb,var(--surface) 88%,var(--player)); box-shadow: inset 0 1px 0 #ffffff0b; }
+.play-workspace .players-panel .player-active { outline: 2px solid var(--player); outline-offset: 1px; background: linear-gradient(110deg,color-mix(in srgb,var(--player) 22%,var(--surface)),color-mix(in srgb,var(--surface) 94%,var(--player))); box-shadow: inset 4px 0 0 var(--player),0 4px 12px #06161930; }
+.play-workspace .players-panel .player-active::after { content: ''; position: absolute; top: 11px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--player); box-shadow: 0 0 0 3px color-mix(in srgb,var(--player) 22%,transparent); }
+.play-workspace .room-code { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid #d5ad60; border-radius: 6px; background: #f7e9c7; color: #423116; font: 780 11px/1 var(--display); letter-spacing: .08em; }
+[data-theme="dark"] .play-workspace .room-code { border-color: #806b40; background: #3b3528; color: #f4d99b; }
+.board .tile.tile-active .tile-ownership { filter: brightness(1.06); }
+@media (max-width: 690px) {
+  .play-workspace .players-panel .player-active::after { top: 8px; right: 8px; }
+  .play-workspace .room-code { font-size: 10px; }
+}
