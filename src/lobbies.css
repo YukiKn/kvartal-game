@@ -8,6 +8,8 @@
   gap: 12px;
   min-width: 0;
 }
+.lobby-directory.is-home { container-name: lobby-home; }
+.lobby-directory.is-mode { container-name: lobby-mode; gap: 9px; }
 .lobby-heading, .lobby-directory h2 { display: flex; align-items: center; gap: 7px; }
 .lobby-heading { justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
 .lobby-directory h2 { font: 700 16px/1.3 var(--display); letter-spacing: -.02em; }
@@ -87,14 +89,21 @@
   font: inherit; letter-spacing: inherit;
 }
 .lobby-group-mode-button {
-  padding: 2px 8px 2px 2px; margin: -2px 0 -2px -2px;
+  padding: 2px 8px 2px 2px; margin: -2px 0 -2px -2px; cursor: pointer;
   border: 1px solid transparent; border-radius: 9px; background: transparent;
-  transition: background-color .15s ease, border-color .15s ease;
+  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
 }
 .lobby-group-mode-button:hover {
   background: var(--surface-2); border-color: color-mix(in srgb, var(--action) 35%, var(--edge));
 }
 .lobby-group-mode-button:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.lobby-group-mode-arrow {
+  color: var(--muted); flex: 0 0 auto;
+  transition: transform .15s ease, color .15s ease;
+}
+.lobby-group-mode-button:hover .lobby-group-mode-arrow {
+  color: var(--action); transform: translateX(2px);
+}
 .lobby-group-icon {
   display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px;
   color: var(--action);
@@ -349,25 +358,92 @@
 }
 [data-theme="dark"] .saved-lobbies button { box-shadow: none; }
 
-@container (min-width: 600px) {
-  .lobby-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.lobby-directory.is-mode .lobby-search { min-height: 40px; gap: 7px; padding: 0 9px; }
+.lobby-directory.is-mode .lobby-search input[type="search"] { padding: 7px 0; font-size: 13.5px; }
+.lobby-directory.is-mode .lobby-search button { min-width: 30px; min-height: 32px; }
+.lobby-directory.is-mode .lobby-mode-list {
+  max-height: min(44dvh, 380px);
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
+  padding: 2px 3px 2px 2px;
+  margin: -2px -3px -2px -2px;
+  min-width: 0;
 }
-@container (min-width: 980px) {
-  .lobby-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
+.lobby-directory.is-mode .lobby-cards {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+}
+.lobby-directory.is-mode .lobby-card {
+  padding: 10px 11px; gap: 8px; border-radius: 10px;
+}
+.lobby-directory.is-mode .lobby-card-top { gap: 6px; }
+.lobby-directory.is-mode .lobby-card-identity { gap: 6px 8px; }
+.lobby-directory.is-mode .lobby-host { font-size: 14px; }
+.lobby-directory.is-mode .lobby-card-badges { gap: 5px; }
+.lobby-directory.is-mode .lobby-code { padding: 2px 6px; font-size: 11px; }
+.lobby-directory.is-mode .lobby-seats { padding: 2px 7px; font-size: 11.5px; }
+.lobby-directory.is-mode .lobby-card-meta { gap: 4px 5px; }
+.lobby-directory.is-mode .lobby-rules-block,
+.lobby-directory.is-mode .lobby-players-block { gap: 4px; }
+.lobby-directory.is-mode .lobby-section-label { font-size: 10.5px; }
+.lobby-directory.is-mode .lobby-rules { gap: 4px; }
+.lobby-directory.is-mode .lobby-rule-pill { padding: 2px 7px; font-size: 11px; }
+.lobby-directory.is-mode .lobby-players { gap: 5px; }
+.lobby-directory.is-mode .lobby-player-chip {
+  min-height: 26px; padding: 2px 8px 2px 3px; gap: 5px;
+}
+.lobby-directory.is-mode .lobby-player-chip .member-icon,
+.lobby-directory.is-mode .lobby-player-token { width: 20px; height: 20px; flex: 0 0 20px; }
+.lobby-directory.is-mode .lobby-player-chip .member-icon svg { width: 12px; height: 12px; }
+.lobby-directory.is-mode .lobby-player-name { font-size: 11.5px; max-width: 112px; }
+.lobby-directory.is-mode .lobby-player-more { min-height: 24px; padding: 1px 7px; font-size: 11px; }
+.lobby-directory.is-mode .lobby-card-footer { padding-top: 8px; gap: 6px 8px; }
+.lobby-directory.is-mode .lobby-card-note { font-size: 11.5px; }
+.lobby-directory.is-mode .lobby-card-cta { min-height: 32px; padding: 5px 11px; font-size: 12.5px; }
+.lobby-directory.is-mode .lobby-empty { padding: 14px 12px; gap: 5px; }
+.lobby-directory.is-mode .lobby-empty p { font-size: 13px; }
+.lobby-directory.is-mode .lobby-empty small { font-size: 12px; }
+.lobby-directory.is-mode .lobby-empty-cta { min-height: 34px; padding: 6px 12px; font-size: 12.5px; }
+.lobby-directory.is-mode .saved-lobbies { margin-top: 4px; padding-top: 10px; }
+.lobby-directory.is-mode .saved-lobbies > div { max-height: 116px; }
+
+[data-theme="dark"] .lobby-directory.is-mode .lobby-mode-list {
+  scrollbar-color: color-mix(in srgb, var(--edge) 80%, transparent) transparent;
+}
+[data-theme="dark"] .lobby-group-mode-button:hover .lobby-group-mode-arrow { color: var(--link); }
+[data-theme="dark"] .lobby-group-create {
+  border-color: color-mix(in srgb, var(--link) 45%, var(--edge));
+  background: color-mix(in srgb, var(--link) 12%, var(--surface-2));
+  color: var(--link);
+}
+[data-theme="dark"] .lobby-group-create:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--link) 22%, var(--surface-2));
+  border-color: var(--link);
+}
+
+@container lobby-home (min-width: 600px) {
+  .lobby-directory.is-home .lobby-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+}
+@container lobby-home (min-width: 980px) {
+  .lobby-directory.is-home .lobby-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
 }
 @container (max-width: 310px) {
   .lobby-search { gap: 6px; padding-inline: 8px; }
   .lobby-card { padding: 11px; gap: 9px; }
+  .lobby-directory.is-mode .lobby-card { padding: 9px 10px; gap: 7px; }
   .lobby-host { font-size: 14px; }
   .lobby-player-name { max-width: 105px; }
+  .lobby-directory.is-mode .lobby-player-name { max-width: 96px; }
   .lobby-card-cta { width: 100%; }
 }
 @media (max-width: 690px) {
   .lobby-directory .lobby-search input[type="search"] { font-size: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .lobby-search, .lobby-mode-pill, .lobby-group-mode-button, .lobby-group-create,
-  .lobby-card, .lobby-player-chip, .lobby-card-cta { transition: none; }
+  .lobby-search, .lobby-mode-pill, .lobby-group-mode-button, .lobby-group-mode-arrow,
+  .lobby-group-create, .lobby-card, .lobby-player-chip, .lobby-card-cta { transition: none; }
+  .lobby-group-mode-button:hover .lobby-group-mode-arrow { transform: none; }
 }
 
 /* Початковий екран із чатом */
