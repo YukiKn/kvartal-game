@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
-import { BETTING_MS, confirmRouletteBet, roulettePayout, rouletteSchema, settleRoulette } from '../server/roulette.ts'
+import { BETTING_MS, SPIN_CYCLE_MS, confirmRouletteBet, ensureRouletteRound, roulettePayout, rouletteSchema, settleRoulette } from '../server/roulette.ts'
 import { createRoom, playerFor } from '../server/game.ts'
 import type { RoulettePick } from '../server/roulette.ts'
 
@@ -98,4 +98,34 @@ test('roulette does not accept spectators or stakes above a player balance', () 
   const action = rouletteSchema.parse({ type: 'confirm', round: 1, bet: 10, pick: { kind: 'color', value: 'red' } })
   assert.throws(() => confirmRouletteBet(room, host.id, action, 0))
   assert.throws(() => confirmRouletteBet(room, randomUUID(), action, 0))
+})
+
+test('roulette auto-timer starts without bets, spins empty rounds when active, and clears when idle', () => {
+  const host = playerFor(randomUUID(), { name: 'Організатор', color: 0 })
+  const room = createRoom('AUTO1', host, 0)
+  assert.equal(ensureRouletteRound(room, 5000), true)
+  assert.deepEqual(room.rouletteGame?.pending, { opensAt: 5000, deadline: 5000 + BETTING_MS, bets: [] })
+  assert.equal(ensureRouletteRound(room, 9000), false)
+
+  // With viewers watching (keepSpinning = true), an empty round still spins and schedules the next timer.
+  const autoSpin = settleRoulette(room, 5000 + BETTING_MS, () => 26, true)
+  assert.deepEqual(autoSpin, {
+    id: 1,
+    number: 26,
+    color: 'black',
+    at: 5000 + BETTING_MS,
+    results: [],
+  })
+  assert.equal(room.rouletteGame?.history.length, 1)
+  assert.deepEqual(room.rouletteGame?.pending, {
+    opensAt: 5000 + BETTING_MS + SPIN_CYCLE_MS,
+    deadline: 5000 + BETTING_MS + SPIN_CYCLE_MS + BETTING_MS,
+    bets: [],
+  })
+
+  // With nobody watching (keepSpinning = false) and zero bets, pending timer is cleared cleanly.
+  const nextDeadline = room.rouletteGame!.pending!.deadline
+  assert.equal(settleRoulette(room, nextDeadline, () => 7, false), undefined)
+  assert.equal(room.rouletteGame?.pending, undefined)
+  assert.equal(room.rouletteGame?.history.length, 1)
 })

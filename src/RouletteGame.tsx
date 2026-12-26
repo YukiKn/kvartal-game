@@ -12,9 +12,10 @@ const CENTER = WHEEL_SIZE / 2
 const POCKET_OUTER_R = 146
 const POCKET_INNER_R = 101
 const NUMBER_R = 125.5
-const BALL_START_R = 152
-const BALL_REST_R = 108.5
-const SPIN_MS = 2050
+const BALL_START_R = 154
+const BALL_REST_R = 109
+const SPIN_MS = 5800
+const DEFAULT_BETTING_MS = 14_000
 const QUICK_CHIPS = [10, 25, 50, 100] as const
 
 const fmt = (n: number) => n.toLocaleString('uk-UA') + ' ◎'
@@ -95,20 +96,25 @@ export function RouletteWheel({
   number,
   spinning = false,
   onSpinState,
+  onSpinPhase,
 }: {
   serial?: number
   number?: number
   spinning?: boolean
   onSpinState?: (active: boolean) => void
+  onSpinPhase?: (phase: 'idle' | 'fast' | 'rolling') => void
 }) {
   const uid = useId()
   const rotorRef = useRef<SVGGElement>(null)
   const ballRef = useRef<SVGGElement>(null)
   // Returning to the room must put the previous winning pocket under the pointer.
   const rotationRef = useRef(-SEGMENT_DEG * (number === undefined ? 0 : wheelOrder.indexOf(number as typeof wheelOrder[number])))
+  const ballAngleModRef = useRef(number !== undefined ? 0 : 38)
   const prevSerialRef = useRef(serial)
   const onSpinStateRef = useRef(onSpinState)
   onSpinStateRef.current = onSpinState
+  const onSpinPhaseRef = useRef(onSpinPhase)
+  onSpinPhaseRef.current = onSpinPhase
 
   useLayoutEffect(() => {
     if (serial === undefined || number === undefined) return
@@ -125,8 +131,12 @@ export function RouletteWheel({
     const desiredMod = ((-pocketIndex * SEGMENT_DEG) % 360 + 360) % 360
     const currentMod = ((startDeg % 360) + 360) % 360
     const forward = (desiredMod - currentMod + 360) % 360
-    const targetDeg = startDeg + 360 * 3 + forward
+    const totalWheelDelta = 360 * 5 + forward
+    const targetDeg = startDeg + totalWheelDelta
     rotationRef.current = targetDeg
+
+    const ballStartMod = ballAngleModRef.current
+    ballAngleModRef.current = 0
 
     const rotor = rotorRef.current
     const ball = ballRef.current
@@ -135,62 +145,89 @@ export function RouletteWheel({
     if (!rotor || motion.matches) {
       if (rotor) rotor.style.transform = `rotate(${targetDeg}deg)`
       if (ball) ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
+      onSpinPhaseRef.current?.('idle')
       onSpinStateRef.current?.(false)
       return
     }
 
+    onSpinPhaseRef.current?.('fast')
     onSpinStateRef.current?.(true)
 
-    const wheelAnim = rotor.animate(
-      [
-        { transform: `rotate(${startDeg}deg)` },
-        { transform: `rotate(${targetDeg}deg)` },
-      ],
-      {
-        duration: SPIN_MS,
-        easing: 'cubic-bezier(0.2, 0.53, 0.28, 1)',
-        fill: 'forwards',
-      },
-    )
-
-    const ballFrames = ball
-      ? ball.animate(
-          [
-            { transform: `rotate(0deg) translateY(-${BALL_START_R}px)` },
-            { transform: `rotate(-780deg) translateY(-${BALL_START_R - 2}px)`, offset: 0.45 },
-            { transform: `rotate(-1250deg) translateY(-${BALL_REST_R + 12}px)`, offset: 0.76 },
-            { transform: `rotate(-1418deg) translateY(-${BALL_REST_R + 2}px)`, offset: 0.89 },
-            { transform: `rotate(-1446deg) translateY(-${BALL_REST_R}px)`, offset: 0.95 },
-            { transform: `rotate(-1440deg) translateY(-${BALL_REST_R}px)` },
-          ],
-          {
-            duration: SPIN_MS,
-            easing: 'cubic-bezier(0.25, 0.42, 0.42, 1)',
-            fill: 'forwards',
-          },
-        )
-      : null
-
+    const rel0 = ballStartMod + 1440 + totalWheelDelta
+    let rafId = 0
+    let startTime: number | null = null
     let cancelled = false
-    const finishOnReduce = () => { if (motion.matches) wheelAnim.finish() }
-    motion.addEventListener('change', finishOnReduce)
-    wheelAnim.onfinish = () => {
-      motion.removeEventListener('change', finishOnReduce)
+    let rolledPhaseSent = false
+
+    const settleInstant = () => {
       if (cancelled) return
+      cancelled = true
+      if (rafId) cancelAnimationFrame(rafId)
+      motion.removeEventListener('change', finishOnReduce)
       rotor.style.transform = `rotate(${targetDeg}deg)`
-      wheelAnim.cancel()
-      if (ball && ballFrames) {
-        ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
-        ballFrames.cancel()
-      }
+      if (ball) ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
+      onSpinPhaseRef.current?.('idle')
       onSpinStateRef.current?.(false)
     }
+
+    const finishOnReduce = () => {
+      if (motion.matches) settleInstant()
+    }
+    motion.addEventListener('change', finishOnReduce)
+
+    const tick = (now: number) => {
+      if (cancelled) return
+      if (startTime === null) startTime = now
+      const u = Math.min(1, (now - startTime) / SPIN_MS)
+      const rem = 1 - u
+
+      if (!rolledPhaseSent && u >= 0.52) {
+        rolledPhaseSent = true
+        onSpinPhaseRef.current?.('rolling')
+      }
+
+      // Smooth physical deceleration for the wheel rotor (5–6 full turns)
+      const wheelEase = 1 - Math.pow(rem, 2.6)
+      const rotorDeg = startDeg + totalWheelDelta * wheelEase
+
+      // Continuous C¹ ball trajectory relative to the moving winning pocket
+      const winPocket = -totalWheelDelta * Math.pow(rem, 2.6)
+      let hop = 0
+      if (u > 0.72 && u < 0.985) {
+        const w = (u - 0.72) / 0.265
+        const env = Math.sin(Math.PI * w) * Math.pow(1 - w, 1.35)
+        hop = env * 3.6 * Math.sin(w * Math.PI * 5)
+      }
+      const ballDeg = -1440 + winPocket + rel0 * Math.pow(rem, 3.6) + hop
+
+      // Ball radius: outer track -> deflector drop & bounce -> pocket roll-in
+      let ballR = BALL_START_R
+      if (u > 0.50 && u < 0.78) {
+        const s = (u - 0.50) / 0.28
+        const drop = 1 - Math.pow(1 - s, 2.25)
+        const bounce = 7.2 * Math.pow(1 - s, 1.85) * Math.abs(Math.sin(s * Math.PI * 3.5))
+        ballR = BALL_START_R + (BALL_REST_R - BALL_START_R) * drop + bounce
+      } else if (u >= 0.78) {
+        const settle = u < 0.92 ? 1.8 * Math.sin(((u - 0.78) / 0.14) * Math.PI) : 0
+        ballR = BALL_REST_R + settle
+      }
+
+      rotor.style.transform = `rotate(${rotorDeg.toFixed(3)}deg)`
+      if (ball) ball.style.transform = `rotate(${ballDeg.toFixed(3)}deg) translateY(-${ballR.toFixed(2)}px)`
+
+      if (u >= 1) {
+        settleInstant()
+        return
+      }
+      rafId = requestAnimationFrame(tick)
+    }
+
+    rafId = requestAnimationFrame(tick)
 
     return () => {
       motion.removeEventListener('change', finishOnReduce)
       cancelled = true
-      wheelAnim.cancel()
-      ballFrames?.cancel()
+      if (rafId) cancelAnimationFrame(rafId)
     }
   }, [serial, number])
 
@@ -404,19 +441,23 @@ export function RouletteTable({
   const pendingRound = room.rouletteGame?.pending
   const latest = history[0]
   const [revealedSerial, setRevealedSerial] = useState(latest?.id)
+  const [spinPhase, setSpinPhase] = useState<'idle' | 'fast' | 'rolling'>('idle')
   // Hide the new result on the very first render, before starting the wheel.
   const spinning = latest !== undefined && latest.id !== revealedSerial
   const shownHistory = spinning ? history.slice(1) : history
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
-    if (!pendingRound) return
+    if (!pendingRound || spinning) return
     setNow(Date.now())
-    const timer = window.setInterval(() => setNow(Date.now()), 200)
+    const timer = window.setInterval(() => setNow(Date.now()), 100)
     return () => window.clearInterval(timer)
-  }, [pendingRound?.deadline])
-  const remainingMs = pendingRound ? Math.max(0, pendingRound.deadline - now - offset) : 0
+  }, [pendingRound?.deadline, spinning])
+  const windowMs = pendingRound?.opensAt ? Math.max(1000, pendingRound.deadline - pendingRound.opensAt) : DEFAULT_BETTING_MS
+  const rawRemainingMs = pendingRound ? Math.max(0, pendingRound.deadline - now - offset) : 0
+  const remainingMs = Math.min(windowMs, rawRemainingMs)
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000))
-  const progressPct = pendingRound ? Math.max(0, Math.min(100, (remainingMs / 10_000) * 100)) : 0
+  const progressPct = spinning ? 100 : pendingRound ? Math.max(0, Math.min(100, (remainingMs / windowMs) * 100)) : 0
+  const isClosingSoon = !spinning && Boolean(pendingRound) && seconds > 0 && seconds <= 4
   const myPendingBet = pendingRound?.bets.find(item => item.player === you)
   const roundSerial = (room.rouletteGame?.serial ?? 0) + 1
 
@@ -460,13 +501,47 @@ export function RouletteTable({
               serial={latest?.id}
               number={latest?.number}
               spinning={spinning}
+              onSpinPhase={setSpinPhase}
               onSpinState={active => { if (!active) setRevealedSerial(latest?.id) }}
             />
 
             <div
               className={
+                'casino-auto-timer' +
+                (spinning ? ' is-spinning' : isClosingSoon ? ' is-closing' : '')
+              }
+              aria-live="polite"
+            >
+              <span className={'casino-timer-pill' + (spinning ? ' is-spinning-badge' : '')} aria-hidden="true">
+                {spinning ? '•••' : pendingRound ? `${seconds} с` : '—'}
+              </span>
+              <div className="casino-countdown-body">
+                <b>
+                  {spinning
+                    ? (spinPhase === 'rolling' ? 'Кулька докатується по секторах…' : 'Ставки закрито · Колесо обертається…')
+                    : pendingRound
+                      ? (myPendingBet ? 'Ставку прийнято · очікуємо автооберт' : `Автооберт через ${seconds} с — зробіть ставку`)
+                      : 'Підготовка наступного раунду…'}
+                </b>
+                <small>
+                  {spinning
+                    ? 'Спостерігайте за кулькою — виграшний сектор визначиться після зупинки'
+                    : pendingRound
+                      ? (pendingRound.bets.length > 0
+                        ? `Підтверджено ставок у раунді: ${pendingRound.bets.length}`
+                        : 'Колесо крутиться автоматично навіть без ставок')
+                      : 'Зачекайте мить перед новим відліком.'}
+                </small>
+                <span className="casino-countdown-bar" aria-hidden="true">
+                  <i style={{ width: `${progressPct}%` }} />
+                </span>
+              </div>
+            </div>
+
+            <div
+              className={
                 'casino-result' +
-                (spinning ? ' is-spinning' : pendingRound ? ' is-countdown' : isWinBanner ? ' is-win' : '')
+                (spinning ? ' is-spinning' : isWinBanner ? ' is-win' : '')
               }
               aria-live="polite"
             >
@@ -474,44 +549,45 @@ export function RouletteTable({
                 <>
                   <span className="roulette-result-number quiet is-spinning-badge" aria-hidden="true">•••</span>
                   <div>
-                    <b>Колесо обертається…</b>
-                    <small>Результат з’явиться після зупинки кульки.</small>
-                  </div>
-                </>
-              ) : pendingRound ? (
-                <>
-                  <span className="roulette-result-number quiet" aria-hidden="true">{seconds} с</span>
-                  <div className="casino-countdown-body">
-                    <b>{myPendingBet ? 'Ставку прийнято · очікуємо оберт' : `Ставки відкрито · ${seconds} с`}</b>
-                    <small>Підтверджено ставок: {pendingRound.bets.length}. Колесо запуститься автоматично.</small>
-                    <span className="casino-countdown-bar" aria-hidden="true"><i style={{ width: `${progressPct}%` }} /></span>
+                    <b>{spinPhase === 'rolling' ? 'Кулька обирає сектор…' : 'Колесо набирає обертів…'}</b>
+                    <small>Результат з’явиться після повної зупинки кульки.</small>
                   </div>
                 </>
               ) : shownLatest ? (
                 <>
                   <span key={shownLatest.id} className={'roulette-result-number result-' + shownLatest.color}>{shownLatest.number}</span>
                   <div>
-                    <b>{winnerName} · {rouletteNames[shownLatest.color]}</b>
-                    <small>
-                      {bestLatest
-                        ? `Ставка на ${spinPickLabel(bestLatest)} · ${fmt(bestLatest.stake)}`
-                        : `Учасників у раунді: ${latestResults.length}`}
-                    </small>
-                    <strong className={isWinBanner ? 'is-paid' : ''}>
-                      {isWinBanner ? (
-                        <><Sparkles size={13} aria-hidden="true" /> Виплата {fmt(myLatest ? myLatest.payout : totalPayout)}</>
-                      ) : (
-                        'Цього разу без виграшу'
-                      )}
-                    </strong>
+                    {latestResults.length === 0 ? (
+                      <>
+                        <b>Випало {shownLatest.number} · {rouletteNames[shownLatest.color]}</b>
+                        <small>Автооберт без ставок у попередньому раунді</small>
+                        <strong>Встигніть підтвердити ставку на поточний оберт</strong>
+                      </>
+                    ) : (
+                      <>
+                        <b>{winnerName} · {rouletteNames[shownLatest.color]}</b>
+                        <small>
+                          {bestLatest
+                            ? `Ставка на ${spinPickLabel(bestLatest)} · ${fmt(bestLatest.stake)}`
+                            : `Учасників у раунді: ${latestResults.length}`}
+                        </small>
+                        <strong className={isWinBanner ? 'is-paid' : ''}>
+                          {isWinBanner ? (
+                            <><Sparkles size={13} aria-hidden="true" /> Виплата {fmt(myLatest ? myLatest.payout : totalPayout)}</>
+                          ) : (
+                            'Цього разу без виграшу'
+                          )}
+                        </strong>
+                      </>
+                    )}
                   </div>
                 </>
               ) : (
                 <>
                   <span className="roulette-result-number result-green">0</span>
                   <div>
-                    <b>Колесо готове</b>
-                    <small>Оберіть ставку та підтвердьте — відлік 10 с почнеться автоматично</small>
+                    <b>Колесо запущено</b>
+                    <small>Ставки відкриті — встигніть підтвердити до завершення таймера</small>
                     <strong>Зелений 0 виплачує ×36 разом зі ставкою</strong>
                   </div>
                 </>
@@ -734,7 +810,13 @@ export function RouletteTable({
               </label>
               <button type="submit" className="button primary casino-spin-btn" disabled={!canConfirm}>
                 <CircleDot size={17} className={spinning ? 'casino-spin-icon' : undefined} />
-                {spinning ? 'Колесо крутиться…' : myPendingBet ? 'Ставку підтверджено' : pendingRound ? `Підтвердити · ${seconds} с` : 'Підтвердити ставку'}
+                {spinning
+                  ? (spinPhase === 'rolling' ? 'Кулька докатується…' : 'Колесо крутиться…')
+                  : myPendingBet
+                    ? 'Ставку підтверджено'
+                    : pendingRound && seconds > 0
+                      ? `Підтвердити ставку · ${seconds} с`
+                      : 'Підтвердити ставку'}
               </button>
             </div>
 
@@ -751,7 +833,7 @@ export function RouletteTable({
               </div>
             ) : (
               <p className="casino-note">
-                Одна ставка на раунд. Після першого підтвердження колесо автоматично крутиться через 10 секунд. Виплата враховує ставку: 0 або число — ×36, дюжина — ×3, колір/парність — ×2.
+                Колесо обертається автоматично за таймером. Встигніть підтвердити одну ставку до кінця відліку. Виплата враховує ставку: 0 або число — ×36, дюжина — ×3, колір/парність — ×2.
               </p>
             )}
             {error && <div className="inline-error" role="alert">{error}</div>}

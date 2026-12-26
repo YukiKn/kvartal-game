@@ -62,7 +62,7 @@ for (const host of ['0.0.0.0', '127.0.0.1']) test(`запуск оновлено
   }), { code: 1, stderr: /працює інша версія «Кварталу»/ })
 })
 
-test('меню показує активні лобі, зберігає приватність і підтримує перехід між кімнатами', { timeout: 45000 }, async t => {
+test('меню показує активні лобі, зберігає приватність і підтримує перехід між кімнатами', { timeout: 55000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'kvartal-lobbies-'))
   const port = await registerPort()
   const server = spawn(process.execPath, ['server/index.ts'], {
@@ -131,11 +131,13 @@ test('меню показує активні лобі, зберігає прив
   assertLobbyPrivacy(joinedLobby)
   await value(first,'cardAction',{type:'grant',to:seat.playerId,amount:25})
   await value(first,'mode','roulette')
+  await until(()=>Boolean(first.state?.room.rouletteGame?.pending && first.state.room.rouletteGame.pending.bets.length===0))
   await value(visitor,'roulette',{type:'confirm',round:1,bet:5,pick:{kind:'color',value:'red'}})
   await until(()=>Boolean(first.state?.room.rouletteGame?.pending?.bets.length===1))
   assert.equal((await request(visitor,'roulette',{type:'confirm',round:1,bet:5,pick:{kind:'color',value:'black'}})).ok,false)
   assert.equal((await request(visitor,'leave',null)).ok,false)
-  await until(()=>first.state?.room.rouletteGame?.history.length===1,15000)
+  await until(()=>first.state?.room.rouletteGame?.history.length===1,25000)
+  assert.equal(Boolean(first.state?.room.rouletteGame?.pending),true)
   const spin=first.state!.room.rouletteGame!.history[0]
   assert.equal(spin.results[0].player,seat.playerId)
   assert.ok(spin.number>=0)

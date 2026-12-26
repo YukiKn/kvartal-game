@@ -5,7 +5,8 @@ import type { RouletteSpin, RoomState } from '../shared/protocol.ts'
 import { GameError } from './game.ts'
 
 const amount = z.number().int().min(1).max(100_000)
-export const BETTING_MS = 10_000
+export const BETTING_MS = 14_000
+export const SPIN_CYCLE_MS = 6_800
 export const roulettePickSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('number'), value: z.number().int().min(0).max(36) }).strict(),
   z.object({ kind: z.literal('color'), value: z.enum(rouletteColors) }).strict(),
@@ -33,6 +34,13 @@ export function roulettePayout(number: number, pick: RoulettePick, stake: number
   return Math.ceil(number / 12) === pick.value ? stake * 3 : 0
 }
 
+export function ensureRouletteRound(room: RoomState, now = Date.now()): boolean {
+  const wheel = room.rouletteGame ??= { serial: 0, history: [] }
+  if (wheel.pending) return false
+  wheel.pending = { opensAt: now, deadline: now + BETTING_MS, bets: [] }
+  return true
+}
+
 export function confirmRouletteBet(room: RoomState, playerId: string, action: RouletteAction, now = Date.now()) {
   requireGame(room.players.some(item => item.id === playerId && !item.withdrawn), 'Гравець недоступний.')
   const wheel = room.rouletteGame ??= { serial: 0, history: [] }
@@ -46,13 +54,22 @@ export function confirmRouletteBet(room: RoomState, playerId: string, action: Ro
   const maxPayout = action.bet * maxFactor
   requireGame(game.balance - action.bet + maxPayout <= 1_000_000_000, 'Перевищено ліміт балансу.')
   game.balance -= action.bet
-  const pending = wheel.pending ??= { deadline: now + BETTING_MS, bets: [] }
+  const pending = wheel.pending ??= { opensAt: now, deadline: now + BETTING_MS, bets: [] }
   pending.bets.push({ player: playerId, stake: action.bet, pick: action.pick })
 }
 
-export function settleRoulette(room: RoomState, now: number, draw = () => randomInt(37)): RouletteSpin | undefined {
+export function settleRoulette(
+  room: RoomState,
+  now: number,
+  draw = () => randomInt(37),
+  keepSpinning = false,
+): RouletteSpin | undefined {
   const wheel = room.rouletteGame
   if (!wheel?.pending || now < wheel.pending.deadline) return undefined
+  if (!keepSpinning && wheel.pending.bets.length === 0) {
+    delete wheel.pending
+    return undefined
+  }
   const number = draw()
   requireGame(Number.isInteger(number) && number >= 0 && number <= 36, 'Некоректний результат рулетки.')
   const results = wheel.pending.bets.map(({ player, stake, pick }) => {
@@ -62,7 +79,11 @@ export function settleRoulette(room: RoomState, now: number, draw = () => random
     return { player, stake, kind: pick.kind, value: String(pick.value), payout }
   })
   const spin: RouletteSpin = { id: ++wheel.serial, number, color: rouletteColor(number), at: now, results }
-  delete wheel.pending
   wheel.history = [spin, ...wheel.history].slice(0, 16)
+  if (keepSpinning) {
+    wheel.pending = { opensAt: now + SPIN_CYCLE_MS, deadline: now + SPIN_CYCLE_MS + BETTING_MS, bets: [] }
+  } else {
+    delete wheel.pending
+  }
   return spin
 }

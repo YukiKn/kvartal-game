@@ -125,7 +125,7 @@ export type RoulettePayment = {
 export type RouletteSpin = { id: number; number: number; color: RouletteColor; at: number; results: RoulettePayment[] }
 export type RouletteGameState = {
   serial: number; history: RouletteSpin[]
-  pending?: { deadline: number; bets: RouletteWager[] }
+  pending?: { opensAt?: number; deadline: number; bets: RouletteWager[] }
 }
 export type CardGameView = Omit<CardGameState, 'miner' | 'cups'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}

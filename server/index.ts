@@ -16,7 +16,7 @@ import { defaultArcadeRules, type LobbyInfo, type PublicRoom, type Result, type 
 import { displayMoneyInText } from '../shared/money.ts'
 import { applyAction, createRoom, GameError, log, playerFor, tick, withdrawPlayer } from './game.ts'
 import { applyCardAction, cardActionSchema, cardView } from './cardGames.ts'
-import { confirmRouletteBet, settleRoulette, rouletteSchema } from './roulette.ts'
+import { confirmRouletteBet, ensureRouletteRound, settleRoulette, rouletteSchema } from './roulette.ts'
 import { applyCupsAction, cupsSchema } from './cups.ts'
 import { cardHandAchievements, cupsRoundAchievements, minerRoundAchievements, roulettePaymentAchievements, statsAchievements, syncUserAchievements } from './achievements.ts'
 import type { AchievementId } from '../shared/achievements.ts'
@@ -334,6 +334,17 @@ function detach(socket: Socket) {
   if (room) broadcast(room)
   if (socket.connected) showDirectory(socket)
 }
+const hasRouletteViewers = (code: string) =>
+  roomSockets(code).some(s => (s.data.mode ?? 'board') === 'roulette')
+function startRouletteIfActive(code: string): RoomState | undefined {
+  if (!hasRouletteViewers(code)) return undefined
+  return store.transaction(() => {
+    const state = store.get(code)
+    if (!state || !ensureRouletteRound(state, Date.now())) return undefined
+    store.save(state)
+    return state
+  })
+}
 function bind(socket: Socket, hash: string, identity: Identity, room: RoomState, mode?: GameMode) {
   if (socket.data.identity?.code !== identity.code) detach(socket)
   void socket.leave(menuChannel)
@@ -342,7 +353,8 @@ function bind(socket: Socket, hash: string, identity: Identity, room: RoomState,
   socket.data.identity = identity
   void socket.join(identity.code)
   void loadBadges(room.players.flatMap(p=>p.accountId?[p.accountId]:[]))
-  broadcast(room)
+  const activeRoom = startRouletteIfActive(identity.code) ?? room
+  broadcast(activeRoom)
 }
 function requireValue<T>(value: T | undefined | null, error: string): T {
   if (value === undefined || value === null) throw new GameError(error)
@@ -635,9 +647,9 @@ io.on('connection', socket => {
   })
   handle('mode', modeSchema, mode => {
     const member = identity()
-    if (socket.data.mode === mode) return
+    if (socket.data.mode === mode && (mode !== 'roulette' || store.get(member.code)?.rouletteGame?.pending)) return
     socket.data.mode = mode
-    const room = store.get(member.code)
+    const room = (mode === 'roulette' ? startRouletteIfActive(member.code) : undefined) ?? store.get(member.code)
     if (room) broadcast(room)
   })
   handle('detach', z.null(), () => { detach(socket) })
@@ -912,16 +924,20 @@ if (await start()) {
   const timer = setInterval(() => {
     const now = Date.now()
     for (const code of store.due(now)) {
+      const hasSockets = roomSockets(code).length > 0
       const online = onlinePlayers(code).size > 0
+      const rouletteActive = hasRouletteViewers(code)
       let spin: ReturnType<typeof settleRoulette>
       try {
         let completedGames: GameMode[] = []
         const updated = store.transaction(() => {
           const state = store.get(code)
           if (!state) return undefined
-          spin = settleRoulette(state, now)
+          const hadPending = Boolean(state.rouletteGame?.pending)
+          spin = settleRoulette(state, now, undefined, rouletteActive)
+          const clearedIdleRoulette = hadPending && !state.rouletteGame?.pending && !spin
           if (!online) {
-            if (!spin) return undefined
+            if (!spin && !clearedIdleRoulette) return undefined
             store.save(state)
             return state
           }
@@ -931,7 +947,7 @@ if (await start()) {
           const dChanged = durakTick(state, now)
           const changed = pokerTick(state, now) || bjChanged || dChanged
           const boardChanged = tick(state, now)
-          if (!boardChanged && !changed && !spin) return undefined
+          if (!boardChanged && !changed && !spin && !clearedIdleRoulette) return undefined
           if (changed) resolveDepartures(state, now)
           completedGames = []
           if (handFinished(before.poker, state.poker?.hand)) completedGames.push('poker')
@@ -949,7 +965,7 @@ if (await start()) {
             recordGameStats(updated, 'roulette', pay.player, pay.payout > pay.stake, extras)
           }
           for (const game of completedGames) recordGameStats(updated, game)
-          if (online) broadcast(updated)
+          if (hasSockets) broadcast(updated)
         }
       } catch (error) {
         console.error('Таймер кімнати', code, error)
