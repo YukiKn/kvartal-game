@@ -3,7 +3,7 @@
   let theme
   try { theme = localStorage.getItem('kvartal-theme') } catch {}
   if (theme !== 'dark' && theme !== 'light') {
-    theme = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'
+    theme = 'dark'
   }
   document.documentElement.dataset.theme = theme
   document.querySelector('meta[name="color-scheme"]').content = theme

@@ -141,7 +141,7 @@ function HandOrderPicker({value,onChange}:{value:DurakHandOrder;onChange:(order:
     <option value="suit">За мастями</option><option value="rank">За старшинством</option><option value="dealt">Як отримані</option>
   </select></label>
 }
-export function Showcase({mode}: {mode: CardsMode}) {
+function Showcase({mode}: {mode: CardsMode}) {
   if (mode==='miner') return <div className="jewel-art"><Crystal/><Crystal/><Crystal/></div>
   if (mode==='roulette') return <RouletteWheel/>
   if (mode==='cups') return <CupsShowcase/>
@@ -149,7 +149,7 @@ export function Showcase({mode}: {mode: CardsMode}) {
 }
 export function Preview({mode, help}: {mode: CardsMode; help:()=>void}) {
   return <div key={mode} className={'felt preview felt-'+mode}>
-    {mode==='miner' && <Cavern/>}<Showcase mode={mode}/>
+    <img className="preview-art" src={`/club/${mode}.webp`} alt=""/>
     <div className="preview-copy">
       <h2>{titles[mode]}</h2>
       <p>{rules[mode][0]}</p>
@@ -354,6 +354,7 @@ function Moves({hand:h,send,busy}:{hand:LiveHand;send:PokerProps['send'];busy:bo
 }
 
 function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,error,invite,grant,layout,changeLayout,cardOrder,changeCardOrder,openProfile}:PokerProps) {
+  const arcId = useId()
   const equal=bj || isDurak
   const dh=isDurak?durak?.hand:undefined
   const waiting = (isDurak?durak:table)?.waiting ?? []
@@ -382,6 +383,14 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
   const pot = h?.seats.reduce((sum,p)=>sum+p.total,0) ?? 0
   return <div className="club-play">
     <section key={deal.number} className={'felt multiplayer '+(h?'in-hand ':'')+(isDurak?dh?'felt-durak dealt':'felt-durak':bj?'felt-blackjack':'felt-poker holdem')}>
+      {bj && <svg viewBox="0 0 900 390" preserveAspectRatio="none" className="table-lettering" aria-hidden="true">
+        <defs><path id={arcId} d="M92 124 C180 400 720 400 808 124"/></defs>
+        <path d="M82 130 C178 412 722 412 818 130" fill="none" stroke="currentColor" strokeWidth="2"/>
+        <text fill="currentColor" textAnchor="middle" fontSize="16" letterSpacing="3">
+          <textPath href={`#${arcId}`} startOffset="19%">БЛЕКДЖЕК</textPath>
+          <textPath href={`#${arcId}`} startOffset="81%">КВАРТАЛ</textPath>
+        </text>
+      </svg>}
       {dh ? <DurakField room={room} h={dh} you={you} busy={busy} send={send} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder} offset={offset} openProfile={openProfile}/> : !h ? <><Showcase mode={isDurak?'durak':bj?'blackjack':'poker'}/><h2>{isDurak?'Дурень':bj?'Блекджек':'Покер'} із друзями</h2>
         <p>2–{capacity} гравців · {equal?'Спільний банк':`Блайнди ${room.arcadeRules?.pokerBlind ?? 1} / ${(room.arcadeRules?.pokerBlind ?? 1)*2} ◎`}</p>
         <button className="invite-poker" onClick={invite}><Link2 size={16}/> Запросити друзів · {room.code}</button>

@@ -176,6 +176,15 @@ export default function App() {
     const query = new URLSearchParams(location.search)
     return query.get('verified') === '1' || query.get('reset') === '1'
   })
+  const [authMode,setAuthMode] = useState<'login'|'register'>('login')
+  const [wideChat,setWideChat] = useState(() => matchMedia('(min-width: 1380px)').matches)
+  const [chatHidden,setChatHidden] = useState(false)
+  useEffect(() => {
+    const media = matchMedia('(min-width: 1380px)')
+    const update = () => setWideChat(media.matches)
+    media.addEventListener('change',update)
+    return () => media.removeEventListener('change',update)
+  },[])
   const [authSection,setAuthSection]=useState<AuthSection>('profile')
   const [selectedPlayerId,setSelectedPlayerId]=useState('')
   const [siteNotifications, setSiteNotifications] = useState<SiteNotifications>({friendRequests:[],invites:[]})
@@ -629,9 +638,9 @@ export default function App() {
     </form>
   const resumeLink = previousRoom && mode !== 'browse' ? <button type="button" className="text-button resume-link" disabled={inactive || restoring}
     onClick={() => void resumeLobby(previousRoom, gameMode)}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button> : undefined
-  const playerRange = gameMode === 'miner' ? '' : gameMode === 'roulette' || gameMode === 'cups' ? '1–6' : '2–6'
+  const playerRange = gameMode === 'miner' || gameMode === 'roulette' || gameMode === 'cups' ? '1–6' : '2–6'
   const entryPanel = entryView === 'home' && mode === 'join' ? <section className="panel entry-panel">
-    <button type="button" className="text-button back-lobbies" onClick={browseRooms}><ArrowLeft size={16}/>До меню</button>
+    <button type="button" className="icon-button close-join" aria-label="Закрити" onClick={browseRooms}><X size={20}/></button>
     <div className="entry-title">
       <h2 className="entry-heading" tabIndex={-1} ref={entryHeading}>Вхід за кодом</h2>
     </div>
@@ -646,8 +655,9 @@ export default function App() {
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
-    <AuthDialog unread={unread} watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} initialPlayerId={selectedPlayerId} onClose={() => {
+    <AuthDialog initialMode={authMode} unread={unread} watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} initialPlayerId={selectedPlayerId} onClose={() => {
       setAuthOpen(false)
+      setAuthMode('login')
       if (authOpen && authUser?.role==='user') refreshNotifications(n=>n+1)
     }} onUser={handleAuthUser}
       roomCode={room?.status==='finished'?undefined:room?.code} game={gameMode} registeredOnly={room ? room.registeredOnly : mode === 'join' && selectedLobby?.registeredOnly} onInvite={invite=>void receiveInvite(invite)} />
@@ -657,9 +667,14 @@ export default function App() {
       </button> : entryView === 'mode' ? <button type="button" className="brand" onClick={openHomeMenu} aria-label="До початкового меню">
         <span className="brand-mark"><TramFront size={25}/></span><strong>Квартал</strong>
       </button> : <div className="brand"><span className="brand-mark"><TramFront size={25}/></span><strong>Квартал</strong></div>}
+      {!room && entryView === 'home' && <nav className="club-nav" aria-label="Головне меню">
+        <a href="#games"><Dice5 size={18}/>Ігри</a>
+        <a href="#lobbies"><Users size={18}/>Відкриті лобі</a>
+        {authUser?.username && <button type="button" onClick={()=>openAuth('players')}><Search size={17}/>Гравці</button>}
+      </nav>}
       {room && modePicker}
       {!room && entryView === 'mode' && <>
-        <button type="button" className="home-menu-back" onClick={openHomeMenu} title="Початкове меню"><ArrowLeft size={16} aria-hidden="true" /><span>Початкове меню</span></button>
+        <button type="button" className="home-menu-back" onClick={openHomeMenu} aria-label="Початкове меню" title="Початкове меню"><ArrowLeft size={16} aria-hidden="true" /><span>Початкове меню</span></button>
         <span className="active-mode-badge"><ModeIcon size={16} aria-hidden="true" /><span>{modes[gameMode][0]}</span></span>
       </>}
       <div className="table-tools">
@@ -705,10 +720,11 @@ export default function App() {
           title={authUser ? authUser.role === 'admin' ? 'Панель адміністратора' : authUser.username ?? authUser.email ?? 'Обліковий запис' : 'Увійти або зареєструватися'}>
           {authUser?.role === 'admin' ? <ShieldCheck size={17}/> : <UserRound size={17}/>}<span>{authUser ? authUser.role === 'admin' ? 'Адмін' : authUser.username ?? authUser.email : 'Увійти'}</span>
         </button>
+        {!authUser && !room && <button type="button" className="club-register" onClick={() => {setAuthMode('register'); openAuth()}}>Реєстрація</button>}
       </div>
     </div></header>
 
-    <main id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'}${!room && entryView === 'home' ? ' home-workspace' : ''} ${(room || entryView === 'mode') && gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
+    <main data-game={gameMode} id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'}${!room && entryView === 'home' ? ' home-workspace' : ''} ${(room || entryView === 'mode') && gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
         <span>Сайт відкрився, але гра не підключилась. Перевірте, чи сервер запущений, і оновіть сторінку.</span></div>}
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
@@ -750,9 +766,19 @@ export default function App() {
             : <GameBoard room={undefined} you={you} ownerFocus={undefined} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => inspect(tile)}/>}
         </div>
       </div> : gameMode !== 'board' ?
-        <Arcade chat={<RoomChat room={room} {...chatProps} error={error}/>} key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances} openProfile={openPlayerProfile}
+        <>
+        {wideChat && <aside className="room-rail panel" hidden={chatHidden} aria-label="Чат кімнати">
+          <div className="panel-head"><h2><MessageCircle size={18}/>Чат кімнати</h2>
+            <button type="button" className="icon-button" aria-label="Згорнути чат" onClick={()=>setChatHidden(true)}><X size={18}/></button>
+          </div>
+          <Activity key={room.code} room={room} {...chatProps} chatOnly/>
+        </aside>}
+        <Arcade chat={wideChat ? <button type="button" className="club-invite" aria-expanded={!chatHidden} onClick={()=>setChatHidden(!chatHidden)}>
+          <MessageCircle size={17}/>{chatHidden ? 'Чат' : 'Згорнути чат'}
+        </button> : <RoomChat room={room} {...chatProps} error={error}/>} key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances} openProfile={openPlayerProfile}
           durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
-          pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/> :
+          pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/>
+        </> :
       <div className="layout">
         <div className="table-column in-room">
           <GameBoard key={room?.code} room={room} you={you} ownerFocus={ownerFocus} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => {

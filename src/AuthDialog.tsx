@@ -4,24 +4,26 @@ import type { FirebaseOptions } from 'firebase/app'
 import type { FormEvent } from 'react'
 import { request, describeAuthError } from './authRequest.ts'
 import { Community, Mailbox, MyCard, type Watch } from './Community.tsx'
-import { Mail, Users, MessageCircle, Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
+import { Eye, EyeOff, Mail, Users, MessageCircle, Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
 import { modeLabels } from '../shared/protocol.ts'
 
 export type AuthUser = { id: string; email: string | null; username: string | null; role: 'user' | 'admin'; usernameChangeAvailable?: boolean }
 type Mode = 'reset' | 'login' | 'register' | 'admin'
 export type AuthSection = 'profile' | 'notifications' | 'players' | 'chat' | 'direct'
-type Props = { unread?:number; watch?:Watch; open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
+type Props = { initialMode?: 'login'|'register'; unread?:number; watch?:Watch; open: boolean; user: AuthUser | null; onClose: () => void; onUser: (user: AuthUser | null) => void; initialSection?:AuthSection
   initialPlayerId?:string; roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
 type AuthConfig = { google?: FirebaseOptions; registrationEnabled: boolean; adminEnabled: boolean }
 type AdminOverview = { users: number; verified: number }
 type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string;online?:boolean}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
 
-export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initialSection='profile', initialPlayerId, roomCode, game='board', registeredOnly=false, onInvite }: Props) {
+export function AuthDialog({ initialMode='login', unread=0, watch, open, user, onClose, onUser, initialSection='profile', initialPlayerId, roomCode, game='board', registeredOnly=false, onInvite }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [mode, setMode] = useState<Mode>('login')
   const [email, setEmail] = useState('')
   const [username, setUsername] = useState('')
+  const [showPassword,setShowPassword] = useState(false)
   const [password, setPassword] = useState('')
+  const [configLoaded, setConfigLoaded] = useState(false)
   const [config, setConfig] = useState<AuthConfig>({ registrationEnabled: false, adminEnabled: false })
   const [overview, setOverview] = useState<AdminOverview>()
   const [social, setSocial] = useState<SocialData>()
@@ -43,12 +45,15 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
   useEffect(() => {
     const element = dialog.current
     if (!element) return
-    if (open && !element.open) element.showModal()
+    if (open && !element.open) {
+      setMode(initialMode)
+      element.showModal()
+    }
     if (!open) {
       if (element.open) element.close()
       if (!busy) choose('login')
     }
-  }, [open, busy])
+  }, [open, busy, initialMode])
 
   useEffect(()=>{
     if(open) {
@@ -64,6 +69,7 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
     if (!open || user) return
     void request<AuthConfig>('/config').then(data => {
       setConfig(data)
+      setConfigLoaded(true)
       if (data.google) void import('./googleSignIn.ts').catch(() => {})
     }).catch(() => setError('Не вдалося завантажити налаштування входу. Відкрийте вікно ще раз.'))
   }, [open, user])
@@ -95,6 +101,7 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
   }, [open,user?.id,user?.role])
 
   function choose(next: Mode) {
+    setShowPassword(false)
     setMode(next)
     setMessage('')
     setError('')
@@ -223,7 +230,7 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
     finally { setBusy(false) }
   }
 
-  return <dialog ref={dialog} className="auth-dialog" aria-labelledby="auth-title" onClose={onClose}>
+  return <dialog ref={dialog} className={user ? "auth-dialog" : "auth-dialog sign-in-dialog"} aria-labelledby="auth-title" onClose={onClose}>
     <div className="auth-card">
       <header className="auth-header">
         <div className="auth-title-mark"><HeaderIcon size={19}/></div>
@@ -305,13 +312,6 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
             onClick={() => choose('register')}>Реєстрація</button>
         </nav>}
         <form className="auth-form" onSubmit={event => void submit(event)}>
-          {config.google && (mode === 'login' || mode === 'register') && <>
-            <button type="button" className="auth-google" disabled={busy} onClick={loginWithGoogle}>
-              <svg width="19" height="19" aria-hidden="true"><use href={brandSheet + '#google'}/></svg>
-              Продовжити з Google
-            </button>
-            <div className="auth-or">або</div>
-          </>}
           {mode === 'admin' ? <label>Логін адміністратора
             <input value={username} onChange={event => setUsername(event.target.value)} required minLength={3} maxLength={32} autoComplete="username" />
           </label> : <>
@@ -325,19 +325,30 @@ export function AuthDialog({ unread=0, watch, open, user, onClose, onUser, initi
             <small>3–20 літер, цифр, дефісів або підкреслень</small>
           </label>}</>}
           {mode !== 'reset' && <label>Пароль
-            <input type="password" value={password} onChange={event => setPassword(event.target.value)} required
+            <span className="auth-password"><input type={showPassword ? "text" : "password"} value={password} onChange={event => setPassword(event.target.value)} required
               minLength={mode === 'register' ? 10 : 1} maxLength={128} autoComplete={mode === 'register' ? 'new-password' : 'current-password'} />
+              <button type="button" aria-label={showPassword?'Приховати пароль':'Показати пароль'} onClick={()=>setShowPassword(v=>!v)}>
+                {showPassword ? <EyeOff size={18}/> : <Eye size={18}/>}
+              </button>
+            </span>
             {mode === 'register' && <small>Щонайменше 10 символів</small>}
           </label>}
           {mode === 'login' && <button type="button" disabled={busy} className="auth-link" onClick={() => choose('reset')}>Забули пароль?</button>}
           {mode === 'register' && <p className="auth-privacy">Firebase обробляє пароль і надсилає лист підтвердження. Профіль та ігрова сесія зберігаються в базі «Кварталу».</p>}
           {error && <p className="auth-feedback error" role="alert"><CircleAlert size={16}/>{error}</p>}
           {message && <p className="auth-feedback success" role="status"><Check size={16}/>{message}</p>}
-          {mode === 'register' && !config.registrationEnabled && <p className="auth-feedback hint">Реєстрація стане доступною після налаштування Firebase і бази даних.</p>}
+          {mode === 'register' && configLoaded && !config.registrationEnabled && <p className="auth-feedback hint">Реєстрація стане доступною після налаштування Firebase і бази даних.</p>}
           <button className="auth-submit" disabled={busy || (mode === 'register' && !config.registrationEnabled)}>
             {busy ? 'Зачекайте…' : mode === 'reset' ? 'Надіслати посилання' : mode === 'register' ? 'Створити акаунт' : mode === 'admin' ? 'Увійти як адмін' : 'Увійти'}
             {mode === 'reset' ? <Mail size={17}/> : mode === 'admin' ? <ShieldCheck size={17}/> : <LogIn size={17}/>}
           </button>
+          {config.google && (mode === 'login' || mode === 'register') && <>
+            <div className="auth-or">або</div>
+            <button type="button" className="auth-google" disabled={busy} onClick={loginWithGoogle}>
+              <svg width="19" height="19" aria-hidden="true"><use href={brandSheet + '#google'}/></svg>
+              Продовжити з Google
+            </button>
+          </>}
           {(mode === 'reset' || mode === 'admin') && <button type="button" className="auth-link" disabled={busy} onClick={() => choose('login')}>Повернутися до входу</button>}
         </form>
       </>}

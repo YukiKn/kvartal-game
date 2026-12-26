@@ -1,8 +1,10 @@
+import { useState } from 'react'
+import { Modal } from './Panels.tsx'
 import type { ComponentProps, ReactNode } from 'react'
-import { ArrowRight, CircleAlert, Link2, LogIn, Users } from 'lucide-react'
+import { ArrowRight, CircleAlert, Link2, Plus, Dice5 } from 'lucide-react'
 import type { LobbyInfo } from '../shared/protocol.ts'
 import { countModeActivity, homeModeOrder, modeSubtitles } from '../shared/lobby.ts'
-import { modes, Showcase } from './Arcade.tsx'
+import { modes } from './Arcade.tsx'
 import type { Mode } from './Arcade.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
 
@@ -38,54 +40,50 @@ export function HomeScreen({
 }: HomeScreenProps) {
   const activity = countModeActivity(lobbies)
   const joining = entryMode === 'join'
+  const [creating, setCreating] = useState(false)
   return <div className="home-screen">
-    <section className="home-hero" aria-labelledby="home-title">
-      <div>
-        <h1 id="home-title" tabIndex={-1}>Оберіть гру</h1>
-        <p>{needsNickname ? 'Оберіть нікнейм у профілі, щоб почати гру.'
-          : canPlay ? 'Створіть кімнату або приєднайтеся до друзів.'
-          : 'Увійдіть або зареєструйтеся, щоб грати з друзями.'}</p>
-      </div>
-      <div className="home-actions">
-        {!canPlay && <button type="button" className="button primary" onClick={onOpenAuth}>
-          <LogIn size={17} />{needsNickname ? 'До профілю' : 'Увійти в гру'}
-        </button>}
-        <button type="button" className={`button ${canPlay ? 'primary' : 'secondary'} home-join-toggle`} onClick={onToggleJoinCode}
-          aria-expanded={joining} aria-controls={joining ? 'home-join-panel' : undefined}>
-          <Link2 size={17} />Вхід за кодом
-        </button>
-      </div>
-    </section>
-
-    {joining && <div id="home-join-panel">{entryPanel}</div>}
-
-    <nav className="home-mode-grid" aria-label="Вибір режиму">
-      {homeModeOrder.map(id => {
-        const [title] = modes[id]
-        const meta = modeSubtitles[id]
-        const count = activity[id].lobbies
-        return <button key={id} type="button" className="home-mode-card" data-mode={id}
-          onClick={() => onOpenMode(id)} title={meta.subtitle}>
-          <div className="home-art" aria-hidden="true">
-            {id === 'board' ? <img src="/city.webp" alt="" /> : <Showcase mode={id}/>}
-          </div>
-          <span className="home-caption">
-            <strong>{title}<ArrowRight size={15} aria-hidden="true"/></strong>
-            <span className="home-mode-players"><Users size={14} aria-hidden="true"/>{meta.playersLabel}</span>
-          </span>
-          {count > 0 && <span className="home-mode-live">{count} лобі</span>}
-        </button>
-      })}
-    </nav>
-
-    <div className={`home-layout${chat ? ' has-side' : ''}`}>
-      <div className="home-main">
+    {chat && <aside className="home-side">{chat}</aside>}
+    <div className="home-content">
+      <section className="home-hero" aria-labelledby="home-title">
+        <h1 id="home-title" tabIndex={-1}>Вечір у Кварталі</h1>
+        <p>{needsNickname ? 'Оберіть нікнейм у профілі, щоб почати гру.' : 'Сім ігор для вашої компанії. Збирайте друзів за одним столом.'}</p>
+        <div className="home-actions">
+          <button type="button" className="button primary" onClick={canPlay ? () => setCreating(true) : onOpenAuth}>
+            {canPlay ? <Plus size={18}/> : <ArrowRight size={18}/>}{needsNickname ? 'До профілю' : canPlay ? 'Створити кімнату' : 'Увійти в гру'}
+          </button>
+          <button type="button" className="button secondary home-join-toggle" onClick={onToggleJoinCode}
+            aria-expanded={joining} aria-controls={joining ? 'home-join-panel' : undefined}>
+            <Link2 size={17}/>Вхід за кодом
+          </button>
+        </div>
+      </section>
+      {joining && <div id="home-join-panel">{entryPanel}</div>}
+      {creating && <Modal title="Оберіть гру для кімнати" close={() => setCreating(false)}>
+        <div className="create-list">{homeModeOrder.map(id => <button key={id} type="button" onClick={() => onOpenMode(id,'create')}>
+          <img alt="" src={`/club/${id}.webp`}/>{modes[id][0]}<ArrowRight size={18}/>
+        </button>)}</div>
+      </Modal>}
+      <nav id="games" aria-labelledby="games-title">
+        <h2 id="games-title"><Dice5 size={22}/>Ігри</h2>
+        <div className="home-mode-grid">
+          {homeModeOrder.map(id => {
+            const count = activity[id].lobbies
+            return <button key={id} type="button" className="home-mode-card" data-mode={id}
+              onClick={() => onOpenMode(id)} title={modeSubtitles[id].subtitle}>
+              <img className="home-art" width="437" height="437" src={`/club/${id}.webp`} alt=""/>
+              <strong>{modes[id][0]}</strong>
+              <span>{modeSubtitles[id].playersLabel}</span>
+              {count > 0 && <span className="home-mode-live">{count} лобі</span>}
+            </button>
+          })}
+        </div>
+      </nav>
+      <div id="lobbies" className="home-main">
         {entryMode === 'browse' && error && <div className="inline-error" role="alert"><CircleAlert size={17} />{error}</div>}
         <LobbyDirectory variant="home" rooms={lobbies} gameMode={gameMode} disabled={disabled} join={onJoinLobby} resume={onResumeLobby}
           openProfile={onOpenProfile} onSelectMode={id => onOpenMode(id)}
           onCreateRoom={target => onOpenMode(target, 'create')} />
       </div>
-      {chat && <aside className="home-side">{chat}</aside>}
     </div>
   </div>
 }
