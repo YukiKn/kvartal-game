@@ -118,18 +118,18 @@
 .board-shell .board .tile-property .tile-mortgage-value { font-size: 1.5cqw; }
 .board-shell .board .tile-property.owned .tile-ownership { z-index: 1; }
 .board-shell .board .tile-property:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
-.board-shell .board-console { background: var(--petrol); gap: 8px; padding: 8px; }
+.board-shell .board-console { background: var(--duel-900, #070b23); gap: 8px; padding: 8px; }
 .board-console .console-brand svg, .board-console .balance-link { color: var(--club-mint); }
 .board-shell .board-console .room-chip, .board-shell .board-zoom-toggle {
-  background: #212e53; border-color: #43557e; color: #e2efff;
+  background: #1f2546; border-color: #343c64; color: #f6f8ff;
 }
-.board-shell .board-console .room-chip:hover, .board-shell .board-zoom-toggle:hover { background: #324570; }
-.board-shell .board-console :is(.control-actions,.activity-tabs,.chat-form) { border-color: #354468; }
-.board-shell .board-console .activity { background: #101933; border-color: #34446b; }
-.board-shell .board-console .activity-tabs button { color: #c4ceed; }
-.board-shell .board-console .activity-tabs button.selected { background: #183544; }
-.board-shell .board-console .button.secondary { background: #29385e; border-color: #50648e; color: #e9f1ff; }
-.board-shell .board-console .button.secondary:hover:enabled { background: #374e82; }
+.board-shell .board-console .room-chip:hover, .board-shell .board-zoom-toggle:hover { background: #343c64; }
+.board-shell .board-console :is(.control-actions,.activity-tabs,.chat-form) { border-color: #252d52; }
+.board-shell .board-console .activity { background: #121731; border-color: #252d52; }
+.board-shell .board-console .activity-tabs button { color: #9aa3cb; }
+.board-shell .board-console .activity-tabs button.selected { background: #181e3c; color: #6de8bf; border-color: #20d095; }
+.board-shell .board-console .button.secondary { background: #343c64; border-color: transparent; color: #f6f8ff; }
+.board-shell .board-console .button.secondary:hover:enabled { background: #47507c; }
 @media (min-width: 691px) {
   .board-play:not(.board-lobby) .board-console::before { display: none; }
   .board-lobby .board-console::before { flex-basis: clamp(72px,12vh,135px); }

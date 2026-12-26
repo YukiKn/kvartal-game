@@ -100,10 +100,10 @@
 .card-layout .score-arc {width:clamp(90px,13dvh,135px)}
 .card-layout .score-arc b {font-size:clamp(24px,3.7dvh,35px)}
 .card-layout .club-dock:empty {display:none}
-.card-layout .club-dock {background:linear-gradient(180deg,#102a31 0%,#0c1f27 100%);border-top:1px solid #e1cb8f33}
+.card-layout .club-dock {background:#121731;border-top:1px solid #252d52}
 .card-layout .club-status {overflow-wrap:anywhere}
-.card-layout .waiting span,.card-layout .waiting-seat {background:#16343a;border-color:#4b717266;color:#f4f7f2}
-.card-layout .waiting-seat.is-offline {background:#132a30;border-color:#4b717238;opacity:.76}
+.card-layout .waiting span,.card-layout .waiting-seat {background:#181e3c;border-color:#2f3861;color:#f6f8ff}
+.card-layout .waiting-seat.is-offline {background:#141936;border-color:#252d52;opacity:.76}
 .card-layout .waiting {color:#e8f1ec}
 .card-layout .club-dock .moves {display:grid;grid-template-columns:minmax(0,1fr) auto;width:min(100%,970px)}
 .card-layout .moves form {border:0;background:none;padding:0}
@@ -211,8 +211,8 @@
 .card-layout .p-seat:not(:only-child) .dealt-hand {margin-top:10px}
 .card-layout .my-seat .pc>span small {color:inherit;font-weight:400}
 .card-layout .durak-self .playable button:enabled:hover {z-index:auto}
-.card-layout .hand-bar {background:linear-gradient(180deg,#0f2634 0%,#0b1d29 100%)}
-.card-layout .club-dock .moves form input[type=range] {accent-color:#f5bf4b;cursor:pointer}
+.card-layout .hand-bar {background:#121731}
+.card-layout .club-dock .moves form input[type=range] {accent-color:#4558ff;cursor:pointer}
 .card-layout .moves button {font-size:13px}
 .card-layout .club-status b {color:#ffd176}
 .card-layout .club-dock .moves>.club-actions:has(>:only-child) {display:flex}

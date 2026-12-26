@@ -1,8 +1,17 @@
 /* Club navigation and table feedback. Games keep their own timing for dealing and turns. */
 :root {
-  --settle: cubic-bezier(.2,.78,.22,1);
-  --press: 125ms;
+  --settle: cubic-bezier(.2, .8, .2, 1);
+  --spring-pop: cubic-bezier(.34, 1.42, .64, 1);
+  --press: 110ms cubic-bezier(.4, 0, .2, 1);
   --arrive: 240ms;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --spring-pop: linear(
+      0, 0.14 4%, 0.45 10%, 0.82 18%, 1.03 26%, 1.06 32%,
+      1.04 40%, 0.99 52%, 0.985 62%, 1 76%, 1.004 88%, 1
+    );
+  }
 }
 
 .topbar .game-mode-menu {
@@ -52,20 +61,23 @@
 .workspace .club-play .poker-dock .moves input[type=range] { accent-color: var(--club-mint); }
 .workspace .club-play .buy-in-presets .quick[aria-pressed=true] { background: #87efd7; color: #101831; }
 .workspace .club-play :is(.waiting-seat,.casino-selection-bar,.cups-status,.casino-result,.casino-history li,.cups-history li) {
-  color: #f4f6ff; background: #111b37; border-color: #495877; box-shadow: none;
+  color: #f6f8ff; background: #181e3c; border-color: #2f3861; box-shadow: none;
 }
 .workspace .club-play :is(.casino-history,.cups-history) li > strong.paid,
-.workspace .club-play .casino-potential strong { color: #88ecd1; }
-.workspace .club-play :is(.cups-status.tone-won,.casino-result.is-win) { background: #12383e; border-color: #54cdb4; }
-.workspace .club-play .cups-status.tone-lost { border-color: #e09994; }
-.workspace .casino-cloth .cloth-cell.is-covered { background: #303d5b; border-color: #a89368; box-shadow: none; filter: none; }
-.workspace .casino-cloth .outside-btn:not(.outside-red,.outside-green,.outside-black) {
-  background: #233155; border-color: #45537a;
+.workspace .club-play .casino-potential strong { color: #6de8bf; }
+.workspace .club-play :is(.cups-status.tone-won,.casino-result.is-win) {
+  background: rgba(16, 62, 54, 0.72); border-color: rgba(32, 208, 149, 0.65);
+  box-shadow: 0 0 22px rgba(32, 208, 149, 0.16);
 }
-.workspace .casino-cloth .outside-btn.is-selected { border-color: #ffdc8d; box-shadow: 0 0 0 1px #ffdc8d; }
+.workspace .club-play .cups-status.tone-lost { border-color: rgba(232, 48, 94, 0.62); }
+.workspace .casino-cloth .cloth-cell.is-covered { border-color: #ffd97d; box-shadow: inset 0 0 0 1px rgba(255, 217, 125, 0.68); filter: brightness(1.16); }
+.workspace .casino-cloth .outside-btn:not(.outside-red,.outside-green,.outside-black) {
+  background: #1f2546; border-color: #343c64;
+}
+.workspace .casino-cloth .outside-btn.is-selected { border-color: #ffdc8d; box-shadow: 0 0 0 2px #ffdc8d; }
 .workspace .casino-cloth .cloth-num { aspect-ratio: 1; }
 .workspace .casino-cloth .cloth-cell:enabled:hover { border-color: #ffdc8d; }
-.workspace .casino-cloth .cloth-cell.is-landed::after { border-color: var(--club-mint); box-shadow: none; }
+.workspace .casino-cloth .cloth-cell.is-landed::after { border-color: #20d095; box-shadow: 0 0 12px rgba(32, 208, 149, 0.55); }
 .workspace .club-play :is(.casino-chip-btn,.cups-quick-btn,.miner-pill,.quick,.club-balance) { font-variant-numeric: tabular-nums; }
 .workspace .room-rail .chat-form .send { background: var(--club-action); color: white; border-color: transparent; }
 @media (max-width: 640px) {
@@ -89,24 +101,50 @@
     65% { scale: 1.05; translate: 0 1px; }
   }
   @keyframes mine-reveal { from { opacity: 0; scale: .5; rotate: -24deg; } }
-  @keyframes mine-hit { 35% { scale: .87; } 70% { scale: 1.05; } }
-  @keyframes gem-ring {
-    from { scale: .45; opacity: .8; }
-    to { scale: 1.24; opacity: 0; }
+  @keyframes mine-hit { 35% { scale: .86; } 70% { scale: 1.07; } }
+  @keyframes grid-shake {
+    20% { translate: -5px 0; }
+    45% { translate: 5px 0; }
+    70% { translate: -3px 0; }
+    90% { translate: 2px 0; }
   }
+  @keyframes crystal-pop {
+    from { scale: .38; rotate: -18deg; }
+    to { scale: 1; rotate: 0deg; }
+  }
+  @keyframes gem-ring {
+    from { scale: .45; opacity: .82; }
+    to { scale: 1.28; opacity: 0; }
+  }
+  @keyframes active-seat-pulse {
+    0%, 100% { box-shadow: 0 0 0 2px rgba(255, 206, 102, 0.52), 0 0 14px rgba(69, 88, 255, 0.25); }
+    50% { box-shadow: 0 0 0 5px rgba(255, 206, 102, 0.24), 0 0 22px rgba(69, 88, 255, 0.45); }
+  }
+  @keyframes poster-rise { from { opacity: 0; translate: 0 10px; } }
   @keyframes poster-ready { from { opacity: 0; translate: 10px 0; } }
   @keyframes desk-light { from { opacity: .55; } }
+  @keyframes landed-pulse {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(32, 208, 149, 0.45); }
+    50% { box-shadow: 0 0 14px 2px rgba(32, 208, 149, 0.72); }
+  }
 
   .home-hero { animation: club-in .32s ease-out; }
   .home-mode-grid, .topbar, .entry-panel > form, .preview-art { animation: club-in .22s ease-out; }
-  .home-mode-card { transition: box-shadow .22s ease; }
-  .home-mode-card .home-art { transition: scale .36s var(--settle); }
+  .home-mode-card {
+    animation: poster-rise .36s var(--settle) calc(var(--card-index, 0) * 35ms) backwards;
+    transition: box-shadow .24s ease, filter .18s ease, scale var(--press);
+  }
+  .home-mode-card:active { scale: .98; }
+  .home-mode-card .home-art { transition: scale .3s var(--settle); }
   .home-mode-card .home-art.loaded { animation: club-in .2s ease-out; }
   .home-mode-card .poster-arrow { translate: -5px 0; transition: opacity .16s,translate .22s var(--settle); }
   .home-mode-card:is(:hover,:focus-visible) .poster-arrow { translate: 0; }
   @media (hover:hover) and (pointer:fine) {
-    .home-mode-card:is(:hover,:focus-visible) { box-shadow: 0 8px 14px #040b2226; }
-    .home-mode-card:is(:hover,:focus-visible) .home-art { scale: 1.055; }
+    .home-mode-card:is(:hover,:focus-visible) {
+      filter: brightness(1.08);
+      box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.28), 0 14px 28px rgba(4, 7, 24, 0.45);
+    }
+    .home-mode-card:is(:hover,:focus-visible) .home-art { scale: 1.06; }
     .create-list button:hover img, .game-mode-menu button:hover img { scale: 1.07; }
     .create-list button:hover svg, .preview-rules:hover svg { translate: 3px 0; }
   }
@@ -114,7 +152,7 @@
   .game-mode-menu, .preferences:popover-open, .notifications-popover:popover-open {
     transform-origin: top; animation: club-open .18s var(--settle);
   }
-  dialog:is(.auth-dialog,.modal)[open] { animation: club-deal .21s var(--settle); }
+  dialog:is(.auth-dialog,.modal)[open] { animation: club-deal .24s var(--settle); }
   dialog[open]::backdrop { animation: club-in .18s ease-out; }
   .toast, .room-rail:not([hidden]), .home-chat-content:not([hidden]), #home-join-panel { animation: club-open .2s var(--settle); }
   .home-chat .chat-post:last-child, .activity .stream > :is(.message,.log-item):last-child { animation: club-readout .17s var(--settle); }
@@ -124,29 +162,33 @@
   .casino-selection-bar strong, .club-play :is(.casino-history,.cups-history) li:first-child {
     animation: club-readout .22s var(--settle);
   }
-  :is(.button,.club-register,.club-invite,.auth-submit,.miner-pill,.quick,.cups-quick-btn,.casino-chip-btn,.outside-btn) {
-    transition: scale var(--press) ease-out,background-color .17s,border-color .17s,color .17s,opacity .15s;
+  :is(.button,.club-register,.club-invite,.auth-submit,.miner-pill,.quick,.cups-quick-btn,.casino-chip-btn,.outside-btn,.lobby-card-cta) {
+    transition: scale var(--press),background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .18s ease,opacity .15s ease;
   }
-  :is(.button,.club-register,.club-invite,.auth-submit,.miner-pill,.quick,.cups-quick-btn,.casino-chip-btn,.outside-btn):enabled:active {
+  :is(.button,.club-register,.club-invite,.auth-submit,.miner-pill,.quick,.cups-quick-btn,.casino-chip-btn,.outside-btn,.lobby-card-cta):enabled:active {
     scale: .97;
   }
-  .card-layout .playable button { transition: transform .22s var(--settle); }
+  .card-layout .playable button { transition: transform .22s var(--settle), filter .18s ease; }
   .card-layout .score-arc path:last-child { transition: stroke-dasharray .42s var(--settle),stroke .2s; }
   .card-layout .score-arc b { animation: club-readout .22s var(--settle); }
-  .card-layout .community strong .pot-chips { animation: chip-settle .32s var(--settle); }
-  .card-layout .streets [aria-current]::before { animation: chip-settle .26s var(--settle); }
+  .card-layout .community strong .pot-chips { animation: chip-settle .34s var(--spring-pop); }
+  .card-layout .streets [aria-current]::before { animation: chip-settle .28s var(--spring-pop); }
   .card-layout .p-seat { transition: opacity .2s ease-out; }
   .card-layout .p-seat .dealt-hand { transition: scale .26s var(--settle); }
   .card-layout .p-seat.folded .dealt-hand { scale: .94; }
+  .card-layout .acting .seat-badge .member-icon { animation: active-seat-pulse 2.2s ease-in-out infinite; }
   .card-layout .club-actions, .card-layout .moves form { animation: club-readout .18s var(--settle); }
   .card-layout .waiting-seat .seat-dot, .casino-result > .roulette-result-number:not(.quiet), .cloth-chip,
-  .cups-status-dot, .casino-streak > :first-child, .cups-slot-label b { animation: chip-settle .3s var(--settle); }
-  .miner-grid .mine svg { animation: mine-reveal .23s var(--settle) var(--reveal-delay) backwards; }
+  .cups-status-dot, .casino-streak > :first-child, .cups-slot-label b { animation: chip-settle .34s var(--spring-pop); }
+  .casino-cloth .cloth-cell.is-landed::after { animation: landed-pulse 1.2s ease-in-out 2; }
+  .miner-grid:has(.blast) { animation: grid-shake .24s ease-out; }
+  .miner-grid .mine svg { animation: mine-reveal .24s var(--settle) var(--reveal-delay) backwards; }
   .miner-grid .blast { animation: mine-hit .3s ease-out; }
+  .miner-grid .found svg { animation: crystal-pop .32s var(--spring-pop) backwards; }
   .miner-grid .found { position: relative; }
   .miner-grid .found::after {
-    content: ''; position: absolute; pointer-events: none; inset: 7%; border: 2px solid #64ffdf;
-    border-radius: inherit; animation: gem-ring .43s ease-out forwards;
+    content: ''; position: absolute; pointer-events: none; inset: 7%; border: 2px solid #20d095;
+    border-radius: inherit; animation: gem-ring .46s ease-out forwards;
   }
   .board .tile .tile-logo { transition: scale .18s var(--settle); }
   @media (hover:hover) {

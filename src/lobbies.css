@@ -20,14 +20,15 @@
   font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
 }
 .lobby-search {
-  display: flex; align-items: center; gap: 9px; min-height: 44px; margin: 0;
-  padding: 0 11px; color: var(--muted); background: var(--surface-2);
-  border: 1px solid var(--edge); border-radius: 10px;
-  transition: border-color .15s ease, box-shadow .15s ease;
+  display: flex; align-items: center; gap: 9px; min-height: 46px; margin: 0;
+  padding: 0 12px; color: var(--muted); background: var(--field);
+  border: 1px solid var(--field-edge); border-radius: 8px;
+  outline: 2px solid transparent; outline-offset: -2px;
+  transition: border-color .15s ease, outline-color .15s ease, background-color .15s ease;
 }
 .lobby-search:focus-within {
-  border-color: var(--action);
-  box-shadow: 0 0 0 2px color-mix(in srgb, var(--action) 16%, transparent);
+  border-color: var(--club-action, #4558ff);
+  outline-color: var(--club-action, #4558ff);
 }
 .lobby-directory .lobby-search input[type="search"] {
   flex: 1; min-width: 0; width: 100%; height: auto; padding: 9px 0; color: var(--ink);
@@ -309,40 +310,46 @@
 .saved-lobbies button:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
 [data-theme="dark"] .lobby-mode-pill {
-  background: var(--surface-2); color: var(--ink); border-color: var(--edge);
+  background: #181e3c; color: var(--ink); border-color: #2f3861;
+}
+[data-theme="dark"] .lobby-mode-pill:hover:not([aria-pressed="true"]) {
+  background: #343c64; border-color: #47507c;
 }
 [data-theme="dark"] .lobby-mode-pill[aria-pressed="true"] {
-  background: #235852; border-color: var(--link); color: #f3fff9;
+  background: var(--club-action, #4558ff); border-color: transparent; color: #ffffff;
 }
 [data-theme="dark"] .lobby-mode-pill .lobby-pill-count {
-  background: var(--surface); color: var(--muted);
+  background: #0c102b; color: var(--muted);
 }
 [data-theme="dark"] .lobby-mode-pill[aria-pressed="true"] .lobby-pill-count {
-  background: #0d2624; color: #c7f7e9;
+  background: rgba(7, 11, 35, 0.42); color: #ffffff;
 }
 [data-theme="dark"] .lobby-card {
-  background: color-mix(in srgb, var(--surface) 88%, var(--surface-2));
-  border-color: var(--edge);
-  box-shadow: 0 4px 14px #0000002b;
+  background: #181e3c;
+  border-color: #2b345c;
+  box-shadow: 0 4px 16px rgba(4, 7, 24, 0.28);
 }
 [data-theme="dark"] .lobby-card:hover {
-  border-color: color-mix(in srgb, var(--link) 52%, var(--edge));
-  box-shadow: 0 8px 20px #0000003d;
+  border-color: #47507c;
+  box-shadow: 0 10px 26px rgba(4, 7, 24, 0.42);
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .lobby-card:hover { translate: 0 -2px; }
 }
 [data-theme="dark"] .lobby-code {
-  background: color-mix(in srgb, var(--gold) 16%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--gold) 48%, var(--edge));
+  background: color-mix(in srgb, var(--gold) 15%, #121731);
+  border-color: color-mix(in srgb, var(--gold) 44%, #343c64);
   color: #ffe29e;
 }
 [data-theme="dark"] .lobby-status.is-open {
-  background: #173d32; border-color: #2f755e; color: #96efca;
+  background: rgba(32, 208, 149, 0.14); border-color: rgba(32, 208, 149, 0.42); color: #6de8bf;
 }
 [data-theme="dark"] .lobby-status.is-playing {
-  background: #3d3118; border-color: #7d6124; color: #ffd985;
+  background: rgba(245, 187, 61, 0.15); border-color: rgba(245, 187, 61, 0.45); color: #ffd985;
 }
 [data-theme="dark"] .lobby-rule-pill.is-notable {
-  background: color-mix(in srgb, var(--gold) 18%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--gold) 52%, var(--edge));
+  background: color-mix(in srgb, var(--gold) 16%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--gold) 50%, var(--edge));
   color: #ffe19e;
 }
 [data-theme="dark"] .lobby-player-token {
@@ -351,10 +358,10 @@
 }
 [data-theme="dark"] .lobby-player-crown { color: var(--gold); }
 [data-theme="dark"] .lobby-card-cta.is-join {
-  background: #246b60; border-color: #4ea596; color: #f4fffb;
+  background: var(--club-action, #4558ff); border-color: transparent; color: #ffffff;
 }
 [data-theme="dark"] .lobby-card-cta.is-join:hover:not(:disabled) {
-  background: #2c7f72; border-color: var(--link);
+  background: var(--club-hover, #5e6eff); border-color: transparent;
 }
 [data-theme="dark"] .saved-lobbies button { box-shadow: none; }
 

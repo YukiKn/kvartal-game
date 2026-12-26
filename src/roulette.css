@@ -1,19 +1,19 @@
 .casino-roulette {
-  background: #10252a !important;
-  color: #f6f0df;
+  background: #070b23 !important;
+  color: #f6f8ff;
 }
 
 .casino-table {
   overflow: hidden;
   padding: clamp(14px, 2.4vw, 26px);
-  border: 1px solid #3c5f52;
+  border: 1px solid #232b4d;
   border-radius: 15px;
-  background: radial-gradient(ellipse at 42% 8%, #1d5747 0%, #10352f 64%, #0b2624 100%);
-  box-shadow: inset 0 1px #ffffff18;
+  background: radial-gradient(ellipse at 42% 8%, #1d1536 0%, #0d1230 62%, #070b23 100%);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.06);
 }
 
 [data-theme="dark"] .casino-table {
-  border-color: color-mix(in srgb, var(--gold) 24%, var(--edge));
+  border-color: #252d52;
 }
 
 .casino-topline {
@@ -138,19 +138,20 @@
   width: 100%;
   min-height: 70px;
   padding: 11px 13px;
-  border: 1px solid #d5ba7842;
+  border: 1px solid #2f3861;
   border-radius: 12px;
-  background: #08231f80;
+  background: #181e3c;
 }
 
 .casino-result.is-win {
-  border-color: #6bd8a180;
-  background: #0e382ca8;
+  border-color: rgba(32, 208, 149, 0.65);
+  background: rgba(16, 62, 54, 0.72);
+  box-shadow: 0 0 22px rgba(32, 208, 149, 0.16);
 }
 
 .casino-result.is-spinning {
-  border-color: #e8c7756b;
-  background: #10322b96;
+  border-color: rgba(69, 88, 255, 0.62);
+  background: rgba(31, 42, 92, 0.72);
 }
 
 .roulette-result-number {
@@ -236,12 +237,10 @@
   display: grid;
   gap: 7px;
   padding: clamp(10px, 1.6vw, 15px);
-  border: 1px solid #e6c97f47;
-  border-radius: 14px;
-  background:
-    repeating-linear-gradient(37deg, #ffffff08 0, transparent 0.7px 3.5px),
-    radial-gradient(ellipse at 50% 45%, #1d6450 0%, #0e3d34 74%, #092b25 100%);
-  box-shadow: inset 0 0 28px #0214137a;
+  border: 1px solid #2b345c;
+  border-radius: 12px;
+  background: #0c102b;
+  box-shadow: inset 0 0 24px rgba(4, 7, 24, 0.6);
 }
 
 .casino-numbers-grid {
@@ -476,9 +475,9 @@
   align-items: center;
   gap: 12px;
   padding: 10px 13px;
-  border: 1px solid #d5ba783b;
+  border: 1px solid #2f3861;
   border-radius: 10px;
-  background: #08231f80;
+  background: #181e3c;
 }
 
 .casino-selection-bar > div {
@@ -488,12 +487,12 @@
 }
 
 .casino-selection-bar small {
-  color: #c5d6cc;
+  color: #9aa3cb;
   font-size: 11px;
 }
 
 .casino-selection-bar strong {
-  color: #fff4d4;
+  color: #f6f8ff;
   font: 760 14px/1.2 var(--display);
   font-variant-numeric: tabular-nums;
 }
@@ -503,7 +502,7 @@
 }
 
 .casino-potential strong {
-  color: #8bf0bc;
+  color: #6de8bf;
 }
 
 .casino-quick-chips {
@@ -513,12 +512,12 @@
 }
 
 .casino-chip-btn {
-  min-height: 38px;
+  min-height: 40px;
   padding: 4px 2px;
-  border: 1px solid #5f8072;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: #153932;
-  color: #edf3ea;
+  background: #343c64;
+  color: #f6f8ff;
   font: 720 12.5px var(--display);
   font-variant-numeric: tabular-nums;
   cursor: pointer;
@@ -526,14 +525,13 @@
 }
 
 .casino-chip-btn:enabled:hover {
-  border-color: #ecd28e;
-  background: #255144;
+  background: #47507c;
+  color: #ffffff;
 }
 
 .casino-chip-btn[aria-pressed="true"] {
-  border-color: #f3ce74;
-  background: #d8ac53;
-  color: #162b26;
+  background: #4558ff;
+  color: #ffffff;
 }
 
 .casino-wager-row {
@@ -546,9 +544,9 @@
   display: grid;
   gap: 5px;
   flex: 1;
-  color: #eee2c2;
+  color: #dbe2ff;
   font-size: 12.5px;
-  font-weight: 690;
+  font-weight: 680;
 }
 
 .casino-wager-row input,
@@ -556,20 +554,20 @@
   width: 100%;
   min-width: 0;
   height: auto;
-  min-height: 44px;
+  min-height: 46px;
   padding: 9px 12px;
-  border: 1px solid #638275;
-  border-radius: 9px;
-  background: #0c2925;
-  color: #fff6de;
+  border: 1px solid #2f3863;
+  border-radius: 8px;
+  background: #181e3c;
+  color: #ffffff;
   font: 720 16px var(--display);
   font-variant-numeric: tabular-nums;
 }
 
 .casino-wager-row input:focus-visible {
-  outline: 2px solid #f4d27c;
-  outline-offset: 2px;
-  border-color: #f4d27c;
+  outline: 2px solid #4558ff;
+  outline-offset: -1px;
+  border-color: #4558ff;
 }
 
 .casino-spin-btn {
@@ -617,7 +615,7 @@
 /* History & landed-numbers strip */
 .casino-history {
   padding-top: 17px;
-  border-top: 1px solid #e1cb8f2e;
+  border-top: 1px solid #232b4d;
 }
 
 .casino-history-head {
@@ -634,7 +632,7 @@
   align-items: center;
   gap: 8px;
   margin: 0;
-  color: #f4e8ca;
+  color: #f6f8ff;
   font: 700 15px var(--display);
 }
 
@@ -645,8 +643,8 @@
   height: 22px;
   padding: 0 6px;
   border-radius: 11px;
-  background: #284a3f;
-  color: #e6c97d;
+  background: #1f2546;
+  color: #9aa3cb;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -688,10 +686,10 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid #d8e1d417;
-  border-radius: 9px;
-  background: #0d2a2680;
+  padding: 9px 11px;
+  border: 1px solid #2b345c;
+  border-radius: 10px;
+  background: #181e3c;
 }
 
 .casino-history li .roulette-result-number {

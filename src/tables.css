@@ -40,9 +40,9 @@
 .score-arc small { color:#ffdda2; font-size:13px; }
 
 
-.felt-miner { background:radial-gradient(ellipse at 50% 60%,#1f6166 0%,#123145 72%,#0d2233 100%); }
+.felt-miner { background:radial-gradient(ellipse at 50% 42%,#15214d 0%,#0b102d 68%,#070b23 100%); }
 .felt-miner::before,.felt-miner::after { display:none; }
-.cavern { position:absolute; inset:0; width:100%; height:100%; z-index:-1; opacity:.9; }
+.cavern { position:absolute; inset:0; width:100%; height:100%; z-index:-1; opacity:.22; mix-blend-mode:screen; }
 .jewel-art { display:flex; align-items:end; width:min(79%,430px); margin:25px 0 40px; }
 .jewel-art svg { width:35%; transform:rotate(-18deg); filter:drop-shadow(0 12px 8px #001a3480); }
 .jewel-art svg:nth-child(2) { transform:translateY(-18%) scale(1.44); z-index:1; }
@@ -59,15 +59,15 @@
   align-content:center;
   gap:3px;
   min-width:0;
-  padding:8px 10px;
-  border:1px solid #9bd1de36;
-  border-radius:12px;
-  background:#0820329e;
-  box-shadow:inset 0 1px 0 #ffffff14;
+  padding:9px 10px;
+  border:1px solid #2b345c;
+  border-radius:10px;
+  background:#121731e0;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.05);
   font-variant-numeric:tabular-nums;
 }
 .miner-stat small {
-  color:#b2d0d8;
+  color:#9aa3cb;
   font-size:10.5px;
   font-weight:680;
   letter-spacing:.02em;
@@ -78,83 +78,85 @@
   align-items:center;
   justify-content:center;
   gap:5px;
-  color:#f5fbff;
+  color:#f6f8ff;
   font:740 15px/1.15 var(--display);
   font-variant-numeric:tabular-nums;
   white-space:nowrap;
 }
 .miner-stat span svg { width:18px; height:18px; flex:none; }
 .miner-stat.is-factor {
-  border-color:#f2cb7560;
-  background:linear-gradient(180deg,#183546c2,#0d2536cf);
+  border-color:rgba(69,88,255,0.52);
+  background:linear-gradient(180deg,#1a224d,#121731);
 }
-.miner-stat.is-factor strong { color:#ffd982; font-size:18px; }
+.miner-stat.is-factor strong { color:#ffd97d; font-size:18px; }
 .miner-stat.is-payout.is-paid {
-  border-color:#68dfa96b;
-  background:linear-gradient(180deg,#10423dc9,#0b2e31d4);
+  border-color:rgba(32,208,149,0.55);
+  background:linear-gradient(180deg,rgba(16,66,57,0.8),#0e242c);
 }
-.miner-stat.is-payout.is-paid strong { color:#8cf6c5; }
-.miner-stat.is-won strong { color:#8cf6c5; }
+.miner-stat.is-payout.is-paid strong { color:#6de8bf; }
+.miner-stat.is-won strong { color:#6de8bf; }
 .miner-stat.is-lost {
-  border-color:#eb857778;
-  background:linear-gradient(180deg,#4a2328c9,#2f1922d4);
+  border-color:rgba(232,48,94,0.62);
+  background:linear-gradient(180deg,rgba(90,22,42,0.82),#23132b);
 }
-.miner-stat.is-lost strong { color:#ffb0a3; }
-.miner-progress { appearance:none; width:min(100%,460px); height:6px; border:1px solid #8fc9d833; background:#091e2fb8; border-radius:999px; margin:-6px auto -2px; overflow:hidden; }
+.miner-stat.is-lost strong { color:#ff9ab2; }
+.miner-progress { appearance:none; width:min(100%,460px); height:6px; border:1px solid #2b345c; background:#0c102b; border-radius:999px; margin:-6px auto -2px; overflow:hidden; }
 .miner-progress::-webkit-progress-bar { background:transparent; }
-.miner-progress::-webkit-progress-value { background:linear-gradient(90deg,#3cd4ad,#8fffe0); border-radius:999px; transition:width .24s ease; }
-.miner-progress::-moz-progress-bar { background:linear-gradient(90deg,#3cd4ad,#8fffe0); border-radius:999px; }
+.miner-progress::-webkit-progress-value { background:linear-gradient(90deg,#4558ff,#20d095); border-radius:999px; transition:width .24s ease; }
+.miner-progress::-moz-progress-bar { background:linear-gradient(90deg,#4558ff,#20d095); border-radius:999px; }
 .miner-grid button:not(.mine,.blast,.found) {
-  background:linear-gradient(155deg,#3e6a82 0%,#26495f 68%,#1d394c 100%);
-  border-color:#93c4dc4d;
-  box-shadow:inset 0 1.5px 0 #c8f6ff47,inset 0 -4px 0 #0d2234,0 4px 8px #05112066;
+  background:linear-gradient(160deg,#1f2546 0%,#1a203f 100%);
+  border-color:#303966;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.07),0 3px 0 #0d1128,0 6px 12px rgba(4,7,24,0.45);
 }
 .rock-cut {
-  width:34%; aspect-ratio:1; transform:rotate(45deg);
-  background:conic-gradient(from 45deg,#7ea0b4 25%,#9bbad0 0 50%,#233c52 0 75%,#182f46 0);
-  clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,19% 19%,19% 81%,81% 81%,81% 19%,19% 19%);
-  transition:transform .16s ease,filter .16s ease;
+  width:30%; aspect-ratio:1; transform:rotate(45deg);
+  background:conic-gradient(from 45deg,#3f4a7a 25%,#546199 0 50%,#1f264a 0 75%,#151b38 0);
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,21% 21%,21% 79%,79% 79%,79% 21%,21% 21%);
+  opacity:.72;
+  transition:transform .16s ease,filter .16s ease,opacity .16s ease;
 }
 .miner-grid button:enabled:hover,.miner-grid button:focus-visible {
-  border-color:#f6cf73;
-  box-shadow:inset 0 1.5px 0 #fff1c25c,inset 0 -4px 0 #142f42,0 0 0 2px #f6cf7355,0 6px 14px #04101f7a;
+  background:#28315c;
+  border-color:#5e6eff;
+  box-shadow:inset 0 1px 0 rgba(255,255,255,0.12),0 5px 0 #0d1128,0 8px 18px rgba(4,7,24,0.52);
 }
-.miner-grid button:focus-visible { outline:2px solid #ffe08a; outline-offset:2px; z-index:2; }
-.miner-grid button:enabled:hover .rock-cut,.miner-grid button:focus-visible .rock-cut { filter:brightness(1.25); transform:rotate(45deg) scale(1.06); }
+.miner-grid button:focus-visible { outline:2px solid #5e6eff; outline-offset:2px; z-index:2; }
+.miner-grid button:enabled:hover .rock-cut,.miner-grid button:focus-visible .rock-cut { opacity:1; filter:brightness(1.28); transform:rotate(45deg) scale(1.08); }
 .miner-grid button.found {
-  border-color:#57e4b278;
-  background:radial-gradient(circle at 50% 48%,#135a59 0%,#0b383e 76%,#082930 100%);
-  box-shadow:inset 0 2px 10px #02182285,0 0 14px #44e6b430;
+  border-color:#20d095;
+  background:radial-gradient(circle at 50% 48%,#134d47 0%,#0c2e32 76%,#091f2a 100%);
+  box-shadow:inset 0 2px 10px rgba(3,16,18,0.72),0 0 18px rgba(32,208,149,0.24);
 }
-.miner-grid .found svg { width:76%; height:76%; filter:drop-shadow(0 0 9px #64f7c899); }
+.miner-grid .found svg { width:72%; height:72%; filter:drop-shadow(0 0 10px rgba(32,208,149,0.68)); }
 .miner-grid button.mine {
-  border-color:#d88c7960;
-  background:radial-gradient(circle at 50% 45%,#362934,#1c212e 82%);
-  color:#ffb69b;
-  box-shadow:inset 0 2px 8px #070d1888;
+  border-color:rgba(232,48,94,0.38);
+  background:radial-gradient(circle at 50% 45%,#2e1b35,#161830 82%);
+  color:#ff93ad;
+  box-shadow:inset 0 2px 8px rgba(7,11,35,0.75);
 }
 .miner-grid button.blast {
-  border-color:#ffd0c4;
-  background:radial-gradient(circle at 40% 35%,#e05749,#9e2722 82%);
+  border-color:#ff9bb5;
+  background:radial-gradient(circle at 40% 35%,#e8305e,#9e1336 82%);
   color:#ffffff;
-  box-shadow:inset 0 1px 0 #ffd8cc80,0 0 18px #eb544575;
+  box-shadow:inset 0 1px 0 rgba(255,208,220,0.45),0 0 24px rgba(232,48,94,0.52);
 }
 .miner-banner {
   margin:0;
   max-width:460px;
   width:100%;
-  padding:8px 14px;
-  border:1px solid #96c8d838;
-  border-radius:11px;
-  background:#081f30b0;
-  color:#eaf6f9;
+  padding:9px 14px;
+  border:1px solid #2b345c;
+  border-radius:10px;
+  background:#121731e0;
+  color:#dbe2ff;
   font:620 13px/1.4 var(--display);
   font-variant-numeric:tabular-nums;
   text-shadow:none;
 }
-.miner-banner.tone-playing { border-color:#f0ca7259; background:#102b3dc4; color:#fff5db; }
-.miner-banner.tone-won { border-color:#69dfa978; background:#0e3a34cf; color:#c8ffe4; }
-.miner-banner.tone-lost { border-color:#e8857478; background:#3f1e24cf; color:#ffd7cf; }
+.miner-banner.tone-playing { border-color:rgba(69,88,255,0.55); background:#181e3ce6; color:#ffffff; }
+.miner-banner.tone-won { border-color:rgba(32,208,149,0.58); background:rgba(16,62,54,0.8); color:#c8ffe4; }
+.miner-banner.tone-lost { border-color:rgba(232,48,94,0.58); background:rgba(82,20,39,0.8); color:#ffd6e0; }
 @media (prefers-reduced-motion:no-preference) {
   .playable .pc { transition:transform .2s ease-out; }
   .card-fan .fan-card { transition:translate .17s ease-out; }

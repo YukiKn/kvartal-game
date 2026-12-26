@@ -566,6 +566,10 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
   const maxBet = Math.min(100000, game.balance)
   const parsedBet = Number(bet)
   const validBet = bet.trim()!=='' && Number.isSafeInteger(parsedBet) && parsedBet>=1 && parsedBet<=maxBet
+  const adjustBet = (nextValue:number) => {
+    const clamped = Math.max(1, Math.min(maxBet, Math.floor(nextValue)))
+    setBet(String(clamped))
+  }
   const currentCash = playing && n > 0 ? cashOut(m.bet, m.count, n) : 0
   const nextStep = Math.min(safeTotal, n + 1)
   const nextCash = playing
@@ -653,6 +657,8 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
                 <input id={betInputId} type="number" inputMode="numeric" min={1} max={Math.max(1,maxBet)} step={1} required value={bet} onChange={e=>setBet(e.target.value)} disabled={pending}/>
                 <div className="miner-pill-row miner-quick-bets" role="group" aria-label="Швидкий вибір ставки">
                   {MINER_QUICK_BETS.map(v=><button key={v} type="button" className="miner-pill" aria-pressed={validBet && parsedBet===v} disabled={pending || v>maxBet} onClick={()=>setBet(String(v))}>{v}</button>)}
+                  <button type="button" className="miner-pill" disabled={pending || maxBet<1} onClick={()=>adjustBet((validBet ? parsedBet : 2) / 2)}>½</button>
+                  <button type="button" className="miner-pill" disabled={pending || maxBet<1} onClick={()=>adjustBet((validBet ? parsedBet : 1) * 2)}>×2</button>
                   <button type="button" className="miner-pill" aria-pressed={validBet && maxBet>0 && parsedBet===maxBet} disabled={pending || maxBet<1} onClick={()=>setBet(String(maxBet))}>Макс.</button>
                 </div>
               </div>

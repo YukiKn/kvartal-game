@@ -1,19 +1,19 @@
 .cups-room {
-  background: #10252a !important;
-  color: #f6f0df;
+  background: #070b23 !important;
+  color: #f6f8ff;
 }
 
 .cups-table {
   overflow: hidden;
   padding: clamp(14px, 2.5vw, 28px);
-  border: 1px solid #36564b;
+  border: 1px solid #232b4d;
   border-radius: 15px;
-  background: radial-gradient(ellipse at 48% 12%, #1b5244, #10342f 66%, #0d2927);
-  box-shadow: inset 0 1px #ffffff12;
+  background: radial-gradient(ellipse at 48% 12%, #1d2654, #0d1230 66%, #070b23);
+  box-shadow: inset 0 1px rgba(255, 255, 255, 0.06);
 }
 
 [data-theme="dark"] .cups-table {
-  border-color: color-mix(in srgb, var(--gold) 24%, var(--edge));
+  border-color: #252d52;
 }
 
 .cups-topline {
@@ -62,12 +62,12 @@
   position: relative;
   isolation: isolate;
   padding: clamp(28px, 4vw, 44px) clamp(12px, 2.4vw, 26px) clamp(16px, 2.5vw, 24px);
-  border: 1px solid #e4c67d3d;
+  border: 1px solid rgba(154, 163, 203, 0.24);
   border-radius: 16px;
   background:
-    repeating-linear-gradient(37deg, #ffffff0a 0, transparent 0.7px 3.5px),
-    radial-gradient(ellipse at 50% 62%, #216653 0%, #104138 64%, #0b2d29 100%);
-  box-shadow: inset 0 0 38px #02141485, inset 0 1px 0 #f8dfa124;
+    repeating-linear-gradient(37deg, rgba(255, 255, 255, 0.03) 0, transparent 0.7px 3.5px),
+    radial-gradient(ellipse at 50% 62%, #242e66 0%, #101638 66%, #070b23 100%);
+  box-shadow: inset 0 0 42px rgba(4, 7, 24, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   overflow: hidden;
 }
 
@@ -75,7 +75,7 @@
   content: "";
   position: absolute;
   inset: 7px;
-  border: 1px dashed #edd18a33;
+  border: 1px dashed rgba(245, 187, 61, 0.25);
   border-radius: 11px;
   pointer-events: none;
   z-index: 0;
@@ -219,22 +219,33 @@
 
 .cups-cup-btn:enabled:hover .cups-cup-visual,
 .cups-cup-btn:enabled:focus-visible .cups-cup-visual {
-  transform: translateY(-10px);
+  transform: translateY(-11px) scale(1.02);
+}
+
+.cups-cup-btn:enabled:hover .cups-felt-pad,
+.cups-cup-btn:enabled:focus-visible .cups-felt-pad {
+  border-color: rgba(94, 110, 255, 0.55);
+  box-shadow: 0 0 16px rgba(69, 88, 255, 0.35);
+}
+
+.cups-slot.is-won .cups-felt-pad {
+  border-color: #20d095;
+  box-shadow: 0 0 20px rgba(32, 208, 149, 0.55);
 }
 
 .cups-cup-btn:enabled:hover .cups-cup-shadow,
 .cups-cup-btn:enabled:focus-visible .cups-cup-shadow {
-  transform: translateY(10px) scale(0.92);
-  opacity: 0.65;
+  transform: translateY(11px) scale(0.9);
+  opacity: 0.6;
 }
 
 .cups-slot.is-lifted .cups-cup-visual {
-  transform: translateY(-42px) rotate(-6deg);
+  transform: translateY(-44px) rotate(-7deg);
 }
 
 .cups-slot.is-lifted .cups-cup-shadow {
-  transform: translateY(42px) scale(0.8);
-  opacity: 0.42;
+  transform: translateY(44px) scale(0.78);
+  opacity: 0.4;
 }
 
 .cups-slot-label {
@@ -282,24 +293,24 @@
   gap: 12px;
   min-height: 58px;
   padding: 11px 14px;
-  border: 1px solid #c7ad6d42;
-  border-radius: 11px;
-  background: #0926217a;
+  border: 1px solid #2f3861;
+  border-radius: 12px;
+  background: #181e3c;
 }
 
 .cups-status.tone-won {
-  border-color: #69d49d70;
-  background: #10392d9c;
+  border-color: rgba(32, 208, 149, 0.65);
+  background: rgba(16, 62, 54, 0.72);
 }
 
 .cups-status.tone-lost {
-  border-color: #d6857266;
-  background: #2f20238a;
+  border-color: rgba(232, 48, 94, 0.58);
+  background: rgba(82, 20, 39, 0.72);
 }
 
 .cups-status.tone-pick {
-  border-color: #eccb7780;
-  background: #163b32b8;
+  border-color: rgba(69, 88, 255, 0.65);
+  background: rgba(31, 42, 92, 0.78);
 }
 
 .cups-status-dot {
@@ -308,22 +319,22 @@
   place-items: center;
   width: 36px;
   height: 36px;
-  border: 1.5px solid #e5c67b85;
+  border: 1.5px solid #47507c;
   border-radius: 50%;
-  background: #164037;
-  color: #f5d382;
+  background: #1f2546;
+  color: #f5bb3d;
 }
 
 .cups-status.tone-won .cups-status-dot {
-  border-color: #7ee3b1;
-  background: #195642;
-  color: #a9ffd4;
+  border-color: #20d095;
+  background: #0d3a34;
+  color: #6de8bf;
 }
 
 .cups-status.tone-lost .cups-status-dot {
-  border-color: #e49b8d;
-  background: #4e272a;
-  color: #ffc2b6;
+  border-color: #e8305e;
+  background: #4e172c;
+  color: #ff9ab2;
 }
 
 .cups-status > div {
@@ -350,18 +361,18 @@
 .cups-bet-panel {
   display: grid;
   gap: 13px;
-  padding: 16px;
-  border: 1px solid #d7c08630;
-  border-radius: 13px;
-  background: #0a26238c;
+  padding: 18px;
+  border: 1px solid #252d52;
+  border-radius: 14px;
+  background: #121731;
 }
 
 .cups-bet-field {
   display: grid;
   gap: 6px;
-  color: #eee2c2;
+  color: #dbe2ff;
   font-size: 13px;
-  font-weight: 690;
+  font-weight: 680;
 }
 
 .cups-bet-panel .cups-bet-field input,
@@ -369,53 +380,52 @@
   width: 100%;
   min-width: 0;
   height: auto;
-  min-height: 44px;
+  min-height: 46px;
   padding: 9px 12px;
-  border: 1px solid #648276;
-  border-radius: 9px;
-  background: #0d2b27;
-  color: #fff7e2;
+  border: 1px solid #2f3863;
+  border-radius: 8px;
+  background: #181e3c;
+  color: #ffffff;
   font: 700 16px var(--display);
   font-variant-numeric: tabular-nums;
 }
 
 .cups-bet-panel .cups-bet-field input:focus-visible {
-  outline: 2px solid #f4d27c;
-  outline-offset: 2px;
-  border-color: #f4d27c;
+  outline: 2px solid #4558ff;
+  outline-offset: -1px;
+  border-color: #4558ff;
 }
 
 .cups-quick-row {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 7px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 6px;
 }
 
 .cups-quick-btn {
   min-height: 40px;
-  padding: 6px 4px;
-  border: 1px solid #5f7f72;
+  padding: 6px 3px;
+  border: 1px solid transparent;
   border-radius: 8px;
-  background: #163a33;
-  color: #edf3ea;
-  font: 680 13px var(--display);
+  background: #343c64;
+  color: #f6f8ff;
+  font: 680 12.5px var(--display);
   font-variant-numeric: tabular-nums;
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
 .cups-quick-btn:enabled:hover {
-  border-color: #ecd28e;
-  background: #275346;
+  background: #47507c;
+  color: #ffffff;
 }
 
 .cups-quick-btn[aria-pressed="true"] {
-  border-color: #f1cc75;
-  background: #d8ac53;
-  color: #162b26;
+  background: #4558ff;
+  color: #ffffff;
 }
 
 .cups-quick-btn:focus-visible {
-  outline: 2px solid #f4d27c;
+  outline: 2px solid #5e6eff;
   outline-offset: 2px;
 }
 
@@ -472,7 +482,7 @@
 
 .cups-history {
   padding-top: 17px;
-  border-top: 1px solid #d8c58d2b;
+  border-top: 1px solid #232b4d;
 }
 
 .cups-history h2 {
@@ -480,8 +490,8 @@
   align-items: center;
   gap: 8px;
   margin: 0 0 11px;
-  color: #f1e6c9;
-  font: 680 15px var(--display);
+  color: #f6f8ff;
+  font: 700 15px var(--display);
 }
 
 .cups-history h2 span {
@@ -491,8 +501,8 @@
   height: 22px;
   padding: 0 6px;
   border-radius: 11px;
-  background: #28483d;
-  color: #e4c77b;
+  background: #1f2546;
+  color: #9aa3cb;
   font-size: 11px;
   font-variant-numeric: tabular-nums;
 }
@@ -511,10 +521,10 @@
   align-items: center;
   gap: 9px;
   min-width: 0;
-  padding: 8px 10px;
-  border: 1px solid #d8e1d417;
-  border-radius: 9px;
-  background: #0d2a2680;
+  padding: 9px 11px;
+  border: 1px solid #2b345c;
+  border-radius: 10px;
+  background: #181e3c;
 }
 
 .cups-history-badge {
@@ -654,7 +664,11 @@
   }
 
   .cups-bet-panel {
-    padding: 13px;
+    padding: 14px;
+  }
+
+  .cups-quick-row {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .cups-quick-btn {

@@ -166,9 +166,17 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
   .chat-remove {height:38px;width:34px}
 }
 
-.home-chat.panel {display:flex;flex-direction:column;min-width:0;padding:13px 14px 14px;gap:10px}
+.home-chat.panel {display:flex;flex-direction:column;min-width:0;padding:13px 14px 14px;gap:10px;border-radius:14px}
 .home-chat .panel-head {border-bottom:1px solid var(--edge);padding:0 0 11px}
-.home-chat .panel-head h2 {font-size:16px}
+.home-chat .panel-head h2 {font-size:15.5px;letter-spacing:-.015em}
+.home-chat .panel-head h2 svg {color:var(--mint)}
+[data-theme=dark] .home-chat .panel-head {border-bottom-color:#202749}
+[data-theme=dark] .home-chat .chat-post {border-radius:8px;padding:6px 6px 8px 45px;transition:background-color 140ms ease}
+[data-theme=dark] .home-chat .chat-post:hover {background:rgba(24,30,60,0.68)}
+[data-theme=dark] .home-chat .chat-author .member-icon {left:6px;top:8px}
+[data-theme=dark] .home-chat .chat-composer input {background:#121731;border-color:#2d365c;border-radius:8px;outline:2px solid transparent;outline-offset:-2px;transition:outline-color 150ms ease,border-color 150ms ease}
+[data-theme=dark] .home-chat .chat-composer input:focus {border-color:#4558ff;outline-color:#4558ff;box-shadow:none}
+[data-theme=dark] .room-rail.panel {background:var(--duel-900);border-color:#232b4d;border-radius:16px}
 .home-chat .panel-head {display:flex;align-items:center;justify-content:space-between}
 .chat-collapse-trigger {display:grid;place-items:center;width:38px;height:38px;flex:none;padding:0;border:1px solid var(--edge);border-radius:9px;background:var(--surface-2);color:var(--ink);cursor:pointer}
 .chat-collapse-trigger:hover {border-color:var(--link);background:var(--highlight)}

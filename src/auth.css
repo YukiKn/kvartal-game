@@ -192,8 +192,8 @@
 .auth-card .auth-social-row button,.auth-card .auth-invite-row>.icon-button {width:36px;height:36px}
 
 /* Account dialog, profile metrics and notification controls. */
-.auth-dialog { border-radius: 16px; box-shadow: 0 24px 72px #09242145,0 2px 8px #0924211a; }
-.auth-card { background: linear-gradient(150deg,color-mix(in srgb,var(--surface) 96%,var(--gold)),var(--surface) 45%); }
+.auth-dialog { border-radius: 16px; box-shadow: 0 24px 64px rgba(3, 6, 23, 0.65); }
+.auth-card { background: var(--surface); }
 .auth-header { padding-bottom: 16px; }
 .auth-title-mark { box-shadow: inset 0 1px 0 #fff7cc,0 2px 5px #34280e30; }
 .auth-close { transition: background-color .15s ease,border-color .15s ease; }

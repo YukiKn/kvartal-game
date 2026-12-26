@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { CSSProperties } from 'react'
 import { Modal } from './Panels.tsx'
 import type { ComponentProps, ReactNode } from 'react'
 import { ArrowRight, CircleAlert, Link2, Plus, Dice5, Users } from 'lucide-react'
@@ -39,12 +40,14 @@ export function HomeScreen({
   onOpenMode, onToggleJoinCode, onOpenAuth, onJoinLobby, onResumeLobby, onOpenProfile,
 }: HomeScreenProps) {
   const activity = countModeActivity(lobbies)
+  const totalPlayers = Object.values(activity).reduce((sum, item) => sum + item.players, 0)
   const joining = entryMode === 'join'
   const [creating, setCreating] = useState(false)
   return <div className="home-screen">
     {chat && <aside className="home-side">{chat}</aside>}
     <div className="home-content">
       <section className="home-hero" aria-labelledby="home-title">
+        {totalPlayers > 0 && <span className="home-hero-live"><i aria-hidden="true"/>Зараз у грі · {totalPlayers}</span>}
         <h1 id="home-title" tabIndex={-1}>Вечір у Кварталі</h1>
         <p>{needsNickname ? 'Оберіть нікнейм у профілі, щоб почати гру.' : 'Сім ігор для вашої компанії. Збирайте друзів за одним столом.'}</p>
         <div className="home-actions">
@@ -66,15 +69,16 @@ export function HomeScreen({
       <nav id="games" aria-labelledby="games-title">
         <h2 id="games-title"><Dice5 size={22}/>Ігри</h2>
         <div className="home-mode-grid">
-          {homeModeOrder.map(id => {
+          {homeModeOrder.map((id, index) => {
             const count = activity[id].lobbies
             return <button key={id} type="button" className="home-mode-card" data-mode={id}
+              style={{ '--card-index': index } as CSSProperties}
               onClick={() => onOpenMode(id)} title={modeSubtitles[id].subtitle}>
               <img className="home-art" onLoad={event=>event.currentTarget.classList.add('loaded')} width="437" height="437" src={`/club/${id}.webp`} alt=""/>
               <ArrowRight className="poster-arrow" size={30} aria-hidden="true"/>
               <strong>{modes[id][0]}</strong>
               <span className="poster-players"><Users size={14} aria-hidden="true"/>{modeSubtitles[id].playersLabel}</span>
-              {count > 0 && <span className="home-mode-live">{count} лобі</span>}
+              {count > 0 && <span className="home-mode-live"><i aria-hidden="true"/>{count} лобі</span>}
             </button>
           })}
         </div>

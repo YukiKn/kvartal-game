@@ -256,7 +256,8 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
   .network { font-size: 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+  html { scroll-behavior: auto; }
+  .rolled .die, .last-card, .rolled .die-city, .rolled .die-cube, .roulette-wheel.spinning { animation: none; }
 }
 
 .remove-seat { width: 26px; height: 26px; min-width: 26px; }

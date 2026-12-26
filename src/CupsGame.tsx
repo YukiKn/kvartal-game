@@ -463,6 +463,10 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
   const maxBet = Math.min(CUPS_MAX_BET, balance)
   const parsedBet = Number(bet)
   const validBet = bet.trim() !== '' && Number.isSafeInteger(parsedBet) && parsedBet >= 1 && parsedBet <= maxBet
+  const adjustBet = (nextValue: number) => {
+    const clamped = Math.max(1, Math.min(maxBet, Math.floor(nextValue)))
+    setBet(String(clamped))
+  }
   const canStart = Boolean(you && balance > 0 && !pending && !isPlaying && validBet)
   const canPick = Boolean(you && isPlaying && !shuffling && !pending)
 
@@ -618,6 +622,22 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
                     {value}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  className="cups-quick-btn"
+                  disabled={!you || !balance || pending || isPlaying || maxBet < 1}
+                  onClick={() => adjustBet((validBet ? parsedBet : 2) / 2)}
+                >
+                  ½
+                </button>
+                <button
+                  type="button"
+                  className="cups-quick-btn"
+                  disabled={!you || !balance || pending || isPlaying || maxBet < 1}
+                  onClick={() => adjustBet((validBet ? parsedBet : 1) * 2)}
+                >
+                  ×2
+                </button>
                 <button
                   type="button"
                   className="cups-quick-btn"
