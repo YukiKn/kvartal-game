@@ -12,7 +12,7 @@ import test from 'node:test'
 import { promisify } from 'node:util'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
-import { defaultArcadeRules, type LobbyInfo, type Result, type Session, type Snapshot } from '../shared/protocol.ts'
+import { defaultArcadeRules, defaultRules, type LobbyInfo, type Result, type Session, type Snapshot } from '../shared/protocol.ts'
 import { rouletteColor } from '../shared/city.ts'
 
 async function registerPort() {
@@ -174,6 +174,14 @@ test('меню показує активні лобі, зберігає прив
   const savedLobby = listener.list!.find(item => item.code === locked.code)!
   assert.deepEqual(savedLobby.arcadeRules, { ...defaultArcadeRules, ...rules })
   assertLobbyPrivacy(savedLobby)
+  const boardRules = { ...defaultRules, auctions: false, parkPot: true, turnSeconds: 60 }
+  await value(menu, 'action', { type: 'rules', rules: boardRules })
+  await until(() => listener.list?.find(item => item.code === locked.code)?.rules?.turnSeconds === 60)
+  const updatedLobby = listener.list!.find(item => item.code === locked.code)!
+  assert.deepEqual(updatedLobby.rules, boardRules)
+  assert.deepEqual(updatedLobby.arcadeRules, { ...defaultArcadeRules, ...rules })
+  assert.equal(updatedLobby.players?.length, 2)
+  assertLobbyPrivacy(updatedLobby)
 })
 
 test('шість гравців і глядач синхронізують партію та відновлюють її після рестарту', { timeout: 35000 }, async t => {
