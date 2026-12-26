@@ -105,3 +105,8 @@
   .player-properties { min-height: 36px; padding: 5px 3px; }
   .table-column { scroll-margin-top: 8px; }
 }
+
+.owner-monogram { min-width: 25px; height: 19px; padding-inline: 4px; border: 1px solid #14232755; border-radius: 5px; box-shadow: 0 1px 2px #07191b20; }
+.play-workspace .player-properties { gap: 6px; padding: 4px 6px; border-radius: 7px; background: color-mix(in srgb,var(--surface-2) 70%,transparent); }
+.play-workspace .player-properties:hover:not(:disabled),.play-workspace .player-properties[aria-pressed=true] { box-shadow: inset 0 1px 0 #ffffff20; }
+[data-theme="dark"] .owner-monogram { border-color: #ffffff4a; }

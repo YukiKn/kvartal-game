@@ -271,3 +271,28 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
   .club-head .room-chat-toggle svg {display:block}
   .club-head .room-chat-toggle {min-width:32px;justify-content:center}
 }
+
+/* Profile and conversation surfaces. */
+.member-banner { box-shadow: inset 0 1px 0 #ffffff30,0 5px 15px #0b282721; }
+.member-banner .member-icon { box-shadow: 0 3px 12px #061d1d35; }
+.member-tag { box-shadow: inset 0 1px 0 #ffffff20; }
+.member-stats>div { border: 1px solid var(--edge); border-radius: 10px; background: linear-gradient(145deg,var(--surface-2),color-mix(in srgb,var(--surface) 82%,var(--surface-2))); }
+.member-stats-total { padding: 8px 10px; border: 1px solid var(--edge); border-radius: 9px; background: var(--surface-2); }
+.member-stats-table-wrap { border: 1px solid var(--edge); border-radius: 9px; }
+.member-stats :is(th,td) { padding-inline: 8px; }
+.letter { border: 1px solid var(--edge); box-shadow: 0 2px 6px #10242112; }
+.letter.mine { border-color: #287363; box-shadow: 0 2px 7px #082c2540,inset 0 1px 0 #ffffff20; }
+.chat-post { padding-top: 10px; border-bottom: 1px solid color-mix(in srgb,var(--edge) 58%,transparent); }
+.chat-post:last-child { border-bottom: 0; }
+.chat-post p { padding: 5px 9px; border-radius: 0 8px 8px 8px; background: color-mix(in srgb,var(--surface-2) 64%,transparent); }
+.chat-remove:hover { color: var(--ink); }
+.notifications-popover { box-shadow: 0 16px 38px #081e2038; }
+.notification-item { transition: border-color .15s ease,background-color .15s ease; }
+.notification-item:hover { border-color: color-mix(in srgb,var(--link) 38%,var(--edge)); background: color-mix(in srgb,var(--surface-2) 82%,var(--mint)); }
+.notification-group>header { padding-bottom: 8px; }
+.notification-group>header h3 svg { color: color-mix(in srgb,var(--link) 75%,var(--petrol)); }
+[data-theme="dark"] .notifications-popover { box-shadow: 0 16px 38px #0007; }
+[data-theme="dark"] .member-stats>div { background: linear-gradient(145deg,#20363b,#17282d); }
+[data-theme="dark"] .chat-post p { background: color-mix(in srgb,var(--surface-2) 86%,transparent); }
+@media(max-width:520px) { .chat-post { padding-bottom: 8px; } .chat-post p { padding: 5px 7px; } }
+@media(prefers-reduced-motion:reduce) { .notification-item { transition:none; } }
