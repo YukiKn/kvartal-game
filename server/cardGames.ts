@@ -4,6 +4,7 @@ import type { CardGameState, CardGameView, PlayingCard, RoomState } from '../sha
 import { cashOut } from '../shared/cards.ts'
 export { blackjackValue } from '../shared/cards.ts'
 import { GameError } from './game.ts'
+import { cupsRoundView } from './cups.ts'
 
 const bet = z.number().int().min(1).max(100_000)
 export const cardActionSchema = z.discriminatedUnion('type', [
@@ -71,8 +72,9 @@ export function applyCardAction(room: RoomState, playerId: string, action: CardA
 }
 export function cardView(game?: CardGameState): CardGameView | undefined {
   if (!game) return undefined
-  const { balance, miner } = game
+  const { balance, miner, cups } = game
   return { balance,
     miner: miner && {...miner, count:miner.mines.length, mines:miner.status==='playing'?undefined:miner.mines},
+    cups: cupsRoundView(cups),
   }
 }

@@ -12,7 +12,7 @@ const registrationSchema = credentialsSchema.extend({ password: z.string().min(1
 const usernameSchema = z.object({ username: z.string().trim().min(3).max(20).regex(/^[\p{L}\p{N}_-]+$/u) }).strict()
 const friendRequestSchema = z.object({ username: z.string().trim().min(3).max(20) }).strict()
 const friendResponseSchema = z.object({ friendId: z.string().min(1).max(128), accept: z.boolean() }).strict()
-const inviteSchema = z.object({ code: z.string().regex(/^[A-Z0-9]{5}$/), game: z.enum(['board','durak','poker','blackjack','miner']) }).strict()
+const inviteSchema = z.object({ code: z.string().regex(/^[A-Z0-9]{5}$/), game: z.enum(['board','durak','poker','blackjack','miner','roulette','cups']) }).strict()
 const adminLoginSchema = z.object({ username: z.string().trim().min(3).max(32), password: z.string().min(1).max(128) }).strict()
 
 export type AuthRole = 'user' | 'admin'
