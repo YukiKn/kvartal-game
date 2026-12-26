@@ -327,17 +327,7 @@ export function LobbyDirectory({
       <p>У режимі «{modes[gameMode][0]}» поки немає відкритих лобі.</p>
     </div> : <div className="lobby-empty">
       <p>Поки що відкритих лобі немає.</p>
-      <small>Створіть перший стіл і запросіть друзів до гри.</small>
-      {onCreateRoom && <div className="lobby-empty-actions">
-        <button
-          type="button"
-          className="button primary lobby-empty-cta"
-          disabled={disabled}
-          onClick={() => onCreateRoom(gameMode)}
-        >
-          <Plus size={16} aria-hidden="true" /> Створити кімнату
-        </button>
-      </div>}
+      <small>Оберіть будь-який режим вище, щоб відкрити екран гри та створити кімнату.</small>
     </div>)}
 
     {rooms && totalRooms > 0 && groups.length === 0 && <div className="lobby-empty" role="status">
