@@ -171,11 +171,17 @@ export function countModeActivity(
 export type EntryView = 'home' | 'mode'
 
 export function isGameMode(value: string | null | undefined): value is GameMode {
-  return Boolean(value && (homeModeOrder as readonly string[]).includes(value))
+  return typeof value === 'string' && (homeModeOrder as readonly string[]).includes(value)
+}
+
+function entryParams(search: string) {
+  const queryIndex = search.indexOf('?')
+  const query = queryIndex >= 0 ? search.slice(queryIndex + 1) : search.replace(/^\?/, '')
+  return new URLSearchParams(query)
 }
 
 export function parseEntryRoute(search: string): { view: EntryView; gameMode: GameMode; hasRoomCode: boolean } {
-  const params = new URLSearchParams(search)
+  const params = entryParams(search)
   const roomCode = params.get('room')?.trim().toUpperCase() ?? ''
   const hasRoomCode = roomCode.length > 0
   const rawGame = params.get('game')?.trim()
@@ -186,7 +192,7 @@ export function parseEntryRoute(search: string): { view: EntryView; gameMode: Ga
 }
 
 export function buildEntrySearch(search: string, state: { view: EntryView; gameMode: GameMode }): string {
-  const params = new URLSearchParams(search)
+  const params = entryParams(search)
   if (state.view === 'home') {
     params.delete('game')
     params.delete('room')
