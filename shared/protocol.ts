@@ -2,6 +2,8 @@ import type { StickerId } from './community.ts'
 import type { RouletteColor, TokenId } from './city.ts'
 import type { z } from 'zod'
 import type { rulesSchema, actionSchema } from './validation.ts'
+import type { CupsGameState, CupsRoundState, CupsRoundView } from './cups.ts'
+export type { CupIndex, CupSwap, CupsAction, CupsGameState, CupsRoundState, CupsRoundView, CupsTurn } from './cups.ts'
 
 export type Rules = z.infer<typeof rulesSchema>
 export type Action = z.infer<typeof actionSchema>
@@ -58,9 +60,10 @@ export type RoomState = {
   durak?: DurakTable
   cardGames?: Record<string, CardGameState>
   rouletteGame?: RouletteGameState
+  cupsGame?: CupsGameState
 }
 export type PlayingCard = { rank: number; suit: '♠' | '♥' | '♦' | '♣' }
-export const modeLabels = {board:'Квартал',durak:'Дурень',poker:'Покер',blackjack:'Блекджек',miner:'Мінер',roulette:'Рулетка'} as const
+export const modeLabels = {board:'Квартал',durak:'Дурень',poker:'Покер',blackjack:'Блекджек',miner:'Мінер',roulette:'Рулетка',cups:'Стаканчики'} as const
 export type GameMode = keyof typeof modeLabels
 export type LobbyInfo = {
   badge?:import('./community.ts').Badge
@@ -103,14 +106,16 @@ export type PokerView = {
 export type CardGameState = {
   balance: number
   miner?: { bet:number; mines:number[]; safe:number[]; status:'playing'|'won'|'lost'; payout:number; revision:string; hit?:number }
+  cups?: CupsRoundState
 }
 export type RouletteSpin = {
   id: number; player: string; number: number; color: RouletteColor; kind: 'number'|'color'|'parity'|'dozen'
   value: string; stake: number; payout: number; at: number
 }
 export type RouletteGameState = { serial: number; history: RouletteSpin[] }
-export type CardGameView = Omit<CardGameState, 'miner'> & {
+export type CardGameView = Omit<CardGameState, 'miner' | 'cups'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}
+  cups?: CupsRoundView
 }
 export type PublicRoom = Omit<RoomState, 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak' | 'passwordHash'> & {
   players: (Omit<Player, 'passes'|'accountId'> & { badge?:import('./community.ts').Badge; passes: number; online: boolean; modes: GameMode[] })[]
