@@ -1,17 +1,54 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Avatar, icons } from './Badge.tsx'
+import { AvatarPortrait, portraitLabels } from './AvatarPortraits.tsx'
 import type { CommunityEvent, Conversation, Thread, Letter } from '../shared/community.ts'
-import { ArrowLeft, Check, ChevronDown, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera } from 'lucide-react'
+import {
+  ArrowLeft, Check, ChevronDown, ChevronRight, Coins, Crown, CupSoda, Flame, Gem, Layers,
+  LockKeyhole, Mail, MessageCircle, Pencil, Search, Send, Shield, ShieldCheck, Spade,
+  Sparkles, Swords, Target, Trash2, Trophy, UserPlus, X, Zap, Camera, CircleDot,
+} from 'lucide-react'
 import { MessageContent, StickerPicker } from './ChatSticker.tsx'
-import { type StickerId, avatars, tones, type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone } from '../shared/community.ts'
+import {
+  type StickerId, iconAvatars, portraitAvatars, tones,
+  type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone,
+} from '../shared/community.ts'
+import {
+  ACHIEVEMENTS, type AchievementIcon, type AchievementRarity, type UnlockedAchievement,
+} from '../shared/achievements.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
 import { describeAuthError, request } from './authRequest.ts'
 import type { AuthUser } from './AuthDialog.tsx'
 import './community.css'
 
-const labels = {tram:'Трамвай',spade:'Піка',dice:'Кубик',gem:'Кристал',crown:'Корона',cat:'Кіт',rocket:'Ракета',star:'Зірка'}
-const colors = {pine:'Хвоя',ocean:'Море',brick:'Цегла',honey:'Бурштин',slate:'Графіт',berry:'Вишня'}
-const time = (value:string) => new Date(value).toLocaleTimeString('uk-UA',{hour:'2-digit',minute:'2-digit'})
+const labels: Record<typeof iconAvatars[number], string> = {
+  tram: 'Трамвай', spade: 'Піка', dice: 'Кубик', gem: 'Кристал',
+  crown: 'Корона', cat: 'Кіт', rocket: 'Ракета', star: 'Зірка',
+}
+const colors: Record<Tone, string> = {
+  pine: 'Хвоя', ocean: 'Море', brick: 'Цегла', honey: 'Бурштин', slate: 'Графіт',
+  berry: 'Вишня', indigo: 'Індиго', emerald: 'Смарагд', violet: 'Фіалка', crimson: 'Рубін',
+}
+const achievementIcons: Record<AchievementIcon, typeof Trophy> = {
+  sparkles: Sparkles, gem: Gem, layers: Layers, shield: Shield, cup: CupSoda,
+  crown: Crown, wheel: CircleDot, target: Target, spade: Spade, flame: Flame,
+  coins: Coins, zap: Zap, swords: Swords, trophy: Trophy,
+}
+const rarityLabels: Record<AchievementRarity, string> = {
+  common: 'Звичайне',
+  rare: 'Рідкісне',
+  epic: 'Епічне',
+}
+const achievementGameLabels: Record<string, string> = {
+  arcade: 'Клуб',
+  miner: 'Мінер',
+  cups: 'Стаканчики',
+  roulette: 'Рулетка',
+  poker: 'Покер',
+  blackjack: 'Блекджек',
+  durak: 'Дурень',
+}
+const time = (value: string) => new Date(value).toLocaleTimeString('uk-UA', { hour: '2-digit', minute: '2-digit' })
+const shortDate = (value: string) => new Date(value).toLocaleDateString('uk-UA', { day: 'numeric', month: 'short' })
 const playerPath = (id:string) => '/community/players/'+encodeURIComponent(id)
 export type Watch = (callback:(kind:CommunityEvent)=>void)=>()=>void
 type Props = { user:AuthUser; watch?:Watch }
@@ -71,13 +108,102 @@ function Name({profile:p}:{profile:Member}){
     {p.tags.map(t=><span key={t.name} data-tone={t.tone} className="member-tag">{t.name}</span>)}
   </span>
 }
-function Banner({profile:p,preview}:{profile:Member;preview?:string}){
+function Banner({ profile: p, preview, unlockedCount }: { profile: Member; preview?: string; unlockedCount?: number }) {
   return <div className="member-banner" data-tone={p.tone}>
-    <Avatar profile={p} preview={preview}/><div className="member-banner-copy">
-      <div className="member-banner-title"><Name profile={p}/>{p.online!==undefined&&<span className="presence" data-online={p.online}>{p.online?"Онлайн":"Не в мережі"}</span>}</div>
-      {p.bio&&<p className="member-bio">{p.bio}</p>}
+    <Avatar profile={p} preview={preview} />
+    <div className="member-banner-copy">
+      <div className="member-banner-title">
+        <Name profile={p} />
+        <div className="member-banner-meta">
+          {p.online !== undefined && <span className="presence" data-online={p.online}>{p.online ? 'Онлайн' : 'Не в мережі'}</span>}
+          {unlockedCount !== undefined && <span className="banner-achievement-pill"><Trophy size={13} aria-hidden="true" />{unlockedCount} / {ACHIEVEMENTS.length}</span>}
+        </div>
+      </div>
+      {p.bio && <p className="member-bio">{p.bio}</p>}
     </div>
   </div>
+}
+export function AchievementsSection({ unlocked = [] }: { unlocked?: readonly UnlockedAchievement[] }) {
+  const [filter, setFilter] = useState<'all' | 'unlocked' | 'locked'>('all')
+  const unlockedMap = new Map(unlocked.map(item => [item.id, item.unlockedAt]))
+  const count = unlockedMap.size
+  const percent = Math.round((count / ACHIEVEMENTS.length) * 100)
+  const items = ACHIEVEMENTS.filter(def => {
+    const has = unlockedMap.has(def.id)
+    if (filter === 'unlocked') return has
+    if (filter === 'locked') return !has
+    return true
+  })
+  return <section className="achievements-section" aria-label="Досягнення в міні-іграх">
+    <header className="achievements-head">
+      <div>
+        <h3><Trophy size={18} aria-hidden="true" /> Досягнення</h3>
+        <p>Нагороди за перемоги та рекорди в міні-іграх</p>
+      </div>
+      <span className="achievements-counter">{count} / {ACHIEVEMENTS.length} · {percent}%</span>
+    </header>
+    <div className="achievements-progress" role="progressbar" aria-valuenow={count} aria-valuemin={0} aria-valuemax={ACHIEVEMENTS.length} aria-label="Прогрес досягнень">
+      <i style={{ width: `${percent}%` }} />
+    </div>
+    <div className="achievements-filters" role="group" aria-label="Фільтр досягнень">
+      <button type="button" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>Усі ({ACHIEVEMENTS.length})</button>
+      <button type="button" aria-pressed={filter === 'unlocked'} onClick={() => setFilter('unlocked')}>Відкриті ({count})</button>
+      <button type="button" aria-pressed={filter === 'locked'} onClick={() => setFilter('locked')}>Закриті ({ACHIEVEMENTS.length - count})</button>
+    </div>
+    {items.length ? <div className="achievements-grid">
+      {items.map(def => {
+        const Icon = achievementIcons[def.icon]
+        const unlockedAt = unlockedMap.get(def.id)
+        const isOpen = unlockedAt !== undefined
+        return <article key={def.id} className={`achievement-card rarity-${def.rarity}${isOpen ? ' is-unlocked' : ' is-locked'}`}>
+          <span className="achievement-icon" aria-hidden="true"><Icon size={20} /></span>
+          <div className="achievement-copy">
+            <div className="achievement-top">
+              <strong>{def.title}</strong>
+              <span className={`achievement-rarity rarity-${def.rarity}`}>{rarityLabels[def.rarity]}</span>
+            </div>
+            <p>{def.description}</p>
+            <div className="achievement-foot">
+              <span className="achievement-game">{achievementGameLabels[def.game] ?? def.game}</span>
+              <span className="achievement-state">
+                {isOpen ? <><Check size={13} aria-hidden="true" />{shortDate(unlockedAt)}</> : <><LockKeyhole size={12} aria-hidden="true" />Закрито</>}
+              </span>
+            </div>
+          </div>
+        </article>
+      })}
+    </div> : <p className="member-stats-empty">{filter === 'unlocked' ? 'Поки немає відкритих досягнень. Зіграйте в міні-гру!' : 'Усі досягнення вже відкриті!'}</p>}
+  </section>
+}
+export function StatsSection({ stats }: { stats: readonly { game: string; played: number; wins: number }[] }) {
+  const totalPlayed = stats.reduce((sum, item) => sum + Number(item.played), 0)
+  const totalWins = stats.reduce((sum, item) => sum + Number(item.wins), 0)
+  const winRate = totalPlayed ? Math.round((totalWins / totalPlayed) * 100) : 0
+  return <section className="stats-showcase" aria-label="Статистика ігор">
+    <header className="member-stats-head">
+      <div><h3>Статистика</h3><p>Результати за всіма іграми</p></div>
+    </header>
+    {totalPlayed > 0 && <div className="stats-kpi-row">
+      <div><strong>{totalPlayed}</strong><span>Партій</span></div>
+      <div><strong>{totalWins}</strong><span>Перемог</span></div>
+      <div className="is-rate"><strong>{winRate}%</strong><span>Вінрейт</span></div>
+    </div>}
+    {stats.length ? <div className="stats-game-grid">
+      {stats.map(stat => {
+        const played = Number(stat.played)
+        const wins = Number(stat.wins)
+        const rate = played ? Math.round((wins / played) * 100) : 0
+        return <div key={stat.game} className="stats-game-card">
+          <div>
+            <b>{modeLabels[stat.game as GameMode] ?? stat.game}</b>
+            <small>Перемог {wins} з {played}</small>
+          </div>
+          <strong>{rate}%</strong>
+          <div className="stats-bar" aria-hidden="true"><i style={{ width: `${rate}%` }} /></div>
+        </div>
+      })}
+    </div> : <p className="member-stats-empty">Завершених партій ще немає.</p>}
+  </section>
 }
 function Palette({value,change}:{value:Tone;change:(value:Tone)=>void}){
   return <div className="member-palette">{tones.map(t=><button key={t} type="button" data-tone={t}
@@ -94,7 +220,7 @@ export function MyCard({user,watch}:Props){
   if(!data)return status
   const preview={...data,...style,photo:upload===null?null:data.photo}
   return <div className="player-hub">
-    <Banner profile={preview} preview={upload?.url}/>
+    <Banner profile={preview} preview={upload?.url} unlockedCount={data.achievements?.length ?? 0}/>
     {!style?<div className="member-settings profile-settings">
       {user.email&&<div className="profile-email"><Mail size={17}/><span><small>Пошта акаунта</small><strong>{user.email}</strong></span></div>}
       <button className="button secondary" onClick={()=>{setUpload(undefined);setFileError("");edit({avatar:data.avatar,tone:data.tone,bio:data.bio});setSaved(false)}}><Pencil size={15}/> Оформити профіль</button></div>
@@ -111,7 +237,23 @@ export function MyCard({user,watch}:Props){
         retry();edit(undefined);setSaved(true)
       })
     }}>
-      <header className="profile-editor-head"><h3>Оформлення профілю</h3><p>Аватар, колір і короткий опис, які бачитимуть інші гравці.</p></header>
+      <header className="profile-editor-head"><h3>Оформлення профілю</h3><p>Оберіть портрет із палітри, значок або власне фото, колір картки та опис.</p></header>
+      <fieldset>
+        <legend>Фото профілю з палітри</legend>
+        <div className="portrait-palette">{portraitAvatars.map(id => {
+          const active = !upload && !preview.photo && style.avatar === id
+          return <button key={id} type="button" className="portrait-option" title={portraitLabels[id]} aria-label={portraitLabels[id]}
+            aria-pressed={active} onClick={() => { setUpload(null); setFileError(''); edit({ ...style, avatar: id }) }}>
+            <AvatarPortrait id={id} />
+            {active && <span className="portrait-check" aria-hidden="true"><Check size={12} /></span>}
+          </button>
+        })}</div>
+      </fieldset>
+      <fieldset><legend>Класичні значки</legend><div className="member-icons">{iconAvatars.map(a=>{
+        const Icon=icons[a]
+        return <button key={a} type="button" title={labels[a]} aria-label={labels[a]} aria-pressed={!upload&&!preview.photo&&style.avatar===a}
+          onClick={()=>{setUpload(null);setFileError('');edit({...style,avatar:a})}}><Icon size={20}/></button>
+      })}</div></fieldset>
       <div className="member-actions"><input hidden type="file" ref={picker} accept="image/png,image/jpeg,image/webp" aria-label="Файл аватара" onChange={event=>{
         const file=event.currentTarget.files?.[0]
         event.currentTarget.value=''
@@ -124,17 +266,12 @@ export function MyCard({user,watch}:Props){
         reader.onerror=()=>setFileError('Не вдалося прочитати фото.')
         reader.readAsDataURL(file)
       }}/>
-        <button type="button" className="button secondary" onClick={()=>picker.current?.click()}><Camera size={16}/>Завантажити фото</button>
-        {(preview.photo||upload)&&<button type="button" className="button secondary" onClick={()=>{setUpload(null);setFileError('')}}>Прибрати фото</button>}
+        <button type="button" className="button secondary" onClick={()=>picker.current?.click()}><Camera size={16}/>Завантажити своє фото</button>
+        {(preview.photo||upload)&&<button type="button" className="button secondary" onClick={()=>{setUpload(null);setFileError('')}}>Скинути фото</button>}
         <small>JPG, PNG або WebP до 5 МБ. Фото й теги видно в лобі та грі.</small>
       </div>
       {fileError&&<p role="alert" className="auth-feedback error">{fileError}</p>}
-      <fieldset><legend>Аватар</legend><div className="member-icons">{avatars.map(a=>{
-        const Icon=icons[a]
-        return <button key={a} type="button" title={labels[a]} aria-label={labels[a]} aria-pressed={!upload&&!preview.photo&&style.avatar===a}
-          onClick={()=>{setUpload(null);setFileError('');edit({...style,avatar:a})}}><Icon size={20}/></button>
-      })}</div></fieldset>
-      <fieldset><legend>Колір профілю</legend><Palette value={style.tone} change={tone=>edit({...style,tone})}/></fieldset>
+      <fieldset><legend>Кольорова палітра профілю</legend><Palette value={style.tone} change={tone=>edit({...style,tone})}/></fieldset>
       <label className="profile-bio-field">Про мене
         <textarea maxLength={160} rows={3} value={style.bio} aria-describedby="profile-bio-hint"
           placeholder="Кілька слів про себе" onChange={e=>edit({...style,bio:e.target.value})}/>
@@ -195,11 +332,8 @@ function Profile({id,user,watch,onFriend,write,roomCode,game}:Props&{id:string;o
   const [inviteNote,setInviteNote]=useState('')
   if(!p)return status
   const other=p.id!==user.id && !p.owner
-  const totalPlayed=p.stats.reduce((sum,item)=>sum+Number(item.played),0)
-  const totalWins=p.stats.reduce((sum,item)=>sum+Number(item.wins),0)
-  const winRate=totalPlayed?Math.round(totalWins/totalPlayed*100):0
   return <>
-    <Banner profile={p}/>
+    <Banner profile={p} unlockedCount={!p.owner ? p.achievements?.length ?? 0 : undefined}/>
     {p.id!==user.id&&<div className="player-profile-actions">
       <div className="member-actions">
         <button type="button" className="button secondary" onClick={()=>write(p.id)}><Mail size={16}/>Написати</button>
@@ -214,13 +348,8 @@ function Profile({id,user,watch,onFriend,write,roomCode,game}:Props&{id:string;o
           })}><UserPlus size={17}/>{p.relationship==='incoming'?'Прийняти запит':'Додати в друзі'}</button>}
         {warning}</>}</div>
     </div>}{inviteNote&&<small className="profile-action-note" role="status">{inviteNote}</small>}
-    {!p.owner&&<section className="member-stats">
-      <header className="member-stats-head"><div><h3>Статистика</h3><p>Результати за всіма іграми</p></div>
-        {!!totalPlayed&&<div className="member-stats-total"><strong>{totalPlayed}</strong><span>партій</span><small>{totalWins} перемог · {winRate}%</small></div>}
-      </header>
-      {p.stats.length?<div className="member-stats-table-wrap"><table><thead><tr><th scope="col">Гра</th><th scope="col">Партії</th><th scope="col">Перемоги</th></tr></thead>
-        <tbody>{p.stats.map(stat=><tr key={stat.game}><th scope="row">{modeLabels[stat.game as GameMode]??stat.game}</th><td>{stat.played}</td><td>{stat.wins}</td></tr>)}</tbody>
-      </table></div>:<p className="member-stats-empty">Завершених партій ще немає.</p>}</section>}
+    {!p.owner&&<StatsSection stats={p.stats}/>}
+    {!p.owner&&<AchievementsSection unlocked={p.achievements ?? []}/>}
     {other&&p.canModerate&&(!p.admin||user.role==='admin')&&<Moderation profile={p} owner={user.role==='admin'} reload={retry}/>}
   </>
 }

@@ -1,8 +1,10 @@
 import { Avatar, Tags, SeatBadge } from './Badge.tsx'
-import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { ArrowRight, Bomb, Gem, Check, ChevronDown, Coins, CupSoda, Dice5, HandCoins, Layers, Link2, Crown, Users, Eye, LockKeyhole, Spade, Wallet, CircleDot } from 'lucide-react'
-import { defaultArcadeRules, modeLabels, type ArcadeRules, type DurakView } from '../shared/protocol.ts'
+import { ArrowRight, Bomb, Gem, Check, ChevronDown, CircleHelp, Coins, CupSoda, Dice5, HandCoins, Layers, Link2, Crown, Users, Eye, LockKeyhole, Spade, Wallet, CircleDot } from 'lucide-react'
+import { defaultArcadeRules, modeLabels, type ArcadeRules, type DurakView, type SoloView } from '../shared/protocol.ts'
+import { isSoloMode } from '../shared/lobby.ts'
+type SoloMode = 'miner' | 'cups'
 import type { DurakAction } from '../server/durak.ts'
 import { possibleRanks, madeCards } from '../shared/poker.ts'
 import { colors } from '../shared/board.ts'
@@ -44,8 +46,8 @@ const rules = {
   durak: ['Грають 2–6 людей з однаковою ставкою. Першим атакує власник найменшого козиря.', 'Бийте старшою картою тієї ж масті або козирем. Козир можна побити лише старшим козирем.', 'Підкидайте за рангами на столі або пасуйте. Ліміт — шість карт і не більше, ніж у захисника на початку атаки.', 'Після відбою захисник атакує. Якщо забирає карти, пропускає хід. На рішення є 60 секунд.', 'Коли колода скінчиться, позбудьтеся карт. Останній із картами програє, решта ділять банк. Якщо після вичерпання колоди та сама позиція повториться тричі, буде нічия. За нічиєї ставки повертаються.'],
   blackjack: ['Зберіть більше очок за інших гравців, не перевищивши 21. Перший учасник задає ставку для всіх. Перша карта кожного суперника закрита до кінця роздачі.', 'Туз дає 1 або 11 очок. Валет, дама й король дають по 10. Блекджек із двох карт сильніший за 21 з трьох і більше.', 'Банк ділять найкращі руки. Якщо перебір у всіх, ставки повертаються. Через 60 секунд без дії гравець зупиняється.'],
   miner: ['Відкривайте клітинки без мін, щоб підвищити множник.', 'Натисніть «Забрати», щоб отримати ставку з множником. Сума округлюється вниз до цілої фішки.', 'Міна на будь-якому ході завершує раунд без виплати. Остання безпечна клітинка зараховує виграш автоматично.'],
-  roulette: ['Ставте на будь-яке число, зелений 0, колір, парність або дюжину на європейському столі з 37 секторами.', 'Зелений нуль програє ставки на червоне, чорне, парність і дюжини, а ставка на 0 або «Зелений 0» виплачує 36× разом зі ставкою. Дюжина дає 3×, колір чи парність — 2×.', 'Кожен гравець крутить колесо окремо, а результати останніх спінів видно всім у кімнаті.'],
-  cups: ['Під одним із трьох стаканчиків схована золота монетка «Кварталу». Зробіть ставку, простежте за перетасуванням і оберіть стаканчик.', 'Ставка списується у фішках одразу. За вгаданий стаканчик ви отримуєте виплату 3× разом зі ставкою (чистий виграш 2×).', 'Кожен гравець грає у власному темпі, а результати останніх раундів видно всім учасникам кімнати.'],
+  roulette: ['Ставте на будь-яке число, зелений 0, колір, парність або дюжину на європейському столі з 37 секторами.', 'Зелений нуль програє ставки на червоне, чорне, парність і дюжини, а ставка на 0 або «Зелений 0» виплачує 36× разом зі ставкою. Дюжина дає 3×, колір чи парність — 2×.', 'Підтвердьте одну ставку на раунд. Після першого підтвердження починається відлік 10 секунд, і колесо крутиться автоматично для всіх гравців за столом.'],
+  cups: ['Під одним із трьох стаканчиків схована золота монетка «Кварталу». Гра відкривається одразу без лобі.', 'Зробіть ставку, простежте за перетасуванням і оберіть стаканчик. За вгаданий стаканчик ви отримуєте виплату 3× разом зі ставкою (чистий виграш 2×).', 'На старті доступно 1 000 фішок. Якщо баланс сягне нуля після раундів, його можна поповнити одним натисканням.'],
 }
 export function ArcadeRules({mode,settings=defaultArcadeRules}: {mode: Exclude<Mode, 'board'>;settings?:ArcadeRules}) {
   const lines=mode==='durak' ? [settings.durakDeck===24 ? rules.durak[0].replace('2–6','2–4') : rules.durak[0],rules.durak[1],
@@ -127,7 +129,7 @@ export function ModeTabs({mode, change, turn}: {mode: Mode; change: (mode: Mode)
         event.preventDefault()
         items[(next[event.key]+items.length)%items.length].focus()
       }
-    }}>{(Object.keys(modes) as Mode[]).map(id=>{
+    }}>{(Object.keys(modes) as Mode[]).filter(id => !isSoloMode(id)).map(id=>{
       const [name]=modes[id]
       return <button key={id} data-mode={id} type="button" role="menuitemradio" aria-checked={mode===id} onClick={()=>{change(id);setOpen(false);root.current?.querySelector('button')?.focus()}}>
         <img src={`/club/${id}.webp`} alt="" width="34" height="34"/><span>{name}</span>{id==='board'&&turn&&<i aria-label="Ваш хід"/>}{mode===id&&<Check size={16}/>}</button>
@@ -529,7 +531,7 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
       {host && <button className="button secondary" onClick={grant} title="Видати фішки" aria-label="Видати фішки"><HandCoins size={17}/><span>Видати фішки</span></button>}
     </header>
     {(!playing || showPlayers) && <Roster room={room} you={you} mode={mode} openProfile={openProfile}/>}
-    <div className={'club-layout'+(mode!=='miner'?' card-layout':'')+(mode==='durak'?' durak-layout':'')}>{mode==='miner' ? <Miner key={room.arcadeRules?.minerDefaultMines} defaultMines={room.arcadeRules?.minerDefaultMines ?? 3} game={game} act={act} pending={pending} you={you} error={wallet?'':error} host={host} grant={grant}/> : mode==='roulette' ? <RouletteTable room={room} balance={balance} you={you} host={host} grant={grant} pending={pending} error={wallet?'':error} send={send}/> : mode==='cups' ? <CupsTable room={room} game={game} you={you} host={host} grant={grant} pending={pending} error={wallet?'':error} send={action=>send(action)}/> :
+    <div className={'club-layout'+(mode!=='miner'?' card-layout':'')+(mode==='durak'?' durak-layout':'')}>{mode==='miner' ? <Miner key={room.arcadeRules?.minerDefaultMines} defaultMines={room.arcadeRules?.minerDefaultMines ?? 3} game={game} act={act} pending={pending} you={you} error={wallet?'':error} host={host} grant={grant}/> : mode==='roulette' ? <RouletteTable room={room} balance={balance} you={you} host={host} grant={grant} pending={pending} error={wallet?'':error} offset={offset} send={send}/> : mode==='cups' ? <CupsTable room={room} game={game} you={you} host={host} grant={grant} pending={pending} error={wallet?'':error} send={action=>send(action)}/> :
       <SharedTable isDurak={mode==='durak'} durak={durak} bj={mode==='blackjack'} room={room} you={you} table={table} balance={balance} busy={pending} openProfile={openProfile}
       offset={offset} send={send} error={wallet?'':error} invite={invite} grant={grant} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder}/>}
     </div>
@@ -668,4 +670,127 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
         </form>}
     </div>
   </section>
+}
+
+const SOLO_KEY_STORAGE = 'kvartal-solo-key'
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function getSoloKey() {
+  try {
+    const existing = localStorage.getItem(SOLO_KEY_STORAGE)
+    if (existing && UUID_RE.test(existing)) return existing
+    const next = crypto.randomUUID()
+    localStorage.setItem(SOLO_KEY_STORAGE, next)
+    return next
+  } catch {
+    return crypto.randomUUID()
+  }
+}
+
+export function SoloArcade({
+  mode,
+  onSelectMode,
+  onHelp,
+  onUnlock,
+  connected,
+  rpc,
+}: {
+  mode: SoloMode
+  onSelectMode: (mode: SoloMode) => void
+  onHelp: () => void
+  onUnlock?: (ids: string[]) => void
+  connected: boolean
+  rpc: <T>(event: string, payload: unknown) => Promise<T>
+}) {
+  const [soloKey] = useState(getSoloKey)
+  const [data, setData] = useState<SoloView>({ game: { balance: 0 } })
+  const [pending, setPending] = useState(false)
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+
+  const runSolo = useCallback(async (action: CardAction | CupsAction | { type: 'load' | 'refill' }) => {
+    setError('')
+    setPending(true)
+    try {
+      const next = await rpc<SoloView>('solo', { key: soloKey, action })
+      setData(next)
+      setLoaded(true)
+      if (next.unlockedAchievements?.length) onUnlock?.(next.unlockedAchievements)
+      return true
+    } catch (failure) {
+      setError((failure as Error).message)
+      return false
+    } finally {
+      setPending(false)
+    }
+  }, [rpc, soloKey, onUnlock])
+
+  useEffect(() => {
+    if (!connected) return
+    void runSolo({ type: 'load' })
+  }, [connected, runSolo])
+
+  const balance = data.game.balance
+  const playing = data.game.miner?.status === 'playing' || data.game.cups?.status === 'playing'
+  const canRefill = loaded && connected && !pending && balance === 0 && !playing
+
+  return (
+    <div className="solo-arcade">
+      <header className="club-head solo-head">
+        <h1>{titles[mode]}</h1>
+        <div className="solo-mode-switch" role="group" aria-label="Соло міні-ігри">
+          {(['miner', 'cups'] as const).map(id => {
+            const [label, Icon] = modes[id]
+            return (
+              <button
+                key={id}
+                type="button"
+                className={'club-invite' + (mode === id ? ' is-active' : '')}
+                aria-pressed={mode === id}
+                onClick={() => onSelectMode(id)}
+              >
+                <Icon size={15} aria-hidden="true" /> {label}
+              </button>
+            )
+          })}
+        </div>
+        <button type="button" className="club-invite" onClick={onHelp}>
+          <CircleHelp size={15} aria-hidden="true" /> Правила
+        </button>
+        <strong className="club-balance" aria-label={'Баланс · ' + fmt(balance)}>
+          <Wallet size={16} aria-hidden="true" />
+          <span key={balance}>{loaded ? fmt(balance) : '…'}</span>
+        </strong>
+        {canRefill && (
+          <button type="button" className="button primary" onClick={() => void runSolo({ type: 'refill' })}>
+            <HandCoins size={16} aria-hidden="true" /> Поповнити 1 000 ◎
+          </button>
+        )}
+      </header>
+      <div className="club-layout solo-layout">
+        {mode === 'miner' ? (
+          <Miner
+            defaultMines={3}
+            game={data.game}
+            act={action => runSolo(action)}
+            pending={pending || !connected || !loaded}
+            you="solo"
+            error={error}
+            host={true}
+            grant={() => void runSolo({ type: 'refill' })}
+          />
+        ) : (
+          <CupsTable
+            soloHistory={data.cupsGame?.history}
+            game={data.game}
+            you="solo"
+            host={true}
+            grant={() => void runSolo({ type: 'refill' })}
+            pending={pending || !connected || !loaded}
+            error={error}
+            send={action => runSolo(action)}
+          />
+        )}
+      </div>
+    </div>
+  )
 }

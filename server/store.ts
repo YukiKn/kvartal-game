@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { mortgageDurationTurns } from '../shared/board.ts'
 import { tokenIds } from '../shared/city.ts'
 import { defaultArcadeRules } from '../shared/protocol.ts'
-import type { Entry, Message, RoomState } from '../shared/protocol.ts'
+import type { CardGameState, CupsGameState, Entry, Message, RoomState, RoulettePayment } from '../shared/protocol.ts'
 
 export function openStore(path: string) {
   const db = new DatabaseSync(path)
@@ -10,6 +10,10 @@ export function openStore(path: string) {
     PRAGMA journal_mode = WAL;
     PRAGMA foreign_keys = ON;
     PRAGMA busy_timeout = 3000;
+    CREATE TABLE IF NOT EXISTS solo_games (
+      owner TEXT PRIMARY KEY,
+      state TEXT NOT NULL
+    );
     CREATE TABLE IF NOT EXISTS rooms (
       code TEXT PRIMARY KEY,
       state TEXT NOT NULL,
@@ -34,6 +38,9 @@ export function openStore(path: string) {
   `)
   const sessionColumns = db.prepare('PRAGMA table_info(sessions)').all() as { name: string }[]
   if (!sessionColumns.some(column => column.name === 'account_id')) db.exec('ALTER TABLE sessions ADD COLUMN account_id TEXT')
+  const getSolo = db.prepare('SELECT state FROM solo_games WHERE owner = ?')
+  const setSolo = db.prepare('INSERT INTO solo_games VALUES (?, ?) ON CONFLICT(owner) DO UPDATE SET state = excluded.state')
+  type SoloState = { game: CardGameState; cupsGame?: CupsGameState; achievements?: string[] }
   const getRoom = db.prepare('SELECT state FROM rooms WHERE code = ?')
   const setRoom = db.prepare(`INSERT INTO rooms VALUES (?, ?, ?)
     ON CONFLICT(code) DO UPDATE SET state = excluded.state, deadline = excluded.deadline`)
@@ -46,6 +53,13 @@ export function openStore(path: string) {
   const due = db.prepare('SELECT code FROM rooms WHERE deadline <= ?')
   return {
     close: () => db.close(),
+    solo(owner: string): SoloState {
+      const row = getSolo.get(owner)
+      return row ? JSON.parse(String(row.state)) as SoloState : { game: { balance: 1000 } }
+    },
+    saveSolo(owner: string, state: SoloState) {
+      setSolo.run(owner, JSON.stringify(state))
+    },
     transaction<T>(fn: () => T): T {
       db.exec('BEGIN IMMEDIATE')
       try {
@@ -70,6 +84,12 @@ export function openStore(path: string) {
         delete previous.blackjack
         if (previous.poker?.status === 'playing') wallet.balance += previous.poker.bet
         delete previous.poker
+      }
+      // Legacy roulette history stored a single payment per spin.
+      for (const spin of room.rouletteGame?.history ?? []) {
+        if (Array.isArray(spin.results)) continue
+        const { player, kind, value, stake, payout } = spin as unknown as RoulettePayment
+        spin.results = [{ player, kind, value, stake, payout }]
       }
       room.turnNumber ??= room.status === 'playing' ? 1 : 0
       room.arcadeRules ??= { ...defaultArcadeRules }
@@ -96,7 +116,7 @@ export function openStore(path: string) {
     },
     save(room: RoomState) {
       const { logs, chat, ...state } = room
-      const deadlines = [state.deadline, state.poker?.hand?.deadline, state.blackjack?.hand?.deadline, state.durak?.hand?.deadline].filter((d): d is number => d != null)
+      const deadlines = [state.deadline, state.poker?.hand?.deadline, state.blackjack?.hand?.deadline, state.durak?.hand?.deadline, state.rouletteGame?.pending?.deadline].filter((d): d is number => d != null)
       setRoom.run(state.code, JSON.stringify({ ...state, logs: [], chat: [] }), deadlines.length ? Math.min(...deadlines) : null)
       for (const entry of logs) append.run(state.code, entry.id, 'log', JSON.stringify(entry))
       for (const entry of chat) append.run(state.code, entry.id, 'chat', JSON.stringify(entry))

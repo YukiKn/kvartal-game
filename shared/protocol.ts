@@ -112,11 +112,21 @@ export type CardGameState = {
   miner?: { bet:number; mines:number[]; safe:number[]; status:'playing'|'won'|'lost'; payout:number; revision:string; hit?:number }
   cups?: CupsRoundState
 }
-export type RouletteSpin = {
-  id: number; player: string; number: number; color: RouletteColor; kind: 'number'|'color'|'parity'|'dozen'
-  value: string; stake: number; payout: number; at: number
+export type SoloView = {
+  game: CardGameView
+  cupsGame?: CupsGameState
+  unlockedAchievements?: string[]
 }
-export type RouletteGameState = { serial: number; history: RouletteSpin[] }
+export type RouletteWager = { player: string; stake: number; pick: import('../server/roulette.ts').RoulettePick }
+export type RoulettePayment = {
+  player: string; kind: 'number'|'color'|'parity'|'dozen'
+  value: string; stake: number; payout: number
+}
+export type RouletteSpin = { id: number; number: number; color: RouletteColor; at: number; results: RoulettePayment[] }
+export type RouletteGameState = {
+  serial: number; history: RouletteSpin[]
+  pending?: { deadline: number; bets: RouletteWager[] }
+}
 export type CardGameView = Omit<CardGameState, 'miner' | 'cups'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}
   cups?: CupsRoundView

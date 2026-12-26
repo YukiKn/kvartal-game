@@ -16,8 +16,10 @@ import { defaultArcadeRules, type LobbyInfo, type PublicRoom, type Result, type 
 import { displayMoneyInText } from '../shared/money.ts'
 import { applyAction, createRoom, GameError, log, playerFor, tick, withdrawPlayer } from './game.ts'
 import { applyCardAction, cardActionSchema, cardView } from './cardGames.ts'
-import { applyRouletteAction, rouletteSchema } from './roulette.ts'
+import { confirmRouletteBet, settleRoulette, rouletteSchema } from './roulette.ts'
 import { applyCupsAction, cupsSchema } from './cups.ts'
+import { cardHandAchievements, cupsRoundAchievements, minerRoundAchievements, roulettePaymentAchievements, statsAchievements, syncUserAchievements } from './achievements.ts'
+import type { AchievementId } from '../shared/achievements.ts'
 import { blackjackAction, blackjackSchema, blackjackTick, blackjackView, pokerAction, pokerSchema, pokerView, pokerTick, removePokerPlayer } from './poker.ts'
 import { durakAction, durakSchema, durakTick, durakView, finishAbandonedDurak } from './durak.ts'
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
@@ -44,7 +46,7 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
+for (const file of ['../package.json', 'index.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
   '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
@@ -208,31 +210,49 @@ function publicRoom(room: RoomState): PublicRoom {
 function publicHistory(code: string, before: number) {
   return store.history(code, 'log', before, 80).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
 }
-function recordGameStats(room:RoomState,game:GameMode,onlyPlayerId?:string,completedWon?:boolean) {
-  if(!authPool) return
-  void ensureAuthDatabase().then(async ready=>{
-    if(!ready) return
-    const eventId=randomUUID()
-    const winners=new Set(game==='board' && room.winner ? [room.winner] : [])
-    const participantsIds=game==='board'?room.players.map(player=>player.id)
-      :game==='miner'||game==='roulette'||game==='cups'?(onlyPlayerId?[onlyPlayerId]:[])
-      :room[game]?.hand?.seats.map(seat=>seat.id) ?? []
-    const participants=room.players.filter(player=>player.accountId && !player.withdrawn && participantsIds.includes(player.id))
-    for(const player of participants) {
-      const spin=game==='roulette'?room.rouletteGame?.history.find(result=>result.player===player.id):undefined
-      const won=game==='board'?winners.has(player.id):game==='miner'?room.cardGames?.[player.id]?.miner?.status==='won'
-        :game==='roulette'?completedWon??Boolean(spin && spin.payout>spin.stake)
-        :game==='cups'?completedWon??room.cardGames?.[player.id]?.cups?.status==='won'
-        :hasWonCardHand(room[game]?.hand?.seats ?? [],player.id,game)
+function recordGameStats(
+  room: Pick<RoomState, 'players' | 'winner' | 'cardGames' | 'blackjack' | 'poker' | 'durak'>,
+  game: GameMode,
+  onlyPlayerId?: string,
+  completedWon?: boolean,
+  extraAchievementsByAccount?: Map<string, AchievementId[]>,
+) {
+  if (!authPool) return
+  void ensureAuthDatabase().then(async ready => {
+    if (!ready) return
+    const eventId = randomUUID()
+    const winners = new Set(game === 'board' && room.winner ? [room.winner] : [])
+    const participantsIds = game === 'board' ? room.players.map(player => player.id)
+      : game === 'miner' || game === 'roulette' || game === 'cups' ? (onlyPlayerId ? [onlyPlayerId] : [])
+      : room[game]?.hand?.seats.map(seat => seat.id) ?? []
+    const participants = room.players.filter(player => player.accountId && !player.withdrawn && participantsIds.includes(player.id))
+    let profileUpdated = false
+    for (const player of participants) {
+      const won = game === 'board' ? winners.has(player.id)
+        : game === 'miner' ? room.cardGames?.[player.id]?.miner?.status === 'won'
+        : game === 'roulette' ? completedWon ?? false
+        : game === 'cups' ? completedWon ?? room.cardGames?.[player.id]?.cups?.status === 'won'
+        : hasWonCardHand(room[game]?.hand?.seats ?? [], player.id, game)
       await authPool!.query(`WITH inserted AS (
         INSERT INTO kvartal_auth_stat_events(event_id,user_id,game,won) VALUES($1,$2,$3,$4)
         ON CONFLICT(event_id,user_id) DO NOTHING RETURNING user_id,game,won
       ) INSERT INTO kvartal_auth_game_stats(user_id,game,played,wins)
         SELECT user_id,game,1,CASE WHEN won THEN 1 ELSE 0 END FROM inserted
         ON CONFLICT(user_id,game) DO UPDATE SET played=kvartal_auth_game_stats.played+1,
-          wins=kvartal_auth_game_stats.wins+EXCLUDED.wins`,[eventId,player.accountId,game,won])
+          wins=kvartal_auth_game_stats.wins+EXCLUDED.wins`, [eventId, player.accountId, game, won])
+      const extras = extraAchievementsByAccount?.get(player.accountId!)
+        ?? (game === 'miner' ? minerRoundAchievements(room.cardGames?.[player.id]?.miner)
+          : game === 'cups' ? cupsRoundAchievements(won)
+          : game === 'poker' || game === 'blackjack' || game === 'durak' ? cardHandAchievements(room, game, player.id)
+          : [])
+      const newlyUnlocked = await syncUserAchievements(authPool as unknown as AuthDatabase, player.accountId!, extras)
+      if (newlyUnlocked.length > 0) {
+        profileUpdated = true
+        io.to('account:' + player.accountId!).emit('achievementUnlocked', newlyUnlocked)
+      }
     }
-  }).catch(error=>console.warn('Статистика партій не збережена:',error instanceof Error?error.message:'помилка бази'))
+    if (profileUpdated) io.emit('communityChanged', 'profiles')
+  }).catch(error => console.warn('Статистика партій не збережена:', error instanceof Error ? error.message : 'помилка бази'))
 }
 function refreshSeats(state: RoomState) {
   for (const t of [state.poker,state.blackjack,state.durak]) if (t) t.waiting = t.waiting.filter(p=>(state.cardGames?.[p.id]?.balance ?? 0)>=p.buy)
@@ -426,6 +446,76 @@ io.on('connection', socket => {
       throw new GameError('Ця кімната доступна лише після входу в зареєстрований акаунт.')
     return member
   }
+  handle('solo', z.object({
+    key: z.uuid(),
+    action: z.union([cardActionSchema, cupsSchema, z.object({ type: z.enum(['load', 'refill']) }).strict()]),
+  }).strict(), ({ key, action }) => {
+    const account = socket.data.authUser as { id: string; username: string | null; role: string } | undefined
+    if (!isPlayableAccount(account, requirePlayerAccount) || (requirePlayerAccount && !account?.username))
+      throw new GameError('Увійдіть і виберіть нікнейм, щоб грати.')
+    const owner = account?.id ?? 'dev:' + key
+    const { state, game, completed, won, localUnlocked } = store.transaction(() => {
+      const saved = store.solo(owner)
+      const { game, cupsGame } = saved
+      const player = playerFor('solo', { name: account?.username ?? 'Гравець', color: 0 })
+      player.accountId = account?.id
+      const state = { host: player.id, players: [player], cardGames: { solo: game }, cupsGame, winner: null }
+      let completed: 'cups' | 'miner' | undefined
+      let won = false
+      const localSet = new Set<string>(saved.achievements ?? [])
+      const localUnlocked: string[] = []
+      switch (action.type) {
+        case 'grant': throw new GameError('Видача фішок недоступна.')
+        case 'load': break
+        case 'refill':
+          if (game.balance || game.miner?.status === 'playing' || game.cups?.status === 'playing')
+            throw new GameError('Поповнення доступне після завершення раундів із нульовим балансом.')
+          game.balance = 1000
+          break
+        case 'start':
+        case 'pick': {
+          const outcome = applyCupsAction(state, player.id, action)
+          if (outcome.type === 'pick') {
+            completed = 'cups'
+            won = outcome.won
+          }
+          break
+        }
+        default: {
+          const wasPlaying = game.miner?.status === 'playing'
+          applyCardAction(state, player.id, action)
+          const status = game.miner?.status
+          if (wasPlaying && (status === 'won' || status === 'lost')) {
+            completed = 'miner'
+            won = status === 'won'
+          }
+        }
+      }
+      if (!authPool && completed) {
+        const candidates = completed === 'miner' ? minerRoundAchievements(game.miner) : cupsRoundAchievements(won)
+        const wins = candidates.length > 0 ? statsAchievements([{ game: completed, wins: 1 }]) : []
+        for (const id of [...candidates, ...wins]) {
+          if (!localSet.has(id)) { localSet.add(id); localUnlocked.push(id) }
+        }
+      }
+      if (action.type !== 'load') {
+        store.saveSolo(owner, { game, cupsGame: state.cupsGame, achievements: [...localSet] })
+      }
+      return { state, game, completed, won, localUnlocked }
+    })
+    if (completed) {
+      const extras = new Map<string, AchievementId[]>()
+      if (account?.id) {
+        extras.set(account.id, completed === 'miner' ? minerRoundAchievements(game.miner) : cupsRoundAchievements(won))
+      }
+      recordGameStats(state, completed, 'solo', won, extras)
+    }
+    return {
+      game: cardView(game),
+      cupsGame: state.cupsGame,
+      ...(localUnlocked.length ? { unlockedAchievements: localUnlocked } : {}),
+    }
+  })
   handle('create', createSchema, async ({ listed, registeredOnly, password, mode, rules, arcadeRules, ...profile }) => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     if (!isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб створити кімнату й грати.')
@@ -558,6 +648,8 @@ io.on('connection', socket => {
       const room = requireValue(store.get(member.code), 'Кімнату не знайдено.')
       if (member.player) {
         const now = Date.now()
+        if (room.rouletteGame?.pending?.bets.some(bet => bet.player === member.player))
+          throw new GameError('Дочекайтеся результату рулетки перед виходом.')
         withdrawPlayer(room, member.player, onlinePlayers(room.code), now)
         resolveDepartures(room, now)
         store.save(room)
@@ -588,6 +680,8 @@ io.on('connection', socket => {
       applyAction(state, player, action, Date.now(), onlinePlayers(member.code))
       completed=!wasFinished && state.status==='finished'
       if (action.type === 'removeOffline') {
+        if (state.rouletteGame?.pending?.bets.some(bet => bet.player === action.id))
+          throw new GameError('Дочекайтеся результату рулетки.')
         removePokerPlayer(state,action.id)
         removePokerPlayer(state,action.id,'blackjack')
         removePokerPlayer(state,action.id,'durak')
@@ -624,16 +718,13 @@ io.on('connection', socket => {
   handle('roulette', rouletteSchema, action => {
     const member = identity()
     const player = requireValue(member.player, 'Глядачі не беруть участі у грі.')
-    let won=false
     const room = store.transaction(() => {
       const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
-      const result=applyRouletteAction(state, player, action)
-      won=result.payout>result.stake
+      confirmRouletteBet(state, player, action)
       refreshSeats(state)
       store.save(state)
       return state
     })
-    recordGameStats(room,'roulette',player,won)
     broadcast(room)
   })
   handle('cups', cupsSchema, action => {
@@ -821,29 +912,45 @@ if (await start()) {
   const timer = setInterval(() => {
     const now = Date.now()
     for (const code of store.due(now)) {
-      if (!onlinePlayers(code).size) continue
+      const online = onlinePlayers(code).size > 0
+      let spin: ReturnType<typeof settleRoulette>
       try {
-        let completedGames:GameMode[]=[]
+        let completedGames: GameMode[] = []
         const updated = store.transaction(() => {
           const state = store.get(code)
           if (!state) return undefined
-          const before={poker:state.poker?.hand?.deadline,blackjack:state.blackjack?.hand?.deadline,durak:state.durak?.hand?.deadline}
-          const wasFinished=state.status==='finished'
-          const bjChanged = blackjackTick(state,now)
-          const dChanged = durakTick(state,now)
+          spin = settleRoulette(state, now)
+          if (!online) {
+            if (!spin) return undefined
+            store.save(state)
+            return state
+          }
+          const before = { poker: state.poker?.hand?.deadline, blackjack: state.blackjack?.hand?.deadline, durak: state.durak?.hand?.deadline }
+          const wasFinished = state.status === 'finished'
+          const bjChanged = blackjackTick(state, now)
+          const dChanged = durakTick(state, now)
           const changed = pokerTick(state, now) || bjChanged || dChanged
-          const boardChanged=tick(state, now)
-          if (!boardChanged && !changed) return undefined
+          const boardChanged = tick(state, now)
+          if (!boardChanged && !changed && !spin) return undefined
           if (changed) resolveDepartures(state, now)
-          completedGames=[]
-          if(handFinished(before.poker,state.poker?.hand)) completedGames.push('poker')
-          if(handFinished(before.blackjack,state.blackjack?.hand)) completedGames.push('blackjack')
-          if(handFinished(before.durak,state.durak?.hand)) completedGames.push('durak')
-          if(!wasFinished && state.status==='finished') completedGames.push('board')
+          completedGames = []
+          if (handFinished(before.poker, state.poker?.hand)) completedGames.push('poker')
+          if (handFinished(before.blackjack, state.blackjack?.hand)) completedGames.push('blackjack')
+          if (handFinished(before.durak, state.durak?.hand)) completedGames.push('durak')
+          if (!wasFinished && state.status === 'finished') completedGames.push('board')
           store.save(state)
           return state
         })
-        if (updated) { for(const game of completedGames) recordGameStats(updated,game); broadcast(updated) }
+        if (updated) {
+          for (const pay of spin?.results ?? []) {
+            const seat = updated.players.find(item => item.id === pay.player)
+            const extras = new Map<string, AchievementId[]>()
+            if (seat?.accountId) extras.set(seat.accountId, roulettePaymentAchievements(pay))
+            recordGameStats(updated, 'roulette', pay.player, pay.payout > pay.stake, extras)
+          }
+          for (const game of completedGames) recordGameStats(updated, game)
+          if (online) broadcast(updated)
+        }
       } catch (error) {
         console.error('Таймер кімнати', code, error)
       }

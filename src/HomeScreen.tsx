@@ -4,7 +4,7 @@ import { Modal } from './Panels.tsx'
 import type { ComponentProps, ReactNode } from 'react'
 import { ArrowRight, CircleAlert, Link2, Plus, Dice5, Users } from 'lucide-react'
 import type { LobbyInfo } from '../shared/protocol.ts'
-import { countModeActivity, homeModeOrder, modeSubtitles } from '../shared/lobby.ts'
+import { countModeActivity, homeModeOrder, isSoloMode, modeSubtitles } from '../shared/lobby.ts'
 import { modes } from './Arcade.tsx'
 import type { Mode } from './Arcade.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
@@ -62,7 +62,7 @@ export function HomeScreen({
       </section>
       {joining && <div id="home-join-panel">{entryPanel}</div>}
       {creating && <Modal title="Оберіть гру для кімнати" close={() => setCreating(false)}>
-        <div className="create-list">{homeModeOrder.map(id => <button key={id} type="button" onClick={() => onOpenMode(id,'create')}>
+        <div className="create-list">{homeModeOrder.filter(id => !isSoloMode(id)).map(id => <button key={id} type="button" onClick={() => onOpenMode(id,'create')}>
           <img alt="" width="42" height="42" src={`/club/${id}.webp`}/>{modes[id][0]}<ArrowRight size={18}/>
         </button>)}</div>
       </Modal>}
@@ -70,7 +70,7 @@ export function HomeScreen({
         <h2 id="games-title"><Dice5 size={22}/>Ігри</h2>
         <div className="home-mode-grid">
           {homeModeOrder.map((id, index) => {
-            const count = activity[id].lobbies
+            const count = isSoloMode(id) ? 0 : activity[id].lobbies
             return <button key={id} type="button" className="home-mode-card" data-mode={id}
               style={{ '--card-index': index } as CSSProperties}
               onClick={() => onOpenMode(id)} title={modeSubtitles[id].subtitle}>

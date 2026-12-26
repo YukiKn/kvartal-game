@@ -25,9 +25,10 @@ import { useFieldScreen } from './useFieldScreen.ts'
 import { Invite } from './Invite.tsx'
 import { HomeScreen } from './HomeScreen.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
-import { buildEntrySearch, parseEntryRoute, primaryLobbyMode } from '../shared/lobby.ts'
+import { buildEntrySearch, isSoloMode, primaryLobbyMode, parseEntryRoute } from '../shared/lobby.ts'
 import type { EntryView } from '../shared/lobby.ts'
-import { Arcade, ArcadeRules, ArcadeRuleFields, ModeTabs, Preview, modes } from './Arcade.tsx'
+import { achievementById, isAchievementId, type AchievementId } from '../shared/achievements.ts'
+import { Arcade, ArcadeRules, ArcadeRuleFields, ModeTabs, Preview, SoloArcade, modes } from './Arcade.tsx'
 import type { Mode, CardAct } from './Arcade.tsx'
 import { AuthDialog } from './AuthDialog.tsx'
 import type { AuthUser, AuthSection } from './AuthDialog.tsx'
@@ -193,7 +194,15 @@ export default function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const seenNotificationIds = useRef<Set<string> | null>(null)
   const [notificationToast,setNotificationToast]=useState('')
+  const [achievementToast,setAchievementToast]=useState<AchievementId[]>([])
   const [directToast,setDirectToast]=useState(false)
+  function notifyAchievements(ids?: string[]) {
+    const valid = (ids ?? []).filter(isAchievementId)
+    if (valid.length > 0) setAchievementToast(valid)
+  }
+  useEffect(() => {
+    return connection.watchAchievements(ids => notifyAchievements(ids))
+  }, [connection.watchAchievements])
   const [unread,setUnread]=useState(0)
   useEffect(()=>{
     if(!authUser?.username){setUnread(0);setDirectToast(false);return}
@@ -388,8 +397,10 @@ export default function App() {
     setGameMode(target)
     setEntryView('mode')
     browseRooms()
-    if (nextEntryMode === 'create') beginCreation()
-    else if (nextEntryMode === 'join') setMode('join')
+    if (!isSoloMode(target)) {
+      if (nextEntryMode === 'create') beginCreation()
+      else if (nextEntryMode === 'join') setMode('join')
+    }
     pushEntryUrl('mode', target)
   }
   function backToModeLobbies() {
@@ -482,6 +493,11 @@ export default function App() {
     const timeout=setTimeout(()=>setNotificationToast(''),6500)
     return()=>clearTimeout(timeout)
   },[notificationToast])
+  useEffect(()=>{
+    if(!achievementToast.length)return
+    const timeout=setTimeout(()=>setAchievementToast([]),6500)
+    return()=>clearTimeout(timeout)
+  },[achievementToast])
   useEffect(()=>{
     if(!directToast)return
     const timeout=setTimeout(()=>setDirectToast(false),8000)
@@ -666,7 +682,8 @@ export default function App() {
     </form>
   const resumeLink = previousRoom && mode !== 'browse' ? <button type="button" className="text-button resume-link" disabled={inactive || restoring}
     onClick={() => void resumeLobby(previousRoom, gameMode)}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button> : undefined
-  const playerRange = mode === 'create' && gameMode === 'durak' && arcadeDraft.durakDeck === 24 ? '2–4' : gameMode === 'miner' || gameMode === 'roulette' || gameMode === 'cups' ? '1–6' : '2–6'
+  const soloMode = !room && entryView === 'mode' && mode === 'browse' && isSoloMode(gameMode) ? gameMode : undefined
+  const playerRange = mode === 'create' && gameMode === 'durak' && arcadeDraft.durakDeck === 24 ? '2–4' : gameMode === 'roulette' ? '1–6' : '2–6'
   const entryPanel = entryView === 'home' && mode === 'join' ? <section className="panel entry-panel">
     <button type="button" className="icon-button close-join" aria-label="Закрити" onClick={browseRooms}><X size={20}/></button>
     <div className="entry-title">
@@ -758,12 +775,24 @@ export default function App() {
       </div>
     </div></header>
 
-    <main data-game={gameMode} id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'}${!room && entryView === 'home' ? ' home-workspace' : ''} ${(room || entryView === 'mode') && gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
+    <main data-game={gameMode} id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room || soloMode ? 'play-workspace' : 'entry-workspace'}${!room && entryView === 'home' ? ' home-workspace' : ''} ${(room || entryView === 'mode') && gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
         <span>Сайт відкрився, але гра не підключилась. Перевірте, чи сервер запущений, і оновіть сторінку.</span></div>}
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
       {!sideReminders && reminders}
-      {!room && entryView === 'home' ? <HomeScreen lobbies={connection.lobbies} gameMode={gameMode} entryMode={mode} canPlay={canPlay} needsNickname={authUser?.role === 'user' && !canPlay}
+      {soloMode ? (canPlay ? <SoloArcade key={authUser?.id ?? 'solo'} mode={soloMode} connected={connected} rpc={rpc}
+        onSelectMode={next => openMode(next)} onHelp={() => show('help')} onUnlock={notifyAchievements}/> :
+        <section className="solo-auth-gate">
+          <div className="panel solo-auth-card">
+            <h1 tabIndex={-1} ref={entryHeading}>{modes[soloMode][0]} · Соло</h1>
+            <p>{authUser?.role === 'user' ? 'Оберіть нікнейм у профілі, щоб почати соло-гру та відкривати досягнення.' : 'Увійдіть або зареєструйтеся, щоб грати без лобі та зберігати досягнення у профілі.'}</p>
+            <div className="room-choices">
+              <button type="button" className="button primary" onClick={() => openAuth()}><LogIn size={17}/>{authUser?.role === 'user' ? 'До профілю' : 'Увійти в гру'}</button>
+              <button type="button" className="button secondary" onClick={() => show('help')}><CircleHelp size={17}/>Правила</button>
+            </div>
+          </div>
+          <Preview mode={soloMode} help={() => show('help')}/>
+        </section>) : !room && entryView === 'home' ? <HomeScreen lobbies={connection.lobbies} gameMode={gameMode} entryMode={mode} canPlay={canPlay} needsNickname={authUser?.role === 'user' && !canPlay}
         disabled={inactive || restoring} error={!panel && !cell ? error : ''} entryPanel={entryPanel}
         chat={authUser?.username ? <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/> : undefined}
         onOpenMode={openMode} onToggleJoinCode={toggleJoinCode} onOpenAuth={() => openAuth()}
@@ -932,6 +961,14 @@ export default function App() {
     {notificationToast && <div className="notification-toast" role="status"><button type="button" onClick={showNotifications}>
       <Bell size={18}/><span>{notificationToast}<small>Натисніть, щоб переглянути</small></span>
     </button><button type="button" aria-label="Закрити сповіщення" onClick={()=>setNotificationToast('')}><X size={16}/></button></div>}
+    {achievementToast.length > 0 && <div className="achievement-toast" role="status"><button type="button" onClick={() => { setAchievementToast([]); openAuth('profile') }}>
+      <Trophy size={20} aria-hidden="true"/>
+      <span>{achievementToast.length === 1
+        ? `Досягнення: ${achievementById[achievementToast[0]]?.title ?? achievementToast[0]}`
+        : `Відкрито досягнень: ${achievementToast.length}`}
+        <small>Натисніть, щоб переглянути в профілі</small>
+      </span>
+    </button><button type="button" aria-label="Закрити сповіщення про досягнення" onClick={() => setAchievementToast([])}><X size={16}/></button></div>}
     {directToast&&unread>0&&authUser?.username&&<div className="notification-toast direct-toast" role="status"><button type="button" onClick={()=>{setDirectToast(false);openAuth('direct')}}>
       <MessageCircle size={18}/><span>Нове особисте повідомлення<small>Натисніть, щоб відкрити діалоги</small></span>
     </button><button type="button" aria-label="Закрити сповіщення про повідомлення" onClick={()=>setDirectToast(false)}><X size={16}/></button></div>}

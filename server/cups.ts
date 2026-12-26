@@ -36,7 +36,7 @@ export function cupsRoundView(round?: import('../shared/cups.ts').CupsRoundState
   return { ...round }
 }
 
-export function applyCupsAction(room: RoomState, playerId: string, action: CupsAction, options?: { coinCup?: CupIndex; swaps?: CupSwap[]; now?: number }) {
+export function applyCupsAction(room: Pick<RoomState, 'players' | 'cardGames' | 'cupsGame'>, playerId: string, action: CupsAction, options?: { coinCup?: CupIndex; swaps?: CupSwap[]; now?: number }) {
   const player = room.players.find(item => item.id === playerId && !item.withdrawn)
   requireGame(player, 'Гравець недоступний.')
   room.cardGames ??= {}

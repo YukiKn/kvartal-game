@@ -143,5 +143,9 @@ export function useConnection() {
       socket.off('connect',reconnect)
     }
   },[socket])
-  return { watchCommunity, connected, delayed, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit, refreshAuth }
+  const watchAchievements = useCallback((notify: (ids: string[]) => void) => {
+    socket.on('achievementUnlocked', notify)
+    return () => { socket.off('achievementUnlocked', notify) }
+  }, [socket])
+  return { watchCommunity, watchAchievements, connected, delayed, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit, refreshAuth }
 }

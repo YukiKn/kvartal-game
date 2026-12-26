@@ -18,8 +18,8 @@
 .account-trigger > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .account-trigger.is-admin { color: #ffe1a0; border-color: #927546; }
 .auth-dialog {
-  width: min(620px, calc(100vw - 28px));
-  max-width: 620px;
+  width: min(680px, calc(100vw - 24px));
+  max-width: 680px;
   max-height: calc(100dvh - 28px);
   padding: 0;
   overflow: auto;

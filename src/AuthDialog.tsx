@@ -3,7 +3,8 @@ import brandSheet from './map-brands.svg'
 import type { FirebaseOptions } from 'firebase/app'
 import type { FormEvent } from 'react'
 import { request, describeAuthError } from './authRequest.ts'
-import { Community, Mailbox, MyCard, type Watch } from './Community.tsx'
+import { AchievementsSection, Community, Mailbox, MyCard, StatsSection, type Watch } from './Community.tsx'
+import type { UnlockedAchievement } from '../shared/achievements.ts'
 import { Eye, EyeOff, Mail, Users, MessageCircle, Bell, Check, CircleAlert, LogIn, LogOut, ShieldCheck, UserRound, X, UserPlus, UserCheck, Send, Trash2 } from 'lucide-react'
 import { modeLabels } from '../shared/protocol.ts'
 
@@ -14,7 +15,14 @@ type Props = { initialMode?: 'login'|'register'; unread?:number; watch?:Watch; o
   initialPlayerId?:string; roomCode?: string; game?: string; registeredOnly?:boolean; onInvite?: (invite: {code:string;game:string;inviteId:string}) => void }
 type AuthConfig = { google?: FirebaseOptions; registrationEnabled: boolean; adminEnabled: boolean }
 type AdminOverview = { users: number; verified: number }
-type SocialData = {stats:{game:string;played:number;wins:number}[]; friends:{id:string;username:string;online?:boolean}[]; incoming:{id:string;username:string}[]; outgoing:{id:string;username:string}[]; invites:{id:string;code:string;game:string;inviter:string}[]}
+type SocialData = {
+  stats: { game: string; played: number; wins: number }[]
+  achievements?: UnlockedAchievement[]
+  friends: { id: string; username: string; online?: boolean }[]
+  incoming: { id: string; username: string }[]
+  outgoing: { id: string; username: string }[]
+  invites: { id: string; code: string; game: string; inviter: string }[]
+}
 
 export function AuthDialog({ initialMode='login', unread=0, watch, open, user, onClose, onUser, initialSection='profile', initialPlayerId, roomCode, game='board', registeredOnly=false, onInvite }: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -271,12 +279,8 @@ export function AuthDialog({ initialMode='login', unread=0, watch, open, user, o
             {!user.username && <small>Оберіть нікнейм, щоб грати в кімнатах лише для зареєстрованих.</small>}
             {user.usernameChangeAvailable!==false && <button className="auth-submit secondary" disabled={busy || !username.trim() || username.trim()===user.username}><Check size={16}/>{user.username?'Змінити нікнейм':'Зберегти нікнейм'}</button>}
           </form>
-          <div className="auth-stat-grid"><h3>Статистика</h3>
-            {social?.stats.length ? <div className="auth-stat-total"><strong>{social.stats.reduce((sum,item)=>sum+Number(item.played),0)}</strong><span>партій</span>
-              <small>{social.stats.reduce((sum,item)=>sum+Number(item.wins),0)} перемог · {social.stats.reduce((sum,item)=>sum+Number(item.played),0)
-                ? Math.round(social.stats.reduce((sum,item)=>sum+Number(item.wins),0)/social.stats.reduce((sum,item)=>sum+Number(item.played),0)*100) : 0}% перемог</small></div> : null}
-            {social?.stats.length ? social.stats.map(item=><div key={item.game}><strong>{item.played}</strong><span>{modeLabels[item.game as keyof typeof modeLabels] ?? item.game}</span><small>Зіграно · Перемог {item.wins}</small></div>) : <p>Партії з акаунтом з’являться тут.</p>}
-          </div>
+          <StatsSection stats={social?.stats ?? []} />
+          <AchievementsSection unlocked={social?.achievements ?? []} />
           <section className="auth-social"><header><h3>Друзі</h3><span>{social?.friends.length ?? 0}</span>{roomCode && <button className="button secondary" type="button" disabled={busy || !social?.friends.length} onClick={()=>void sendInvites()}><Send size={15}/> Запросити до гри</button>}</header>
             <form className="auth-friend-add" onSubmit={event=>void addFriend(event)}><input value={friendName} onChange={event=>setFriendName(event.target.value)} minLength={3} maxLength={20} required placeholder="Нікнейм гравця" aria-label="Нікнейм гравця"/><button className="button secondary" disabled={busy}><UserPlus size={16}/> Додати</button></form>
             {social?.friends.map(item=><div className="auth-social-row" key={item.id}><span className="presence" data-online={item.online} title={item.online?'Онлайн':'Не в мережі'}>@{item.username}</span><button type="button" onClick={()=>write(item.id)} aria-label={'Написати '+item.username}><Mail size={15}/></button><button type="button" onClick={()=>void removeFriend(item.id)} aria-label={'Видалити '+item.username}><Trash2 size={15}/></button></div>)}

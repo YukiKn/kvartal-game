@@ -1,8 +1,8 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { CircleDot, HandCoins, Sparkles, Wallet } from 'lucide-react'
 import { rouletteColor, rouletteNames, wheelOrder, type RouletteColor } from '../shared/city.ts'
-import type { PublicRoom, RouletteSpin } from '../shared/protocol.ts'
+import type { PublicRoom, RoulettePayment } from '../shared/protocol.ts'
 import type { RouletteAction, RoulettePick } from '../server/roulette.ts'
 
 const MAX_BET = 100_000
@@ -80,7 +80,7 @@ function pickSummary(pick: RoulettePick) {
   return pick.value === 1 ? '1-а дюжина (1–12)' : pick.value === 2 ? '2-а дюжина (13–24)' : '3-я дюжина (25–36)'
 }
 
-function spinPickLabel(spin: RouletteSpin) {
+function spinPickLabel(spin: RoulettePayment) {
   if (spin.kind === 'number') return spin.value === '0' ? 'зелений 0' : `число ${spin.value}`
   if (spin.kind === 'dozen') return `${spin.value}-а дюжина`
   if (spin.kind === 'color') {
@@ -384,6 +384,7 @@ export function RouletteTable({
   grant,
   pending,
   error,
+  offset = 0,
   send,
 }: {
   room: PublicRoom
@@ -393,25 +394,48 @@ export function RouletteTable({
   grant: () => void
   pending: boolean
   error: string
+  offset?: number
   send: (action: RouletteAction) => Promise<boolean>
 }) {
   const [pick, setPick] = useState<RoulettePick>({ kind: 'color', value: 'red' })
   const [bet, setBet] = useState(() => String(Math.min(balance || 25, 25)))
   const stage = useRef<HTMLDivElement>(null)
   const history = room.rouletteGame?.history ?? []
+  const pendingRound = room.rouletteGame?.pending
   const latest = history[0]
   const [revealedSerial, setRevealedSerial] = useState(latest?.id)
   // Hide the new result on the very first render, before starting the wheel.
   const spinning = latest !== undefined && latest.id !== revealedSerial
   const shownHistory = spinning ? history.slice(1) : history
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    if (!pendingRound) return
+    setNow(Date.now())
+    const timer = window.setInterval(() => setNow(Date.now()), 200)
+    return () => window.clearInterval(timer)
+  }, [pendingRound?.deadline])
+  const remainingMs = pendingRound ? Math.max(0, pendingRound.deadline - now - offset) : 0
+  const seconds = Math.max(0, Math.ceil(remainingMs / 1000))
+  const progressPct = pendingRound ? Math.max(0, Math.min(100, (remainingMs / 10_000) * 100)) : 0
+  const myPendingBet = pendingRound?.bets.find(item => item.player === you)
+  const roundSerial = (room.rouletteGame?.serial ?? 0) + 1
 
   const shownLatest = shownHistory[0]
-  const winnerName = shownLatest ? room.players.find(p => p.id === shownLatest.player)?.name ?? 'Гравець' : '—'
+  const latestResults = shownLatest?.results ?? []
+  const myLatest = you ? latestResults.find(item => item.player === you) : undefined
+  const bestLatest = myLatest ?? [...latestResults].sort((a, b) => b.payout - a.payout)[0]
+  const totalPayout = latestResults.reduce((sum, item) => sum + item.payout, 0)
+  const winnerName = bestLatest ? room.players.find(p => p.id === bestLatest.player)?.name ?? 'Гравець' : '—'
+  const isWinBanner = Boolean(shownLatest && (myLatest ? myLatest.payout > 0 : totalPayout > 0))
+  const historyRows = shownHistory.slice(0, 8).flatMap(spin =>
+    spin.results.map((pay, idx) => ({ spin, pay, key: `${spin.id}-${pay.player}-${idx}` })),
+  )
 
   const maxBet = Math.min(MAX_BET, balance)
   const parsedBet = Number(bet)
   const validBet = bet.trim() !== '' && Number.isSafeInteger(parsedBet) && parsedBet >= 1 && parsedBet <= maxBet
-  const canSpin = Boolean(you && balance > 0 && !pending && !spinning && validBet)
+  const locked = Boolean(pending || spinning || myPendingBet)
+  const canConfirm = Boolean(you && balance > 0 && !locked && validBet && (!pendingRound || remainingMs > 0))
   const factor = payoutMultiplier(pick)
   const potentialPayout = validBet ? parsedBet * factor : 0
 
@@ -442,7 +466,7 @@ export function RouletteTable({
             <div
               className={
                 'casino-result' +
-                (spinning ? ' is-spinning' : shownLatest && shownLatest.payout > 0 ? ' is-win' : '')
+                (spinning ? ' is-spinning' : pendingRound ? ' is-countdown' : isWinBanner ? ' is-win' : '')
               }
               aria-live="polite"
             >
@@ -454,15 +478,28 @@ export function RouletteTable({
                     <small>Результат з’явиться після зупинки кульки.</small>
                   </div>
                 </>
+              ) : pendingRound ? (
+                <>
+                  <span className="roulette-result-number quiet" aria-hidden="true">{seconds} с</span>
+                  <div className="casino-countdown-body">
+                    <b>{myPendingBet ? 'Ставку прийнято · очікуємо оберт' : `Ставки відкрито · ${seconds} с`}</b>
+                    <small>Підтверджено ставок: {pendingRound.bets.length}. Колесо запуститься автоматично.</small>
+                    <span className="casino-countdown-bar" aria-hidden="true"><i style={{ width: `${progressPct}%` }} /></span>
+                  </div>
+                </>
               ) : shownLatest ? (
                 <>
                   <span key={shownLatest.id} className={'roulette-result-number result-' + shownLatest.color}>{shownLatest.number}</span>
                   <div>
                     <b>{winnerName} · {rouletteNames[shownLatest.color]}</b>
-                    <small>Ставка на {spinPickLabel(shownLatest)} · {fmt(shownLatest.stake)}</small>
-                    <strong className={shownLatest.payout > 0 ? 'is-paid' : ''}>
-                      {shownLatest.payout > 0 ? (
-                        <><Sparkles size={13} aria-hidden="true" /> Виплата {fmt(shownLatest.payout)}</>
+                    <small>
+                      {bestLatest
+                        ? `Ставка на ${spinPickLabel(bestLatest)} · ${fmt(bestLatest.stake)}`
+                        : `Учасників у раунді: ${latestResults.length}`}
+                    </small>
+                    <strong className={isWinBanner ? 'is-paid' : ''}>
+                      {isWinBanner ? (
+                        <><Sparkles size={13} aria-hidden="true" /> Виплата {fmt(myLatest ? myLatest.payout : totalPayout)}</>
                       ) : (
                         'Цього разу без виграшу'
                       )}
@@ -474,29 +511,41 @@ export function RouletteTable({
                   <span className="roulette-result-number result-green">0</span>
                   <div>
                     <b>Колесо готове</b>
-                    <small>Оберіть число, зелений 0, колір, парність або дюжину</small>
+                    <small>Оберіть ставку та підтвердьте — відлік 10 с почнеться автоматично</small>
                     <strong>Зелений 0 виплачує ×36 разом зі ставкою</strong>
                   </div>
                 </>
               )}
             </div>
+
+            {!spinning && pendingRound && pendingRound.bets.length > 0 && (
+              <ul className="casino-pending-bets" aria-label="Підтверджені ставки раунду">
+                {pendingRound.bets.map(item => (
+                  <li key={item.player} className={item.player === you ? 'is-mine' : undefined}>
+                    <b>{room.players.find(p => p.id === item.player)?.name ?? 'Гравець'}{item.player === you ? ' (ви)' : ''}</b>
+                    <span>{pickSummary(item.pick)}</span>
+                    <strong>{fmt(item.stake)}</strong>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
 
           <form
             className="casino-bet-panel"
             onSubmit={event => {
               event.preventDefault()
-              if (!canSpin) return
-              // On phones the spin button sits below the wheel. Follow only our own bet.
+              if (!canConfirm) return
+              // On phones the confirm button sits below the wheel. Follow only our own bet.
               if (stage.current && stage.current.getBoundingClientRect().top < 0) {
                 stage.current.scrollIntoView({
                   block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
                 })
               }
-              void send({ type: 'spin', bet: parsedBet, pick })
+              void send({ type: 'confirm', round: roundSerial, bet: parsedBet, pick })
             }}
           >
-            <div className="casino-cloth" role="group" aria-label="Ігрове поле рулетки">
+            <div className="casino-cloth" role="group" aria-label="Ігрове поле рулетки" inert={locked}>
               <div className="casino-numbers-grid">
                 <button
                   type="button"
@@ -634,7 +683,7 @@ export function RouletteTable({
                   type="button"
                   className="casino-chip-btn"
                   aria-pressed={validBet && parsedBet === value}
-                  disabled={!you || !balance || pending || spinning || value > maxBet}
+                  disabled={!you || !balance || locked || value > maxBet}
                   onClick={() => setBet(String(value))}
                 >
                   {value}
@@ -643,7 +692,7 @@ export function RouletteTable({
               <button
                 type="button"
                 className="casino-chip-btn"
-                disabled={!you || !balance || pending || spinning || maxBet < 1}
+                disabled={!you || !balance || locked || maxBet < 1}
                 onClick={() => adjustBet((validBet ? parsedBet : 2) / 2)}
               >
                 ½
@@ -651,7 +700,7 @@ export function RouletteTable({
               <button
                 type="button"
                 className="casino-chip-btn"
-                disabled={!you || !balance || pending || spinning || maxBet < 1}
+                disabled={!you || !balance || locked || maxBet < 1}
                 onClick={() => adjustBet((validBet ? parsedBet : 1) * 2)}
               >
                 ×2
@@ -660,7 +709,7 @@ export function RouletteTable({
                 type="button"
                 className="casino-chip-btn"
                 aria-pressed={validBet && maxBet > 0 && parsedBet === maxBet}
-                disabled={!you || !balance || pending || spinning || maxBet < 1}
+                disabled={!you || !balance || locked || maxBet < 1}
                 onClick={() => setBet(String(maxBet))}
               >
                 Макс.
@@ -680,12 +729,12 @@ export function RouletteTable({
                   value={bet}
                   onChange={event => setBet(event.target.value)}
                   required
-                  disabled={!you || !balance || pending || spinning}
+                  disabled={!you || !balance || locked}
                 />
               </label>
-              <button type="submit" className="button primary casino-spin-btn" disabled={!canSpin}>
+              <button type="submit" className="button primary casino-spin-btn" disabled={!canConfirm}>
                 <CircleDot size={17} className={spinning ? 'casino-spin-icon' : undefined} />
-                {spinning ? 'Колесо крутиться…' : 'Крутити колесо'}
+                {spinning ? 'Колесо крутиться…' : myPendingBet ? 'Ставку підтверджено' : pendingRound ? `Підтвердити · ${seconds} с` : 'Підтвердити ставку'}
               </button>
             </div>
 
@@ -702,7 +751,7 @@ export function RouletteTable({
               </div>
             ) : (
               <p className="casino-note">
-                Ставка списується одразу. Виплата враховує ставку: число або зелений 0 — ×36, дюжина — ×3, колір або парність — ×2.
+                Одна ставка на раунд. Після першого підтвердження колесо автоматично крутиться через 10 секунд. Виплата враховує ставку: 0 або число — ×36, дюжина — ×3, колір/парність — ×2.
               </p>
             )}
             {error && <div className="inline-error" role="alert">{error}</div>}
@@ -726,17 +775,17 @@ export function RouletteTable({
               </div>
             )}
           </div>
-          {shownHistory.length > 0 ? (
+          {historyRows.length > 0 ? (
             <ol>
-              {shownHistory.slice(0, 8).map(spin => (
-                <li key={spin.id}>
+              {historyRows.map(({ spin, pay, key }) => (
+                <li key={key}>
                   <span className={'roulette-result-number result-' + spin.color}>{spin.number}</span>
                   <div>
-                    <b>{room.players.find(player => player.id === spin.player)?.name ?? 'Гравець'}</b>
-                    <small>{spinPickLabel(spin)} · ставка {fmt(spin.stake)}</small>
+                    <b>{room.players.find(player => player.id === pay.player)?.name ?? 'Гравець'}</b>
+                    <small>{spinPickLabel(pay)} · ставка {fmt(pay.stake)}</small>
                   </div>
-                  <strong className={spin.payout > 0 ? 'paid' : ''}>
-                    {spin.payout > 0 ? '+' + fmt(spin.payout) : '−' + fmt(spin.stake)}
+                  <strong className={pay.payout > 0 ? 'paid' : ''}>
+                    {pay.payout > 0 ? '+' + fmt(pay.payout) : '−' + fmt(pay.stake)}
                   </strong>
                 </li>
               ))}

@@ -2,6 +2,7 @@ import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'no
 import express, { type Request, type Response } from 'express'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { communityRouter, communitySchema } from './community.ts'
+import { listUserAchievements } from './achievements.ts'
 import { z } from 'zod'
 
 const sessionHours = 24 * 30
@@ -500,7 +501,7 @@ export function createAuthRouter(options: AuthOptions) {
     const user = await signedIn(request)
     if (!user) { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
     try {
-      const [stats, friends, incoming, outgoing, invites] = await Promise.all([
+      const [stats, friends, incoming, outgoing, invites, achievements] = await Promise.all([
         db.query('SELECT game,played,wins FROM kvartal_auth_game_stats WHERE user_id=$1 ORDER BY game', [user.id]),
         db.query(`SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u
           ON u.id=CASE WHEN f.user_id=$1 THEN f.friend_id ELSE f.user_id END
@@ -512,9 +513,10 @@ export function createAuthRouter(options: AuthOptions) {
         db.query(`SELECT i.id,i.room_code AS code,i.game,u.username AS inviter FROM kvartal_auth_invites i
           JOIN kvartal_auth_users u ON u.id=i.inviter_id WHERE i.invitee_id=$1 AND i.expires_at>NOW()
           AND i.joined_at IS NULL ORDER BY i.created_at DESC`, [user.id]),
+        listUserAchievements(db, user.id),
       ])
       const online=new Set(options.onlineIds?.())
-      response.set('Cache-Control','no-store').json({ user, stats: stats.rows, friends: friends.rows.map(friend=>({...friend,online:online.has(friend.id)})), incoming: incoming.rows,
+      response.set('Cache-Control','no-store').json({ user, stats: stats.rows, achievements, friends: friends.rows.map(friend=>({...friend,online:online.has(friend.id)})), incoming: incoming.rows,
         outgoing: outgoing.rows, invites: invites.rows })
     } catch (error) {
       console.warn('Не вдалося завантажити соціальний профіль:', error instanceof Error ? error.message : 'помилка бази')

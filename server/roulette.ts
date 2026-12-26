@@ -5,13 +5,19 @@ import type { RouletteSpin, RoomState } from '../shared/protocol.ts'
 import { GameError } from './game.ts'
 
 const amount = z.number().int().min(1).max(100_000)
+export const BETTING_MS = 10_000
 export const roulettePickSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('number'), value: z.number().int().min(0).max(36) }).strict(),
   z.object({ kind: z.literal('color'), value: z.enum(rouletteColors) }).strict(),
   z.object({ kind: z.literal('parity'), value: z.enum(['even', 'odd']) }).strict(),
   z.object({ kind: z.literal('dozen'), value: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).strict(),
 ])
-export const rouletteSchema = z.object({ type: z.literal('spin'), bet: amount, pick: roulettePickSchema }).strict()
+export const rouletteSchema = z.object({
+  type: z.literal('confirm'),
+  round: z.number().int().positive(),
+  bet: amount,
+  pick: roulettePickSchema,
+}).strict()
 export type RouletteAction = z.infer<typeof rouletteSchema>
 export type RoulettePick = z.infer<typeof roulettePickSchema>
 function requireGame(ok: unknown, message: string): asserts ok {
@@ -27,23 +33,36 @@ export function roulettePayout(number: number, pick: RoulettePick, stake: number
   return Math.ceil(number / 12) === pick.value ? stake * 3 : 0
 }
 
-export function applyRouletteAction(room: RoomState, playerId: string, action: RouletteAction, resultNumber = randomInt(37), now = Date.now()) {
-  const player = room.players.find(item => item.id === playerId && !item.withdrawn)
-  requireGame(player, 'Гравець недоступний.')
-  requireGame(Number.isInteger(resultNumber) && resultNumber >= 0 && resultNumber <= 36, 'Некоректний результат рулетки.')
-  const game = room.cardGames?.[playerId] ?? { balance: 0 }
-  requireGame(game.balance >= action.bet, 'Недостатньо ігрової валюти. Попросіть організатора поповнити баланс.')
-  const payout = roulettePayout(resultNumber, action.pick, action.bet)
-  const nextBalance=game.balance-action.bet+payout
-  requireGame(nextBalance <= 1_000_000_000, 'Перевищено ліміт балансу.')
-  room.cardGames ??= {}
-  room.cardGames[playerId]={...game,balance:nextBalance}
-  const roulette = room.rouletteGame ??= { serial: 0, history: [] }
-  roulette.serial += 1
-  const result: RouletteSpin = {
-    id: roulette.serial, player: playerId, number: resultNumber, color: rouletteColor(resultNumber),
-    kind: action.pick.kind, value: String(action.pick.value), stake: action.bet, payout, at: now,
-  }
-  roulette.history = [result, ...roulette.history].slice(0, 16)
-  return result
+export function confirmRouletteBet(room: RoomState, playerId: string, action: RouletteAction, now = Date.now()) {
+  requireGame(room.players.some(item => item.id === playerId && !item.withdrawn), 'Гравець недоступний.')
+  const wheel = room.rouletteGame ??= { serial: 0, history: [] }
+  requireGame(action.round === wheel.serial + 1 && (!wheel.pending || now < wheel.pending.deadline), 'Прийом ставок завершено.')
+  requireGame(!wheel.pending?.bets.some(bet => bet.player === playerId), 'Ви вже підтвердили ставку.')
+  const game = room.cardGames?.[playerId]
+  requireGame(game && game.balance >= action.bet, 'Недостатньо фішок для ставки. Попросіть організатора поповнити баланс.')
+  const maxFactor = action.pick.kind === 'number' || (action.pick.kind === 'color' && action.pick.value === 'green')
+    ? 36
+    : action.pick.kind === 'dozen' ? 3 : 2
+  const maxPayout = action.bet * maxFactor
+  requireGame(game.balance - action.bet + maxPayout <= 1_000_000_000, 'Перевищено ліміт балансу.')
+  game.balance -= action.bet
+  const pending = wheel.pending ??= { deadline: now + BETTING_MS, bets: [] }
+  pending.bets.push({ player: playerId, stake: action.bet, pick: action.pick })
+}
+
+export function settleRoulette(room: RoomState, now: number, draw = () => randomInt(37)): RouletteSpin | undefined {
+  const wheel = room.rouletteGame
+  if (!wheel?.pending || now < wheel.pending.deadline) return undefined
+  const number = draw()
+  requireGame(Number.isInteger(number) && number >= 0 && number <= 36, 'Некоректний результат рулетки.')
+  const results = wheel.pending.bets.map(({ player, stake, pick }) => {
+    const payout = roulettePayout(number, pick, stake)
+    const wallet = room.cardGames?.[player]
+    if (wallet) wallet.balance = Math.min(1_000_000_000, wallet.balance + payout)
+    return { player, stake, kind: pick.kind, value: String(pick.value), payout }
+  })
+  const spin: RouletteSpin = { id: ++wheel.serial, number, color: rouletteColor(number), at: now, results }
+  delete wheel.pending
+  wheel.history = [spin, ...wheel.history].slice(0, 16)
+  return spin
 }

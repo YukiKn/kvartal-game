@@ -13,14 +13,18 @@ export const homeModeOrder = [
   'cups',
 ] as const satisfies readonly GameMode[]
 
+export function isSoloMode(mode: GameMode): mode is 'miner' | 'cups' {
+  return mode === 'miner' || mode === 'cups'
+}
+
 export const modeSubtitles: Record<GameMode, { subtitle: string; playersLabel: string }> = {
   board: { subtitle: 'Міське поле, компанії та аукціони', playersLabel: '2–6 гравців' },
   durak: { subtitle: 'Підкидний, перевідний і шулери', playersLabel: '2–6 гравців' },
   poker: { subtitle: 'Техаський холдем на фішки', playersLabel: '2–6 гравців' },
   blackjack: { subtitle: 'Зберіть до 21 очка проти столу', playersLabel: '2–6 гравців' },
-  miner: { subtitle: 'Поле 5×5 і зростаючий множник', playersLabel: '1–6 гравців' },
+  miner: { subtitle: 'Поле 5×5 і зростаючий множник', playersLabel: 'Соло' },
   roulette: { subtitle: 'Європейське колесо й зелений 0', playersLabel: '1–6 гравців' },
-  cups: { subtitle: 'Три стаканчики й золота монетка', playersLabel: '1–6 гравців' },
+  cups: { subtitle: 'Три стаканчики й золота монетка', playersLabel: 'Соло' },
 }
 
 export type LobbyPlayerInfo = {

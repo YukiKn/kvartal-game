@@ -1,8 +1,19 @@
-export const avatars = ['tram','spade','dice','gem','crown','cat','rocket','star'] as const
-export const tones = ['pine','ocean','brick','honey','slate','berry'] as const
+export const iconAvatars = ['tram','spade','dice','gem','crown','cat','rocket','star'] as const
+export const portraitAvatars = [
+  'portrait-fox', 'portrait-lion', 'portrait-joker', 'portrait-queen',
+  'portrait-cybercat', 'portrait-magnate', 'portrait-owl', 'portrait-dragon',
+  'portrait-astronaut', 'portrait-samurai', 'portrait-detective', 'portrait-phantom',
+] as const
+export const avatars = [...iconAvatars, ...portraitAvatars] as const
+export type AvatarId = typeof avatars[number]
+export type PortraitAvatarId = typeof portraitAvatars[number]
+export function isPortraitAvatar(value: string): value is PortraitAvatarId {
+  return (portraitAvatars as readonly string[]).includes(value)
+}
+export const tones = ['pine','ocean','brick','honey','slate','berry','indigo','emerald','violet','crimson'] as const
 export type Tone = typeof tones[number]
 export type Tag = { name: string; tone: Tone }
-export type Style = { avatar: typeof avatars[number]; tone: Tone; bio: string }
+export type Style = { avatar: AvatarId; tone: Tone; bio: string }
 export type Badge = Pick<Style,'avatar'|'tone'> & { profileId?:string; photo?:string|null; tags:Tag[] }
 export type CommunityEvent = 'profiles'|'chat'|'direct'|'direct-new'|'direct-read'|'presence'
 export type Member = Style & Badge & {
@@ -11,6 +22,7 @@ export type Member = Style & Badge & {
 }
 export type PlayerProfile = Member & {
   stats: { game: string; played: number; wins: number }[]
+  achievements?: import('./achievements.ts').UnlockedAchievement[]
   canModerate: boolean
   mutedUntil?: string | null
   relationship: 'pending' | 'incoming' | 'accepted' | null

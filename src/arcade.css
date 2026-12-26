@@ -407,3 +407,21 @@ html[data-theme] .miner-cash-btn.is-ready:enabled:hover {
 .table-card-challenge {display:block;flex:none;position:relative;margin:0;padding:0;border:0;border-radius:calc(var(--w)*.092);background:transparent;color:inherit;cursor:pointer;line-height:0;touch-action:manipulation}
 .table-card-challenge:focus-visible {z-index:3;outline:2px solid #e4b863;outline-offset:2px}
 .table-card-challenge:focus:not(:focus-visible) {outline:none}
+
+/* Solo mode (Miner & Cups without lobby) */
+.solo-arcade {display:grid;gap:0;width:100%}
+.solo-head {flex-wrap:wrap;gap:10px}
+.solo-mode-switch {display:inline-flex;align-items:center;gap:6px}
+.solo-mode-switch .club-invite {letter-spacing:normal}
+.solo-mode-switch .club-invite.is-active {
+  border-color:color-mix(in srgb,var(--mint) 60%,var(--edge));
+  background:color-mix(in srgb,var(--mint) 14%,var(--surface));
+  color:var(--ink);
+}
+.solo-mode-switch .club-invite.is-active svg {color:var(--mint)}
+.solo-layout {width:100%}
+.solo-auth-gate {display:grid;gap:16px;width:100%;max-width:920px;margin:0 auto}
+.solo-auth-card {display:grid;gap:12px;padding:22px;border-radius:16px}
+.solo-auth-card h1 {margin:0;font:760 clamp(22px,2.4vw,30px)/1.15 var(--display);letter-spacing:-.035em}
+.solo-auth-card p {margin:0;color:var(--muted);font-size:14.5px;line-height:1.55;max-width:560px}
+.solo-auth-card .room-choices {display:flex;flex-wrap:wrap;gap:10px}

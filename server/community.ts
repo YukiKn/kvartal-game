@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { z } from 'zod'
 import { avatars, tones, stickerIds, stickerCaption } from '../shared/community.ts'
 import type { AuthDatabase, AuthUser } from './auth.ts'
+import { listUserAchievements } from './achievements.ts'
 
 export const communitySchema = `
   ALTER TABLE kvartal_auth_users
@@ -38,6 +39,12 @@ export const communitySchema = `
     created TIMESTAMPTZ NOT NULL DEFAULT NOW()
   );
   ALTER TABLE kvartal_global_chat ADD COLUMN IF NOT EXISTS sticker TEXT;
+  CREATE TABLE IF NOT EXISTS kvartal_user_achievements (
+    user_id TEXT NOT NULL REFERENCES kvartal_auth_users(id) ON DELETE CASCADE,
+    achievement_id TEXT NOT NULL,
+    unlocked_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, achievement_id)
+  );
 `
 
 const plain = (max: number) => z.string().trim().max(max).regex(/^[^\p{Cc}\u202a-\u202e\u2066-\u2069]*$/u)
@@ -97,7 +104,8 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
       ${authorized} AS "canModerate"
       FROM kvartal_auth_users u WHERE u.id=$2 AND ${visible}`,[viewer.id,req.params.id])
     if (!result.rows.length) { res.status(404).json({error:'Профіль не знайдено.'}); return }
-    res.json({...result.rows[0],online:onlineIds().includes(req.params.id)})
+    const achievements = await listUserAchievements(db, req.params.id)
+    res.json({...result.rows[0], online:onlineIds().includes(req.params.id), achievements})
   })
 
   router.post('/players/:id/invite',async (req,res)=>{

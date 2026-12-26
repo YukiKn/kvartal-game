@@ -31,7 +31,7 @@ function takeBet(game: CardGameState, amount: number) {
   game.balance -= amount
 }
 export {bestPoker, compareScores} from '../shared/poker.ts'
-export function applyCardAction(room: RoomState, playerId: string, action: CardAction) {
+export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 'host'>, playerId: string, action: CardAction) {
   const player = room.players.find(item => item.id === playerId)
   requireGame(player, 'Гравець недоступний.')
   room.cardGames ??= {}

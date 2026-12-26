@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { randomUUID } from 'node:crypto'
-import { roulettePayout, applyRouletteAction, rouletteSchema } from '../server/roulette.ts'
+import { BETTING_MS, confirmRouletteBet, roulettePayout, rouletteSchema, settleRoulette } from '../server/roulette.ts'
 import { createRoom, playerFor } from '../server/game.ts'
 import type { RoulettePick } from '../server/roulette.ts'
 
@@ -19,37 +19,83 @@ test('roulette standard payouts include stake and zero loses outside straight nu
   assert.equal(roulettePayout(19, { kind: 'parity', value: 'even' }, 50), 0)
 })
 
-test('roulette spin validates bets, updates balance and publishes a bounded shared history', () => {
+test('roulette confirms one bet per player per round and auto-settles after deadline', () => {
   const host = playerFor(randomUUID(), { name: 'Організатор', color: 0 })
   const player = playerFor(randomUUID(), { name: 'Гравець', color: 1 })
   const room = createRoom('ABCDE', host, 0)
   room.players.push(player)
-  room.cardGames = { [player.id]: { balance: 100 } }
-  const action = rouletteSchema.parse({ type: 'spin', bet: 10, pick: { kind: 'number', value: 12 } })
-  const result = applyRouletteAction(room, player.id, action, 12, 123)
-  assert.equal(result.payout, 360)
-  assert.equal(room.cardGames[player.id].balance, 450)
-  assert.deepEqual(room.rouletteGame?.history[0], { id: 1, player: player.id, number: 12, color: 'red', kind: 'number', value: '12', stake: 10, payout: 360, at: 123 })
-  for (let spin = 0; spin < 18; spin++) applyRouletteAction(room, player.id, rouletteSchema.parse({ type: 'spin', bet: 1, pick: { kind: 'color', value: 'black' } }), 0, 124 + spin)
+  room.cardGames = { [host.id]: { balance: 100 }, [player.id]: { balance: 100 } }
+
+  const confirmP1 = rouletteSchema.parse({ type: 'confirm', round: 1, bet: 10, pick: { kind: 'number', value: 12 } })
+  const confirmHost = rouletteSchema.parse({ type: 'confirm', round: 1, bet: 20, pick: { kind: 'color', value: 'black' } })
+  confirmRouletteBet(room, player.id, confirmP1, 1000)
+  assert.equal(room.cardGames[player.id].balance, 90)
+  assert.equal(room.rouletteGame?.pending?.deadline, 1000 + BETTING_MS)
+  assert.throws(() => confirmRouletteBet(room, player.id, confirmP1, 1500))
+  assert.throws(() => confirmRouletteBet(room, host.id, rouletteSchema.parse({ type: 'confirm', round: 2, bet: 5, pick: { kind: 'color', value: 'red' } }), 2000))
+  confirmRouletteBet(room, host.id, confirmHost, 2000)
+  assert.equal(room.cardGames[host.id].balance, 80)
+
+  // Before deadline it must not settle.
+  assert.equal(settleRoulette(room, 1000 + BETTING_MS - 1, () => 12), undefined)
+
+  // Reject late bet after deadline.
+  const latePlayer = playerFor(randomUUID(), { name: 'Пізній', color: 2 })
+  room.players.push(latePlayer)
+  room.cardGames[latePlayer.id] = { balance: 50 }
+  assert.throws(() => confirmRouletteBet(room, latePlayer.id, rouletteSchema.parse({ type: 'confirm', round: 1, bet: 5, pick: { kind: 'color', value: 'red' } }), 1000 + BETTING_MS))
+
+  const spin = settleRoulette(room, 1000 + BETTING_MS, () => 12)
+  assert.ok(spin)
+  assert.equal(room.rouletteGame?.pending, undefined)
+  assert.equal(room.cardGames[player.id].balance, 90 + 360)
+  assert.equal(room.cardGames[host.id].balance, 80)
+  assert.deepEqual(spin, {
+    id: 1,
+    number: 12,
+    color: 'red',
+    at: 1000 + BETTING_MS,
+    results: [
+      { player: player.id, kind: 'number', value: '12', stake: 10, payout: 360 },
+      { player: host.id, kind: 'color', value: 'black', stake: 20, payout: 0 },
+    ],
+  })
+
+  // Bounded 16-spin history
+  for (let i = 0; i < 18; i++) {
+    const round = (room.rouletteGame?.serial ?? 0) + 1
+    confirmRouletteBet(room, player.id, rouletteSchema.parse({ type: 'confirm', round, bet: 1, pick: { kind: 'color', value: 'black' } }), 20_000 + i * 20_000)
+    settleRoulette(room, 20_000 + i * 20_000 + BETTING_MS, () => 0)
+  }
   assert.equal(room.rouletteGame?.history.length, 16)
   assert.equal(room.rouletteGame?.history[0].id, 19)
-  const greenWinAction = rouletteSchema.parse({ type: 'spin', bet: 10, pick: { kind: 'color', value: 'green' } })
+
+  // Green zero payout & loss
+  const greenRound = (room.rouletteGame?.serial ?? 0) + 1
+  const greenAction = rouletteSchema.parse({ type: 'confirm', round: greenRound, bet: 10, pick: { kind: 'color', value: 'green' } })
   const balanceBeforeGreen = room.cardGames[player.id].balance
-  const greenWin = applyRouletteAction(room, player.id, greenWinAction, 0, 200)
-  assert.equal(greenWin.payout, 360)
+  confirmRouletteBet(room, player.id, greenAction, 500_000)
+  const greenWin = settleRoulette(room, 500_000 + BETTING_MS, () => 0)
+  assert.equal(greenWin?.results[0].payout, 360)
   assert.equal(room.cardGames[player.id].balance, balanceBeforeGreen - 10 + 360)
-  const greenLoss = applyRouletteAction(room, player.id, greenWinAction, 7, 201)
-  assert.equal(greenLoss.payout, 0)
+
+  confirmRouletteBet(room, player.id, { ...greenAction, round: greenRound + 1 }, 520_000)
+  const greenLoss = settleRoulette(room, 520_000 + BETTING_MS, () => 7)
+  assert.equal(greenLoss?.results[0].payout, 0)
   assert.equal(room.cardGames[player.id].balance, balanceBeforeGreen + 350 - 10)
-  assert.throws(() => rouletteSchema.parse({ type: 'spin', bet: 10, pick: { kind: 'number', value: 37 } }))
-  assert.throws(() => applyRouletteAction(room, player.id, rouletteSchema.parse({ type: 'spin', bet: 100_001, pick: { kind: 'color', value: 'red' } }), 2))
+
+  // Balance cap and schema validation
+  assert.throws(() => rouletteSchema.parse({ type: 'confirm', round: 1, bet: 10, pick: { kind: 'number', value: 37 } }))
+  assert.throws(() => rouletteSchema.parse({ type: 'confirm', round: 1, bet: 100_001, pick: { kind: 'color', value: 'red' } }))
+  room.cardGames[host.id].balance = 999_999_990
+  assert.throws(() => confirmRouletteBet(room, host.id, rouletteSchema.parse({ type: 'confirm', round: greenRound + 2, bet: 100, pick: { kind: 'number', value: 0 } }), 540_000))
 })
 
 test('roulette does not accept spectators or stakes above a player balance', () => {
   const host = playerFor(randomUUID(), { name: 'Організатор', color: 0 })
   const room = createRoom('ABCDE', host, 0)
   room.cardGames = { [host.id]: { balance: 9 } }
-  const action = rouletteSchema.parse({ type: 'spin', bet: 10, pick: { kind: 'color', value: 'red' } })
-  assert.throws(() => applyRouletteAction(room, host.id, action, 2))
-  assert.throws(() => applyRouletteAction(room, randomUUID(), action, 2))
+  const action = rouletteSchema.parse({ type: 'confirm', round: 1, bet: 10, pick: { kind: 'color', value: 'red' } })
+  assert.throws(() => confirmRouletteBet(room, host.id, action, 0))
+  assert.throws(() => confirmRouletteBet(room, randomUUID(), action, 0))
 })

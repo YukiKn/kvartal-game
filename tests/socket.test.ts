@@ -12,8 +12,9 @@ import test from 'node:test'
 import { promisify } from 'node:util'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
-import { defaultArcadeRules, defaultRules, type LobbyInfo, type Result, type Session, type Snapshot } from '../shared/protocol.ts'
+import { defaultArcadeRules, defaultRules, type LobbyInfo, type Result, type Session, type Snapshot, type SoloView } from '../shared/protocol.ts'
 import { rouletteColor } from '../shared/city.ts'
+import { randomUUID } from 'node:crypto'
 
 async function registerPort() {
   const listener = createServer().listen(0, '127.0.0.1')
@@ -61,7 +62,7 @@ for (const host of ['0.0.0.0', '127.0.0.1']) test(`запуск оновлено
   }), { code: 1, stderr: /працює інша версія «Кварталу»/ })
 })
 
-test('меню показує активні лобі, зберігає приватність і підтримує перехід між кімнатами', { timeout: 30000 }, async t => {
+test('меню показує активні лобі, зберігає приватність і підтримує перехід між кімнатами', { timeout: 45000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'kvartal-lobbies-'))
   const port = await registerPort()
   const server = spawn(process.execPath, ['server/index.ts'], {
@@ -130,13 +131,16 @@ test('меню показує активні лобі, зберігає прив
   assertLobbyPrivacy(joinedLobby)
   await value(first,'cardAction',{type:'grant',to:seat.playerId,amount:25})
   await value(first,'mode','roulette')
-  await value(visitor,'roulette',{type:'spin',bet:5,pick:{kind:'color',value:'red'}})
-  await until(()=>first.state?.room.rouletteGame?.history.length===1)
-  assert.equal(first.state?.room.rouletteGame?.history[0].player,seat.playerId)
-  assert.ok((first.state?.room.rouletteGame?.history[0].number ?? -1)>=0)
+  await value(visitor,'roulette',{type:'confirm',round:1,bet:5,pick:{kind:'color',value:'red'}})
+  await until(()=>Boolean(first.state?.room.rouletteGame?.pending?.bets.length===1))
+  assert.equal((await request(visitor,'roulette',{type:'confirm',round:1,bet:5,pick:{kind:'color',value:'black'}})).ok,false)
+  assert.equal((await request(visitor,'leave',null)).ok,false)
+  await until(()=>first.state?.room.rouletteGame?.history.length===1,15000)
   const spin=first.state!.room.rouletteGame!.history[0]
+  assert.equal(spin.results[0].player,seat.playerId)
+  assert.ok(spin.number>=0)
   assert.equal(spin.color,rouletteColor(spin.number))
-  assert.equal(first.state?.balances?.[seat.playerId!],25-5+spin.payout)
+  assert.equal(first.state?.balances?.[seat.playerId!],25-5+spin.results[0].payout)
   assert.equal((await request(visitor, 'listing', false)).ok, false)
   await value(visitor, 'detach', null)
   await until(() => visitor.list?.length === 2)
@@ -409,5 +413,45 @@ test('шість гравців і глядач синхронізують па�
   assert.equal((await request(restoredHost, 'resume', first.token)).ok, false)
   await value(restoredGuest, 'leave', null)
   await until(() => restoredObserver.state?.room.players.filter(p => p.withdrawn).length === 2)
+})
+
+test('соло-режим Мінера та Стаканчиків працює без лобі', { timeout: 25000 }, async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'kvartal-solo-'))
+  const port = await registerPort()
+  const server = spawn(process.execPath, ['server/index.ts'], {
+    env: { ...process.env, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'solo.sqlite') },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  })
+  const clients: Client[] = []
+  t.after(async () => {
+    for (const client of clients) client.socket.disconnect()
+    if (server.exitCode === null) {
+      const closed = once(server, 'exit')
+      server.kill()
+      await closed
+    }
+    await rm(dir, { recursive: true, force: true })
+  })
+  await once(server.stdout, 'data')
+  const socket = io('http://127.0.0.1:' + port, { autoConnect: false, transports: ['websocket'] })
+  const client: Client & { list?: LobbyInfo[] } = { socket }
+  clients.push(client)
+  socket.on('lobbies', list => { client.list = list })
+  socket.connect()
+  await until(() => client.list)
+  const key = randomUUID()
+  const loaded = await value<SoloView>(client, 'solo', { key, action: { type: 'load' } })
+  assert.equal(loaded.game.balance, 1000)
+  assert.equal((await request(client, 'solo', { key, action: { type: 'refill' } })).ok, false)
+  const started = await value<SoloView>(client, 'solo', { key, action: { type: 'minerStart', bet: 20, count: 3 } })
+  assert.equal(started.game.balance, 980)
+  assert.equal(started.game.miner?.status, 'playing')
+  assert.equal(client.list?.length, 0)
+  const cupStarted = await value<SoloView>(client, 'solo', { key, action: { type: 'start', bet: 10 } })
+  assert.equal(cupStarted.game.balance, 970)
+  assert.equal(cupStarted.game.cups?.status, 'playing')
+  const cupDone = await value<SoloView>(client, 'solo', { key, action: { type: 'pick', cup: 0, revision: cupStarted.game.cups!.revision } })
+  assert.equal(cupDone.cupsGame?.history.length, 1)
+  assert.equal(client.list?.length, 0)
 })
 

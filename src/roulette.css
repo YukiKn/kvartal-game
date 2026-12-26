@@ -154,6 +154,68 @@
   background: rgba(31, 42, 92, 0.72);
 }
 
+.casino-result.is-countdown {
+  border-color: rgba(32, 208, 149, 0.56);
+  background: rgba(16, 48, 52, 0.72);
+}
+
+.casino-countdown-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.casino-countdown-bar {
+  display: block;
+  width: 100%;
+  height: 5px;
+  margin-top: 6px;
+  border-radius: 999px;
+  background: #0c102b;
+  overflow: hidden;
+}
+
+.casino-countdown-bar i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4558ff, #20d095);
+  transition: width 200ms linear;
+}
+
+.casino-pending-bets {
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 5px;
+}
+
+.casino-pending-bets li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border: 1px solid #2f3861;
+  border-radius: 9px;
+  background: #181e3c;
+  font-size: 12px;
+}
+
+.casino-pending-bets li.is-mine {
+  border-color: rgba(32, 208, 149, 0.52);
+  background: rgba(16, 62, 54, 0.56);
+}
+
+.casino-pending-bets li b { color: #f6f8ff; }
+.casino-pending-bets li span { color: #9aa3cb; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.casino-pending-bets li strong { color: #6de8bf; font-variant-numeric: tabular-nums; }
+
+.casino-cloth[inert] {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
 .roulette-result-number {
   flex: none;
   display: grid;

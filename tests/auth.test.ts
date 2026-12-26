@@ -102,6 +102,8 @@ class MemoryAuthDatabase implements AuthDatabase {
       return {rows:[{id:user.id,email:user.email,username:user.username,role:user.role,username_changes:user.username_changes??0}]}
     }
     if (text.startsWith('SELECT game,played,wins FROM kvartal_auth_game_stats')) return { rows: [] }
+    if (text.startsWith('SELECT game, wins FROM kvartal_auth_game_stats')) return { rows: [] }
+    if (text.startsWith('SELECT achievement_id AS id, unlocked_at AS "unlockedAt" FROM kvartal_user_achievements')) return { rows: [] }
     if (text.startsWith('SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships')) return { rows: [] }
     if (text.startsWith('SELECT u.id,u.username FROM kvartal_auth_friendships')) return { rows: [] }
     if (text.startsWith('SELECT i.id,i.room_code AS code,i.game,u.username AS inviter FROM kvartal_auth_invites')) return { rows: [] }
@@ -223,7 +225,9 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
   assert.equal(keepName.status,200)
   const social = await fetch(`${base}/social`, { headers: { Cookie: `kvartal_auth=${token}` } })
   assert.equal(social.status, 200)
-  assert.deepEqual((await social.json() as any).stats, [])
+  const socialBody = await social.json() as any
+  assert.deepEqual(socialBody.stats, [])
+  assert.deepEqual(socialBody.achievements, [])
   const notifications = await fetch(`${base}/notifications`, { headers: { Cookie: `kvartal_auth=${token}` } })
   assert.deepEqual(await notifications.json(), { friendRequests: [], invites: [] })
   const blocked = await post('/login', { email:'Player@Example.com', password:'Strong password 42' }, 'https://attacker.example')

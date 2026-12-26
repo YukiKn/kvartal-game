@@ -1,10 +1,11 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CupSoda, HandCoins, RotateCw, Sparkles, Wallet } from 'lucide-react'
-import { CUPS_MAX_BET, type CupIndex, type CupSwap, type CupsAction } from '../shared/cups.ts'
+import { CUPS_MAX_BET, type CupIndex, type CupSwap, type CupsAction, type CupsTurn } from '../shared/cups.ts'
 import type { CardGameView, PublicRoom } from '../shared/protocol.ts'
 
 export type CupsTableProps = {
-  room: PublicRoom
+  room?: PublicRoom
+  soloHistory?: CupsTurn[]
   game?: CardGameView
   you: string | null
   host: boolean
@@ -332,7 +333,7 @@ export function CupsShowcase() {
   )
 }
 
-export function CupsTable({ room, game, you, host, grant, pending, error, send }: CupsTableProps) {
+export function CupsTable({ room, soloHistory, game, you, host, grant, pending, error, send }: CupsTableProps) {
   const balance = game?.balance ?? 0
   const round = game?.cups
   const reducedMotion = useReducedMotion()
@@ -500,7 +501,7 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
       ? 'Перетасувати знову'
       : 'Перетасувати'
 
-  const history = room.cupsGame?.history ?? []
+  const history = room?.cupsGame?.history ?? soloHistory ?? []
 
   return (
     <section className="club-play cups-room" aria-busy={pending}>
@@ -685,7 +686,7 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
           {history.length > 0 ? (
             <ol>
               {history.slice(0, 8).map(turn => {
-                const playerName = room.players.find(p => p.id === turn.player)?.name ?? 'Гравець'
+                const playerName = room ? room.players.find(p => p.id === turn.player)?.name ?? 'Гравець' : 'Ви'
                 const won = turn.payout > 0
                 return (
                   <li key={turn.id}>
@@ -706,7 +707,7 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
               })}
             </ol>
           ) : (
-            <p>Тут з’являться результати всіх гравців у кімнаті.</p>
+            <p>Тут з’являться результати раундів.</p>
           )}
         </section>
       </div>
