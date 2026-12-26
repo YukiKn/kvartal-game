@@ -40,12 +40,16 @@
 .card-layout .pc.slot {border:1px solid #f4ddad57;background:#031f1f45;box-shadow:inset 0 2px 6px #00121840}
 .card-layout .pc.slot:empty::before {content:"";width:20%;aspect-ratio:1;border:1px solid #efdfb658;transform:rotate(45deg)}
 .card-layout .pc.made {outline:2px solid #f8d88e;outline-offset:2px}
-.card-layout .community {gap:9px}
-.card-layout .community strong {background:none;border:0;box-shadow:none;padding:0;font:650 19px/1.3 var(--display);color:#ffe3aa}
+.card-layout .community {gap:10px}
+.card-layout .community strong {
+  background:#04201ec4;border:1px solid #e6c67c52;border-radius:999px;box-shadow:0 3px 12px #02121066;
+  padding:5px 15px;font:700 17px/1.25 var(--display);color:#ffe4ab;font-variant-numeric:tabular-nums
+}
 .card-layout .community .pc-row {--w:clamp(52px,min(7vw,9dvh),84px);gap:clamp(5px,.65vw,10px)}
-.card-layout .streets {gap:15px;color:#c1d9d0}
-.card-layout .streets span {border:0;padding:0}
-.card-layout .streets [aria-current] {color:#ffe09d}
+.card-layout .streets {gap:14px;padding:4px 12px;border-radius:999px;background:#041c1a73;color:#bdd5cd;font-size:11.5px}
+.card-layout .streets span {border:0;padding:0;transition:color .16s ease}
+.card-layout .streets .dealt {color:#dcf6ea}
+.card-layout .streets [aria-current] {color:#ffe29e;font-weight:720}
 .card-layout .streets [aria-current]::before {content:"";display:inline-block;width:6px;height:6px;background:currentColor;transform:rotate(45deg);margin:0 6px 1px 0}
 
 /* A hand faces its owner across the table. Only hidden cards rotate with it. */
@@ -64,12 +68,15 @@
 .card-layout :is(.p-seat,.rival)>strong {font:650 14px/1.35 var(--display);max-width:100%;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
 .card-layout :is(.p-seat,.rival)>small {font:500 12px/1.35 var(--display);color:#d2e1dd;max-width:100%;overflow-wrap:anywhere}
 .card-layout :is(.p-seat,.rival) .seat-badge {flex-direction:row;justify-content:center;gap:6px}
-.card-layout .acting .seat-badge .member-icon {outline:2px solid #ffce66;outline-offset:2px}
-.card-layout .acting>strong,.card-layout .acting>small {color:#ffdb8d}
+.card-layout .acting .seat-badge .member-icon {outline:2px solid #ffce66;outline-offset:2px;box-shadow:0 0 12px #ffce6660}
+.card-layout .acting>strong,.card-layout .acting>small {color:#ffdf94}
 .card-layout .paid>strong {color:#8dffc3}
-.card-layout .p-seat.folded {opacity:.68}
-.card-layout .p-seat>b {font:620 13px var(--display);color:#ffdf9e}
-.card-layout .seat-bet {position:static;order:4;color:#fff4ce;font:600 12px var(--display);background:none;border:0;padding:0}
+.card-layout .p-seat.folded {opacity:.62}
+.card-layout .p-seat>b {font:680 13px var(--display);color:#ffe2a2;font-variant-numeric:tabular-nums}
+.card-layout .seat-bet {
+  position:static;order:4;color:#fff6d6;font:700 12px/1.1 var(--display);font-variant-numeric:tabular-nums;
+  background:#05211fd4;border:1px solid #e3c27859;border-radius:999px;padding:3px 9px;box-shadow:0 2px 6px #02121052
+}
 .card-layout .rival-cards,.card-layout .p-seat .dealt-hand {order:3;position:relative;margin:5px auto 2px;min-height:0}
 .rival-cards {--w:min(42cqw,clamp(36px,6.5dvh,64px))}
 .rival-cards .dealt-hand {--overlap:.77}
@@ -83,15 +90,20 @@
 .felt-blackjack .dealt-hand .card-slot+.card-slot {
   margin-inline-start:min(calc(-.18 * var(--w)),(92cqw - var(--w) * var(--cards)) / var(--gaps))
 }
-.card-layout .my-seat>small {background:none;border:0;padding:0;color:#fff5d9;font:600 13px/1.35 var(--display)}
-.card-layout .my-seat.paid>small {box-shadow:none;color:#adffcd}
+.card-layout .my-seat>small {
+  background:#052122ad;border:1px solid #e5c88240;border-radius:999px;padding:4px 12px;
+  color:#fff6dc;font:640 13px/1.3 var(--display);font-variant-numeric:tabular-nums
+}
+.card-layout .my-seat.acting>small {border-color:#ffd57885;color:#ffe8b0}
+.card-layout .my-seat.paid>small {border-color:#74e6ae7a;background:#0e3d33c9;box-shadow:none;color:#b8ffd6}
 .card-layout .my-seat .seat-badge {flex-direction:row}
 .card-layout .score-arc {width:clamp(90px,13dvh,135px)}
 .card-layout .score-arc b {font-size:clamp(24px,3.7dvh,35px)}
 .card-layout .club-dock:empty {display:none}
-.card-layout .club-dock {background:#10282e;border-top:1px solid #ffffff1a}
+.card-layout .club-dock {background:linear-gradient(180deg,#102a31 0%,#0c1f27 100%);border-top:1px solid #e1cb8f33}
 .card-layout .club-status {overflow-wrap:anywhere}
-.card-layout .waiting span {background:#213d42;color:#fff5d9}
+.card-layout .waiting span,.card-layout .waiting-seat {background:#16343a;border-color:#4b717266;color:#f4f7f2}
+.card-layout .waiting-seat.is-offline {background:#132a30;border-color:#4b717238;opacity:.76}
 .card-layout .waiting {color:#e8f1ec}
 .card-layout .club-dock .moves {display:grid;grid-template-columns:minmax(0,1fr) auto;width:min(100%,970px)}
 .card-layout .moves form {border:0;background:none;padding:0}
@@ -108,9 +120,9 @@
   .card-layout .felt.multiplayer::before {inset:6px;border-radius:23px}
   .card-layout .felt.multiplayer::after {inset:10px;border-radius:19px}
   .card-layout .community .pc-row {--w:min(15.6vw,62px);gap:5px}
-  .card-layout .community strong {font-size:16px}
+  .card-layout .community strong {font-size:14.5px;padding:4px 12px}
   .card-layout .my-seat {--w:clamp(59px,8.7dvh,83px)}
-  .card-layout .my-seat>small {font-size:12px}
+  .card-layout .my-seat>small {font-size:11.5px;padding:3px 10px}
   .card-layout :is(.rival,.p-seat) .seat-badge {gap:4px}
   .card-layout .rivals {padding-inline:12px}
   .card-layout .opponents:has(>:nth-child(4)) .p-seat {flex:0 1 30%}
@@ -119,7 +131,7 @@
   .card-layout .rivals:has(>:nth-child(4)) .rival-cards .dealt-hand {--overlap:.81}
   .card-layout .opponents:has(>:nth-child(4)) .p-seat>b {font-size:11px}
   .card-layout .opponents:has(>:nth-child(4)) .p-seat>small {min-height:2.7em}
-  .card-layout .opponents:has(>:nth-child(4)) .seat-bet {font-size:10px;gap:3px}
+  .card-layout .opponents:has(>:nth-child(4)) .seat-bet {font-size:10px;gap:3px;padding:2px 6px}
   .card-layout .opponents:has(>:nth-child(4)) .seat-bet i {width:10px;height:10px}
   .card-layout .rivals:has(>:nth-child(4)) .rival>small {max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .card-layout :is(.rivals,.opponents):has(>:nth-child(4)) :is(strong,small) {font-size:11px}
@@ -178,7 +190,7 @@
   @keyframes pass-turn {from {outline-offset:8px;outline-color:transparent}}
 }
 @media (prefers-reduced-motion:reduce) {
-  .card-layout .playable button {transition:none}
+  .card-layout .playable button,.card-layout .streets span {transition:none}
 }
 
 /* Heads-up layout leaves the middle of the cloth clear for the board. */
@@ -199,7 +211,7 @@
 .card-layout .p-seat:not(:only-child) .dealt-hand {margin-top:10px}
 .card-layout .my-seat .pc>span small {color:inherit;font-weight:400}
 .card-layout .durak-self .playable button:enabled:hover {z-index:auto}
-.card-layout .hand-bar {background:#0e2632}
+.card-layout .hand-bar {background:linear-gradient(180deg,#0f2634 0%,#0b1d29 100%)}
 .card-layout .club-dock .moves form input[type=range] {accent-color:#f5bf4b;cursor:pointer}
 .card-layout .moves button {font-size:13px}
 .card-layout .club-status b {color:#ffd176}

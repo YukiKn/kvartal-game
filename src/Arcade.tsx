@@ -1,5 +1,5 @@
 import { Avatar, Tags, SeatBadge } from './Badge.tsx'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { ArrowRight, Bomb, Gem, Check, ChevronDown, Coins, CupSoda, Dice5, HandCoins, Layers, Link2, Crown, Users, Eye, LockKeyhole, Spade, Wallet, Settings2, CircleDot } from 'lucide-react'
 import { defaultArcadeRules, modeLabels, type ArcadeRules, type DurakView } from '../shared/protocol.ts'
@@ -107,7 +107,7 @@ export function ModeTabs({mode, change, turn}: {mode: Mode; change: (mode: Mode)
       }
     }}>{(Object.keys(modes) as Mode[]).map(id=>{
       const [name,ModeIcon]=modes[id]
-      return <button key={id} type="button" role="menuitemradio" aria-checked={mode===id} onClick={()=>{change(id);setOpen(false);root.current?.querySelector('button')?.focus()}}>
+      return <button key={id} data-mode={id} type="button" role="menuitemradio" aria-checked={mode===id} onClick={()=>{change(id);setOpen(false);root.current?.querySelector('button')?.focus()}}>
         <ModeIcon size={18}/><span>{name}</span>{id==='board'&&turn&&<i aria-label="Ваш хід"/>}{mode===id&&<Check size={16}/>}</button>
     })}</div>}
   </div>
@@ -152,10 +152,8 @@ export function Preview({mode, help}: {mode: CardsMode; help:()=>void}) {
     {mode==='miner' && <Cavern/>}<Showcase mode={mode}/>
     <div className="preview-copy">
       <h2>{titles[mode]}</h2>
-      {mode!=='miner' && <>
-        <p>{rules[mode][0]}</p>
-        <button type="button" className="preview-rules" onClick={help}>Правила гри <ArrowRight size={16}/></button>
-      </>}
+      <p>{rules[mode][0]}</p>
+      <button type="button" className="preview-rules" onClick={help}>Правила гри <ArrowRight size={16}/></button>
     </div>
   </div>
 }
@@ -183,7 +181,7 @@ function Roster({room,you,mode,openProfile}:{room:PublicRoom;you:string|null;mod
       <div><b>{p.name}{you===p.id && ' · Ви'} {p.id===room.host && <Crown size={12} aria-label="Організатор"/>}</b>
       <Tags badge={p.badge}/><small>{p.online?p.modes.map(id=>modeLabels[id]).join(' / '):'Поза мережею'}</small></div>
     </div>)}
-    {room.viewers.map((v,i)=><div key={i}><Eye size={16}/><div><b>{v.name}</b><small>Глядач · {modeLabels[v.mode]}</small></div></div>)}
+    {room.viewers.map((v,i)=><div key={i} className="viewer"><span><Eye size={15}/></span><div><b>{v.name}</b><small>Глядач · {modeLabels[v.mode]}</small></div></div>)}
   </section>
 }
 
@@ -374,7 +372,10 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
   const [buy,setBuy] = useState<string>()
   const max = Math.min(balance,100000)
   const fixed = equal && waiting.length>0
+  const minBuy = equal ? 1 : 2
   const value = fixed ? String(waiting[0].buy) : buy ?? String(Math.min(equal?10:100,max))
+  const parsedBuy = Number(value)
+  const validBuy = value.trim()!=='' && Number.isSafeInteger(parsedBuy) && parsedBuy>=minBuy && parsedBuy<=max
   const turn = h?.seats[h.turn]
   const host = room.host===you
   const opponents = h?.seats.filter(p=>p!==me) ?? []
@@ -417,18 +418,26 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
         {!me && <p>Можна сісти за стіл після цієї роздачі.</p>}
       </> : <>
         <div className="waiting"><b>{h || dh?'Наступна роздача':'За столом'} · {ready}/{capacity}</b>
-          {waiting.map(p=><span key={p.id}>{room.players.find(player=>player.id===p.id)?.name} · {fmt(p.buy)}{!online(p.id)&&' · офлайн'}</span>)}
-          {!waiting.length && !equal && <span>Блайнди {room.arcadeRules?.pokerBlind ?? 1} / {(room.arcadeRules?.pokerBlind ?? 1)*2} ◎</span>}
+          {waiting.map(p=><span key={p.id} className={'waiting-seat'+(!online(p.id)?' is-offline':'')}>
+            <i className="seat-dot" aria-hidden="true"/>
+            <em>{room.players.find(player=>player.id===p.id)?.name}</em>
+            <strong>{fmt(p.buy)}</strong>
+            {!online(p.id)&&<small>офлайн</small>}
+          </span>)}
+          {!waiting.length && !equal && <span className="waiting-meta">Блайнди {room.arcadeRules?.pokerBlind ?? 1} / {(room.arcadeRules?.pokerBlind ?? 1)*2} ◎</span>}
         </div>
         {!you ? <p>Ви спостерігаєте за столом.</p> : joined ?
           <div className="club-actions"><button className="button secondary" disabled={busy} onClick={()=>void send({type:'stand'})}>Встати зі столу</button>
             {ready<2 && <button className="button primary" onClick={invite}>Запросити друзів</button>}</div>
           : waiting.length>=capacity ? <p>Усі місця за столом зайняті.</p>
-          : balance<(fixed?Number(value):equal?1:2) ? <div className="empty-wallet">{host?<button className="button primary" onClick={grant}>Поповнити баланс</button>:'Попросіть організатора видати вам фішки.'}</div>
-          : <form className="buy-in" onSubmit={e=>{e.preventDefault();void send({type:'sit',buy:Number(value)})}}>
-            <label>{equal?'Ставка':'Взяти за стіл'} <input type="number" readOnly={fixed} required min={equal?1:2} max={max} value={value} onChange={e=>setBuy(e.target.value)}/></label>
-            {!fixed && <button type="button" className="quick" onClick={()=>setBuy(String(max))}>Макс.</button>}
-            <button className="button primary" disabled={busy}>Сісти за стіл</button>
+          : balance<(fixed?Number(value):minBuy) ? <div className="empty-wallet">{host?<button className="button primary" onClick={grant}>Поповнити баланс</button>:'Попросіть організатора видати вам фішки.'}</div>
+          : <form className="buy-in" onSubmit={e=>{e.preventDefault();if(validBuy)void send({type:'sit',buy:parsedBuy})}}>
+            <label>{equal?'Ставка':'Взяти за стіл'} <input type="number" inputMode="numeric" readOnly={fixed} required min={minBuy} max={max} value={value} onChange={e=>setBuy(e.target.value)}/></label>
+            {!fixed && <div className="buy-in-presets" role="group" aria-label="Швидкий вибір суми">
+              {[10,50,100].map(preset=><button key={preset} type="button" className="quick" aria-pressed={validBuy && parsedBuy===preset} disabled={busy || preset>max} onClick={()=>setBuy(String(preset))}>{preset}</button>)}
+              <button type="button" className="quick" aria-pressed={validBuy && max>0 && parsedBuy===max} disabled={busy || max<minBuy} onClick={()=>setBuy(String(max))}>Макс.</button>
+            </div>}
+            <button className="button primary" disabled={busy || !validBuy}>Сісти за стіл</button>
           </form>}
         {(joined || host) && ready>=2 && <button className="button primary" disabled={busy} onClick={()=>void send({type:'deal'})}>Почати роздачу <ArrowRight size={17}/></button>}
       </>}
@@ -470,7 +479,7 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
       {host && mode!=='miner' && mode!=='roulette' && mode!=='cups' && !playing && room.status==='lobby' && <button className="button secondary club-rule-button" onClick={configureRules}><Settings2 size={16}/> Правила</button>}
       {playing && <button type="button" className="club-invite" aria-label="Гравці лобі" title="Гравці лобі" aria-expanded={showPlayers} onClick={()=>setShowPlayers(v=>!v)}><Users size={16}/>{room.players.filter(p=>p.online).length}</button>}
       {mode==='poker' && <button type="button" className="club-invite combos-toggle" aria-label="Комбінації" title="Комбінації" onClick={()=>setShowGuide(true)}><Spade size={16}/><span>Комбінації</span></button>}
-      {you && <strong><Wallet size={17}/>{fmt(balance)}</strong>}
+      {you && <strong className="club-balance" aria-label={'Баланс · '+fmt(balance)}><Wallet size={16}/>{fmt(balance)}</strong>}
       {host && <button className="button secondary" onClick={grant} title="Видати фішки" aria-label="Видати фішки"><HandCoins size={17}/><span>Видати фішки</span></button>}
     </header>
     {(!playing || showPlayers) && <Roster room={room} you={you} mode={mode} openProfile={openProfile}/>}
@@ -495,19 +504,60 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
   </>
 }
 
+const MINER_QUICK_BETS = [10, 25, 50] as const
+const MINER_MINE_OPTIONS = [1, 2, 3, 4, 5] as const
+
 function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardGameView;act:CardAct;pending:boolean;you:string|null;error:string;host:boolean;grant:()=>void;defaultMines:number}) {
+  const betInputId = useId()
   const m = game.miner
   const playing = m?.status==='playing'
   const [bet,setBet] = useState(String(Math.min(game.balance || 10,10)))
   const [count,setCount] = useState(m?.count ?? defaultMines)
+  const activeMines = m?.count ?? count
+  const safeTotal = 25 - activeMines
   const n = m?.safe.length ?? 0
-  const factor = (k:number)=>'×'+multiplier(m?.count ?? count,k).toFixed(2).replace('.',',')
-  return <section className="club-play">
+  const factor = (k:number)=>'×'+multiplier(activeMines,k).toFixed(2).replace('.',',')
+  const maxBet = Math.min(100000, game.balance)
+  const parsedBet = Number(bet)
+  const validBet = bet.trim()!=='' && Number.isSafeInteger(parsedBet) && parsedBet>=1 && parsedBet<=maxBet
+  const currentCash = playing && n > 0 ? cashOut(m.bet, m.count, n) : 0
+  const nextStep = Math.min(safeTotal, n + 1)
+  const nextCash = playing
+    ? cashOut(m.bet, m.count, nextStep)
+    : validBet ? cashOut(parsedBet, count, 1) : 0
+  const payoutLabel = playing
+    ? (n > 0 ? 'Виплата зараз' : '1-й кристал')
+    : m?.status==='won' ? 'Виграш'
+    : m?.status==='lost' ? 'Втрачено'
+    : '1-й кристал'
+  const payoutValue = playing
+    ? fmt(n > 0 ? currentCash : nextCash)
+    : m?.status==='won' ? fmt(m.payout)
+    : m?.status==='lost' ? fmt(m.bet)
+    : validBet ? fmt(nextCash) : '—'
+  const statusTone = m?.status==='won' ? 'won' : m?.status==='lost' ? 'lost' : playing ? 'playing' : 'idle'
+  return <section className="club-play miner-room" aria-busy={pending}>
     <div className="felt miner-felt felt-miner">
       <Cavern/>
-      <div className="miner-score"><span><Bomb size={18}/> {m?.count ?? count}</span>
-        <strong>{m?.status==='lost'?'Міна!':factor(n)}</strong><span><Crystal/> {n} / {25-(m?.count ?? count)}</span></div>
-      <progress className="miner-progress" value={n} max={25-(m?.count ?? count)} aria-label="Знайдено кристалів"/>
+      <div className="miner-hud" aria-label="Стан гри Мінер">
+        <div className="miner-stat">
+          <small>Міни</small>
+          <span><Bomb size={16}/> {activeMines}</span>
+        </div>
+        <div className={'miner-stat is-factor'+(m?.status==='lost'?' is-lost':m?.status==='won'?' is-won':'')}>
+          <small>Множник</small>
+          <strong>{m?.status==='lost'?'Міна!':factor(n)}</strong>
+        </div>
+        <div className="miner-stat">
+          <small>Кристали</small>
+          <span><Crystal/> {n} / {safeTotal}</span>
+        </div>
+        <div className={'miner-stat is-payout'+(playing && n > 0 || m?.status==='won' ? ' is-paid' : '')+(m?.status==='lost' ? ' is-lost' : '')}>
+          <small>{payoutLabel}</small>
+          <strong>{payoutValue}</strong>
+        </div>
+      </div>
+      <progress className="miner-progress" value={n} max={safeTotal} aria-label="Знайдено кристалів"/>
       <div className="miner-grid">{Array.from({length:25},(_,index)=>{
         const safe = m?.safe.includes(index)
         const mine = m?.mines?.includes(index)
@@ -517,19 +567,48 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
           {safe ? <Crystal/> : mine ? <Bomb/> : <span className="rock-cut" aria-hidden="true"/>}
         </button>
       })}</div>
-      <p role="status">{playing ? 'Ставка '+fmt(m.bet)+' · Наступна клітинка '+factor(n+1) :
-        m?.status==='won'?'Зараховано '+fmt(m.payout):m?.status==='lost'?'Втрачено '+fmt(m.bet):'Виберіть ставку та кількість мін'}</p>
+      <p className={'miner-banner tone-'+statusTone} role="status">{playing
+        ? (n === 0
+          ? `Ставка ${fmt(m.bet)} · Відкрийте першу клітинку (${factor(1)} → ${fmt(nextCash)})`
+          : `Ставка ${fmt(m.bet)} · Наступний кристал ${factor(nextStep)} (${fmt(nextCash)})`)
+        : m?.status==='won' ? `Зараховано ${fmt(m.payout)} · відкрито ${n} з ${safeTotal}`
+        : m?.status==='lost' ? `Міна! Втрачено ${fmt(m.bet)}`
+        : 'Оберіть ставку та кількість мін, щоб почати раунд'}</p>
     </div>
-    <div className="club-dock">
-      {error && <div className="inline-error">{error}</div>}
-      {!you ? <p>Увійдіть як гравець.</p> : playing ?
-        <button className="button primary" disabled={!n || pending} onClick={()=>void act({type:'minerCash',revision:m.revision})}>
-          Забрати {fmt(cashOut(m.bet,m.count,n))}
-        </button> : !game.balance ? host ? <button className="button primary" onClick={grant}>Поповнити баланс</button>:<p>Попросіть організатора видати вам фішки.</p> :
-        <form className="buy-in" onSubmit={e=>{e.preventDefault();void act({type:'minerStart',bet:Number(bet),count})}}>
-          <label>Ставка <input type="number" min={1} max={Math.min(100000,game.balance)} required value={bet} onChange={e=>setBet(e.target.value)}/></label>
-          <label>Міни <select value={count} onChange={e=>setCount(Number(e.target.value))}>{[1,2,3,4,5].map(k=><option key={k}>{k}</option>)}</select></label>
-          <button className="button primary" disabled={pending}>Почати · {fmt(Number(bet))}</button>
+    <div className="club-dock miner-dock">
+      {error && <div className="inline-error" role="alert">{error}</div>}
+      {!you ? <p className="miner-dock-note">Увійдіть у кімнату як гравець, щоб робити ставки.</p> : playing ?
+        <div className="miner-live-dock">
+          {n === 0 && <p className="miner-cash-hint">Відкрийте першу клітинку на полі, щоб забрати виграш.</p>}
+          <button type="button" className={'button primary miner-cash-btn'+(n > 0 ? ' is-ready' : '')} disabled={!n || pending} onClick={()=>void act({type:'minerCash',revision:m.revision})}>
+            <Coins size={17}/> {n > 0 ? `Забрати ${fmt(currentCash)} · ${factor(n)}` : `Забрати ${fmt(0)}`}
+          </button>
+        </div>
+        : !game.balance ? <div className="empty-wallet">{host
+          ? <button type="button" className="button primary" onClick={grant}><HandCoins size={16}/> Поповнити баланс</button>
+          : <p className="miner-dock-note">Попросіть організатора видати вам фішки.</p>}</div>
+        : <form className="miner-setup" onSubmit={e=>{e.preventDefault();if(validBet)void act({type:'minerStart',bet:parsedBet,count})}}>
+          <div className="miner-setup-grid">
+            <div className="miner-mines-group">
+              <span className="miner-field-label">Міни <small>· 1-й кристал {factor(1)}</small></span>
+              <div className="miner-pill-row" role="group" aria-label="Кількість мін">
+                {MINER_MINE_OPTIONS.map(k=><button key={k} type="button" className="miner-pill" aria-pressed={count===k} disabled={pending} onClick={()=>setCount(k)}>
+                  <Bomb size={13}/>{k}
+                </button>)}
+              </div>
+            </div>
+            <div className="miner-bet-group">
+              <label className="miner-field-label" htmlFor={betInputId}>Ставка, фішки</label>
+              <div className="miner-bet-controls">
+                <input id={betInputId} type="number" inputMode="numeric" min={1} max={Math.max(1,maxBet)} step={1} required value={bet} onChange={e=>setBet(e.target.value)} disabled={pending}/>
+                <div className="miner-pill-row miner-quick-bets" role="group" aria-label="Швидкий вибір ставки">
+                  {MINER_QUICK_BETS.map(v=><button key={v} type="button" className="miner-pill" aria-pressed={validBet && parsedBet===v} disabled={pending || v>maxBet} onClick={()=>setBet(String(v))}>{v}</button>)}
+                  <button type="button" className="miner-pill" aria-pressed={validBet && maxBet>0 && parsedBet===maxBet} disabled={pending || maxBet<1} onClick={()=>setBet(String(maxBet))}>Макс.</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <button type="submit" className="button primary miner-start-btn" disabled={pending || !validBet}><Gem size={17}/> Почати · {validBet ? fmt(parsedBet) : '—'}</button>
         </form>}
     </div>
   </section>

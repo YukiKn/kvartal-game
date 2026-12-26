@@ -1,30 +1,59 @@
 .game-mode-picker {position:relative;z-index:24;width:max-content;max-width:100%;margin:0 auto 14px}
-.game-mode-trigger {min-width:228px;min-height:42px;display:flex;align-items:center;gap:10px;padding:5px 10px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);color:var(--muted);font-size:12px;font-weight:670}
+.game-mode-trigger {min-width:228px;min-height:42px;display:flex;align-items:center;gap:10px;padding:6px 12px;border:1px solid var(--edge);border-radius:11px;background:var(--surface);color:var(--muted);font-size:12px;font-weight:670;box-shadow:0 2px 6px #1234350d;transition:border-color .15s ease,background-color .15s ease,box-shadow .15s ease}
 .game-mode-trigger>strong {display:flex;align-items:center;gap:7px;margin-left:auto;color:var(--ink);font-size:13px}
-.game-mode-trigger>strong svg {color:var(--gold)}
-.game-mode-trigger:hover {border-color:var(--gold);background:var(--surface-2)}
-.game-mode-menu {position:absolute;top:calc(100% + 7px);left:0;width:min(340px,calc(100vw - 28px));display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:7px;border:1px solid var(--edge);border-radius:13px;background:var(--surface);box-shadow:0 16px 36px #0005}
+.game-mode-trigger>strong svg {color:color-mix(in srgb,var(--gold) 82%,#8b5700)}
+[data-theme="dark"] .game-mode-trigger>strong svg {color:var(--gold)}
+.game-mode-trigger>svg:last-child {transition:transform .18s ease}
+.game-mode-trigger[aria-expanded=true]>svg:last-child {transform:rotate(180deg)}
+.game-mode-trigger:hover,.game-mode-trigger[aria-expanded=true] {border-color:color-mix(in srgb,var(--gold) 74%,var(--edge));background:var(--surface-2)}
+.game-mode-trigger:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+.game-mode-menu {position:absolute;top:calc(100% + 8px);left:0;width:min(356px,calc(100vw - 28px));display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px;border:1px solid var(--edge);border-radius:14px;background:var(--surface);box-shadow:0 16px 38px #0a1f222e,0 2px 8px #0a1f2214}
+[data-theme="dark"] .game-mode-menu {box-shadow:0 18px 44px #00000078,0 2px 8px #00000045}
 .game-mode-menu button,.board-reminder,.club-invite,.quick {
-  border:0; border-radius:8px; background:transparent; color:var(--muted); font-weight:760;
-  display:flex; align-items:center; justify-content:center; gap:9px; font-size:14px; padding:10px 6px;
+  border:0; border-radius:9px; background:transparent; color:var(--muted); font-weight:740;
+  display:flex; align-items:center; justify-content:center; gap:8px; font-size:13.5px; padding:9px 8px;
 }
-.game-mode-menu button {min-height:42px;justify-content:flex-start;padding:8px 10px;font-size:12px}
-.game-mode-menu button svg {flex:none;color:var(--muted)}
-.game-mode-menu button[aria-checked=true] {background:color-mix(in srgb,var(--mint) 16%,var(--surface-2));color:var(--ink)}
+.game-mode-menu button {min-height:42px;justify-content:flex-start;padding:8px 11px;border:1px solid transparent;border-radius:10px;font-size:12.5px;transition:background-color .14s ease,border-color .14s ease,color .14s ease}
+.game-mode-menu button svg {flex:none;color:var(--muted);transition:color .14s ease}
+.game-mode-menu button:first-child,.game-mode-menu button[data-mode="board"] {
+  grid-column:1 / -1;position:relative;margin-bottom:7px;
+  border-color:color-mix(in srgb,var(--gold) 36%,var(--edge));
+  background:color-mix(in srgb,var(--gold) 10%,var(--surface));
+  color:var(--ink);
+}
+.game-mode-menu button:first-child::after,.game-mode-menu button[data-mode="board"]::after {
+  content:"";position:absolute;left:2px;right:2px;bottom:-7px;height:1px;background:var(--edge);pointer-events:none;
+}
+.game-mode-menu button:first-child svg:first-child,.game-mode-menu button[data-mode="board"] svg:first-child {color:color-mix(in srgb,var(--gold) 82%,#8a5600)}
+[data-theme="dark"] .game-mode-menu button:first-child svg:first-child,[data-theme="dark"] .game-mode-menu button[data-mode="board"] svg:first-child {color:var(--gold)}
+.game-mode-menu button:hover {background:var(--surface-2);border-color:color-mix(in srgb,var(--gold) 52%,var(--edge));color:var(--ink)}
+.game-mode-menu button:hover svg:first-child {color:color-mix(in srgb,var(--gold) 84%,#8a5600)}
+[data-theme="dark"] .game-mode-menu button:hover svg:first-child {color:var(--gold)}
+.game-mode-menu button[aria-checked=true] {background:color-mix(in srgb,var(--mint) 15%,var(--surface-2));border-color:color-mix(in srgb,var(--mint) 48%,var(--edge));color:var(--ink)}
+.game-mode-menu button[aria-checked=true] svg:first-child {color:var(--mint)}
 .game-mode-menu button[aria-checked=true] svg:last-child {margin-left:auto;color:var(--mint)}
-.game-mode-menu button:hover,.club-invite:hover,.quick:hover {background:var(--surface-2);color:var(--ink)}
-.game-mode-trigger i,.game-mode-menu button i {width:7px;height:7px;border-radius:50%;background:#dc9652;margin-left:auto}
+.game-mode-menu button:focus-visible {outline:2px solid var(--gold);outline-offset:-2px}
+.club-invite:hover,.quick:hover {background:var(--surface-2);color:var(--ink)}
+.game-mode-trigger i,.game-mode-menu button i {width:7px;height:7px;border-radius:50%;background:#dc9652;margin-left:auto;box-shadow:0 0 0 2px #dc965238}
 .board-reminder {width:100%;margin-bottom:10px;background:var(--surface);color:var(--ink)}
 .board-reminder .timer {margin:0 6px;color:inherit}
 @media(min-width:901px){
   .workspace.play-workspace:not(.club-workspace) {--board-size:min(1080px,max(540px,100dvh - 146px),100vw - 410px)}
 }
 .workspace.club-workspace {max-width:1180px;padding-block:16px 28px}
-.club-head {display:flex;align-items:center;gap:12px;margin:17px 0}
+.club-head {display:flex;align-items:center;gap:10px;margin:17px 0}
 .club-head h1,.preview-copy h2 {font:760 clamp(23px,2.4vw,32px)/1.15 var(--display);letter-spacing:-.04em}
-.club-head strong {display:flex;gap:9px;align-items:center;margin-left:auto;font:650 16px var(--display)}
+.club-head strong {display:inline-flex;gap:7px;align-items:center;margin-left:auto;min-height:36px;padding:5px 13px;border:1px solid color-mix(in srgb,var(--gold) 48%,var(--edge));border-radius:999px;background:color-mix(in srgb,var(--gold) 12%,var(--surface));color:var(--ink);font:720 14.5px/1 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap;box-shadow:inset 0 1px 0 #ffffff40}
+.club-head strong svg {color:color-mix(in srgb,var(--gold) 82%,#8b5700)}
+[data-theme="dark"] .club-head strong {box-shadow:inset 0 1px 0 #ffffff12}
+[data-theme="dark"] .club-head strong svg {color:var(--gold)}
 .club-head .button,.club-invite {font-size:13px}
-.club-invite {letter-spacing:.07em;padding:8px}
+.club-invite {min-height:36px;padding:6px 11px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);color:var(--ink);letter-spacing:.05em;transition:border-color .15s ease,background-color .15s ease,color .15s ease}
+.club-invite svg {color:var(--muted);transition:color .15s ease}
+.club-invite:hover {border-color:color-mix(in srgb,var(--gold) 66%,var(--edge));background:var(--surface-2)}
+.club-invite:hover svg {color:color-mix(in srgb,var(--gold) 82%,#8b5700)}
+[data-theme="dark"] .club-invite:hover svg {color:var(--gold)}
+.club-invite:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
 .durak-layout .club-dock:empty {display:none}
 .club-play,.club-aside {
   min-width:0;background:var(--surface);border:1px solid var(--edge);border-radius:16px;
@@ -116,8 +145,8 @@
   .game-mode-trigger {min-height:40px;min-width:200px}
   .club-head {gap:8px;margin:12px 0}
   .club-head h1 {font-size:21px}
-  .club-head strong {font-size:14px}
-  .club-head .button,.club-invite {font-size:12px;padding:6px 8px;min-height:32px}
+  .club-head strong {font-size:13px;min-height:32px;padding:4px 10px}
+  .club-head .button,.club-invite {font-size:12px;padding:6px 9px;min-height:32px}
   .club-dock {padding:12px}
   .club-status {font-size:13px;gap:5px;text-align:center}
   .club-actions .button {font-size:12px;padding:7px 9px}
@@ -158,31 +187,80 @@
 .buy-in {font-weight:680;font-size:14px}
 .buy-in select {width:62px}
 .poker-dock input[type=range] {accent-color:#e4a834;width:clamp(80px,11vw,160px);padding:0}
-.waiting span {background:var(--surface-2);border-radius:6px;padding:5px 8px;overflow-wrap:anywhere}
+.waiting {width:min(100%,860px)}
+.waiting>b {font:700 13px var(--display);color:#e9f2ee;font-variant-numeric:tabular-nums;margin-right:2px}
+.waiting span,.waiting-seat {display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--edge);border-radius:999px;padding:5px 11px;font-size:12.5px;overflow-wrap:anywhere}
+.waiting-seat .seat-dot {width:7px;height:7px;border-radius:50%;background:#39c98c;flex:none}
+.waiting-seat.is-offline .seat-dot {background:#899ea4}
+.waiting-seat em {font-style:normal;font-weight:660}
+.waiting-seat strong {font:740 12.5px var(--display);color:#ffd982;font-variant-numeric:tabular-nums}
+.waiting-seat small {color:#a9bec2;font-size:11px}
+.waiting-meta {font-variant-numeric:tabular-nums}
+.buy-in-presets {display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap}
 .moves {flex-direction:column}
 .moves .button {min-height:37px}
 .urgent-poker {color:#e56950}
-.street-info {color:var(--muted);font-size:12px}
-.miner-grid {display:grid;grid-template-columns:repeat(5,1fr);gap:7px;width:min(100%,46dvh,412px)}
+.street-info {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+.miner-room {background:#0e2431 !important;border-color:color-mix(in srgb,var(--gold) 18%,var(--edge))}
+.miner-grid {display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:min(100%,46dvh,424px)}
 .miner-grid button {border-radius:12px;aspect-ratio:1;padding:0;display:grid;place-items:center;
   border:1px solid #75b9ab77;color:#95d8c6;background:linear-gradient(145deg,#347969,#1e6158);
-  box-shadow:inset 0 1px 0 #ffffff36,inset 0 -4px 0 #113e3a,0 3px 4px #0b27295c;transition:transform .14s}
+  box-shadow:inset 0 1px 0 #ffffff36,inset 0 -4px 0 #113e3a,0 3px 4px #0b27295c;touch-action:manipulation;transition:transform .14s ease,border-color .14s ease,box-shadow .14s ease}
 .miner-grid button:disabled {opacity:1;cursor:default}
-.miner-grid button:enabled:hover {transform:translateY(-3px);border-color:#f5ce61;color:#f5ce61}
+.miner-grid button:enabled:hover {transform:translateY(-2px);border-color:#f5ce61;color:#f5ce61}
 .miner-grid button.found {background:#0b403d;color:#81ffcb;box-shadow:inset 0 2px 6px #041e1e70}
 .miner-grid .found svg {fill:#159a77;filter:drop-shadow(0 0 6px #55f2aa80)}
 .miner-grid button.mine,.miner-grid button.blast {background:#163936;color:#ffb091}
 .miner-grid button.blast {background:#b94b40;color:white}
 .miner-grid svg {width:58%;height:58%}
-.miner-score {width:min(100%,46dvh,412px);display:flex;align-items:center;justify-content:space-between;font:600 16px var(--display)}
-.miner-score strong {color:#ffd37b;font-size:24px}
+.miner-dock {
+  justify-items:center;gap:12px;padding:16px clamp(14px,3vw,26px) 18px;
+  border-top:1px solid #9bd1de2e;
+  background:linear-gradient(180deg,#102938 0%,#0b1e2b 100%);
+  color:#e9f4f5;
+}
+.miner-dock .inline-error {width:min(100%,640px);margin:0}
+.miner-dock-note {margin:0;color:#c2d8de;font-size:13px;text-align:center}
+.miner-live-dock {width:min(100%,460px);display:grid;gap:10px;justify-items:center}
+.miner-cash-hint {margin:0;color:#c6dce2;font-size:12.5px;text-align:center}
+.miner-cash-btn {width:100%;min-height:46px;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums}
+.miner-cash-btn.is-ready {box-shadow:0 4px 16px #f5bb3d3d}
+.miner-setup {width:min(100%,680px);display:grid;gap:13px}
+.miner-setup-grid {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:12px 16px;align-items:end}
+.miner-mines-group,.miner-bet-group {display:grid;gap:6px;min-width:0}
+.miner-field-label {display:flex;align-items:baseline;gap:6px;color:#e4efe9;font-size:12.5px;font-weight:700}
+.miner-field-label small {color:#9fc1c9;font-size:11.5px;font-weight:600;font-variant-numeric:tabular-nums}
+.miner-bet-controls {display:flex;align-items:center;gap:8px;min-width:0}
+.miner-bet-controls input[type=number],[data-theme="dark"] .miner-bet-controls input[type=number] {
+  width:96px;min-width:82px;height:40px;padding:6px 10px;
+  border:1px solid #587f8d;border-radius:9px;background:#091a26;color:#fff7e2;
+  font:720 15px var(--display);font-variant-numeric:tabular-nums;text-align:center;
+}
+.miner-bet-controls input[type=number]:focus-visible {outline:2px solid #f4d27c;outline-offset:2px;border-color:#f4d27c}
+.miner-pill-row {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;flex:1;min-width:0}
+.miner-quick-bets {grid-template-columns:repeat(4,minmax(0,1fr))}
+.miner-pill {
+  display:inline-flex;align-items:center;justify-content:center;gap:4px;
+  min-height:40px;padding:5px 4px;border:1px solid #527885;border-radius:9px;
+  background:#143344;color:#e8f3f4;font:700 12.5px var(--display);font-variant-numeric:tabular-nums;
+  touch-action:manipulation;transition:background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+.miner-pill:enabled:hover {border-color:#f2ce78;background:#1e475c;color:#fff9ea}
+.miner-pill[aria-pressed=true] {border-color:#f3cf76;background:#e4b34a;color:#142830}
+.miner-pill:focus-visible {outline:2px solid #f4d27c;outline-offset:2px}
+.miner-start-btn {width:100%;min-height:46px;justify-content:center;font-size:15px;font-variant-numeric:tabular-nums}
 @media(max-width:780px){
   .felt.multiplayer {padding-inline:13px}
-  .poker-dock form,.poker-dock label {gap:5px}
-  .poker-dock .button {padding:8px;font-size:12px}
-  .poker-dock input[type=number] {width:74px}
-  .miner-grid,.miner-score {max-width:88%}
-  .miner-grid button {border-radius:8px}
+  .poker-dock form,.poker-dock label {gap:6px}
+  .poker-dock .button {padding:8px 10px;font-size:12px}
+  .poker-dock input[type=number] {width:78px}
+  .miner-grid {max-width:100%;gap:6px}
+  .miner-grid button {border-radius:9px}
+  .miner-setup-grid {grid-template-columns:1fr;gap:11px}
+  .miner-bet-controls {flex-wrap:wrap}
+  .miner-bet-controls input[type=number] {width:100%}
+  .miner-quick-bets {width:100%;flex:1 0 100%}
+  .miner-pill {min-height:42px}
 }
 .moves form label,.buy-in label {flex-direction:row;flex-wrap:nowrap}
 .moves form input[type=number],.buy-in input[type=number] {width:86px}
@@ -195,19 +273,26 @@
 }
 
 /* Room presence */
-.club-roster {display:flex;align-items:center;gap:8px 18px;flex-wrap:wrap;margin:0 0 15px;
-  padding:10px 15px;background:var(--surface);border:1px solid var(--edge);border-radius:14px}
+.club-roster {display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin:0 0 15px;
+  padding:9px 14px;background:var(--surface);border:1px solid var(--edge);border-radius:14px;box-shadow:0 2px 8px #12343508}
 .club-roster>strong,.club-roster>div {display:flex;gap:8px;align-items:center;font:600 13px var(--display)}
-.club-roster>strong {padding-right:14px;border-right:1px solid var(--edge);color:var(--muted)}
-.club-roster>div>span {position:relative;display:grid;place-items:center;width:32px;height:32px;
+.club-roster>strong {padding-right:12px;border-right:1px solid var(--edge);color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.club-roster>strong svg {color:var(--mint)}
+.club-roster>div {padding:4px 9px 4px 5px;border:1px solid transparent;border-radius:999px;background:color-mix(in srgb,var(--surface-2) 60%,transparent);transition:border-color .15s ease,background-color .15s ease}
+.club-roster>div.here {border-color:color-mix(in srgb,var(--mint) 36%,var(--edge));background:color-mix(in srgb,var(--mint) 9%,var(--surface))}
+.club-roster>div.away {opacity:.72}
+.club-roster>div>span {position:relative;display:grid;place-items:center;width:30px;height:30px;flex:none;
   border-radius:50%;background:color-mix(in srgb,currentColor 13%,var(--surface))}
-.club-roster .member-icon-button {width:32px;height:32px;padding:0;border:0;color:inherit;cursor:pointer}
-.club-roster .member-icon-button:hover {outline:2px solid var(--action);outline-offset:2px}
+.club-roster>div.viewer>span {color:var(--muted);background:var(--surface-2)}
+.club-roster>div.viewer>span:after {display:none}
+.club-roster .member-icon-button {width:30px;height:30px;padding:0;border:0;color:inherit;cursor:pointer}
+.club-roster .member-icon-button:hover {outline:2px solid var(--gold);outline-offset:2px}
 .club-roster>div>span:after {content:"";position:absolute;bottom:0;right:0;width:8px;height:8px;
-  border-radius:50%;background:#32be81;outline:2px solid var(--surface)}
+  border-radius:50%;background:#29b77a;outline:2px solid var(--surface)}
 .club-roster>.away>span:after {background:#94a4aa}
-.club-roster small {display:block;font:500 11px var(--display);color:var(--muted)}
-.club-roster .here small {color:var(--mint)}
+.club-roster small {display:block;font:540 11px/1.2 var(--display);color:var(--muted)}
+.club-roster .here small {color:var(--mint);font-weight:660}
+.club-roster b {display:inline-flex;align-items:center;gap:4px;line-height:1.2}
 .club-roster b svg,.guide-key span,.poker-combo em {color:#b57b15;font-style:normal}
 [data-theme=dark] :is(.guide-key span,.poker-combo em,.club-roster b svg) {color:#ffce6c}
 .guide-key {display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:0 6px 6px;color:var(--muted);font-size:12px}
@@ -263,14 +348,32 @@
 }
 
 /* Shared felt-side betting rail */
-.club-dock.poker-dock {position:relative;z-index:1;display:grid;justify-items:center;gap:11px;padding:15px clamp(14px,3vw,28px) 18px;border:0;border-top:1px solid color-mix(in srgb,var(--gold) 18%,var(--edge));border-radius:0 0 16px 16px;background:linear-gradient(180deg,#102a31,#102229);color:#e6ece7}
-.poker-dock .club-status {width:min(100%,820px);justify-content:space-between;gap:8px 18px;color:#cfddda;font-size:13px;text-align:left}
-.poker-dock .club-status b {color:#f1d39a;font:680 13px var(--display);font-variant-numeric:tabular-nums}
-.poker-dock .street-info {color:#afc1c1}
+.club-dock.poker-dock {position:relative;z-index:1;display:grid;justify-items:center;gap:12px;padding:16px clamp(14px,3vw,28px) 18px;border:0;border-top:1px solid #e1cb8f33;border-radius:0 0 16px 16px;background:linear-gradient(180deg,#102a31 0%,#0c1f27 100%);color:#e6ece7}
+.poker-dock .club-status {width:min(100%,820px);justify-content:space-between;gap:8px 18px;color:#d6e4e0;font-size:13px;text-align:left}
+.poker-dock .club-status b {color:#f5d58e;font:700 13px var(--display);font-variant-numeric:tabular-nums}
+.poker-dock .street-info {padding:3px 10px;border-radius:999px;background:#ffffff0c;color:#c3d6d3;font-variant-numeric:tabular-nums}
+.poker-dock .buy-in {padding:9px 12px;border:1px solid #d5c18a26;border-radius:12px;background:#081c2288;gap:9px}
+.poker-dock .buy-in label {color:#e5efe9;font-size:13px;font-weight:680}
+.poker-dock .buy-in input[type=number],[data-theme="dark"] .poker-dock .buy-in input[type=number] {
+  height:38px;width:92px;border:1px solid #587b79;border-radius:8px;background:#0b1e25;color:#fff7e4;
+  font:720 14.5px var(--display);font-variant-numeric:tabular-nums;
+}
+.poker-dock .buy-in input[type=number]:read-only {background:#122b32;border-color:#d8bf7f47;color:#ffe4a0}
+.poker-dock .buy-in input[type=number]:focus-visible {outline:2px solid #f4d27c;outline-offset:2px;border-color:#f4d27c}
+.poker-dock .quick {
+  min-height:38px;min-width:46px;padding:6px 10px;border:1px solid #527472;border-radius:8px;
+  background:#15363c;color:#eaf2ec;font:700 12.5px var(--display);font-variant-numeric:tabular-nums;
+  transition:background-color .14s ease,border-color .14s ease,color .14s ease;
+}
+.poker-dock .quick:enabled:hover {border-color:#efd080;background:#204b52;color:#fff9ec}
+.poker-dock .quick[aria-pressed=true] {border-color:#f4ce72;background:#dfb04b;color:#14282b}
+.poker-dock .quick:focus-visible {outline:2px solid #f4d27c;outline-offset:2px}
+.poker-dock .button.secondary {background:#183840;border-color:#4e7376;color:#edf5f2}
+.poker-dock .button.secondary:hover:not(:disabled) {background:#224a53;border-color:#84a8a8;color:#ffffff}
 .poker-dock .moves {width:min(100%,900px);gap:10px}
 .poker-dock .moves form {width:min(100%,700px);display:grid;grid-template-columns:auto minmax(90px,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid #d4c28a2b;border-radius:12px;background:#ffffff08}
 .poker-dock .moves form label {gap:8px;color:#d9e2dd;font-weight:650}
-.poker-dock .moves form input[type=number] {height:40px;width:94px;border:1px solid #667d7866;border-radius:8px;background:#0e2029;color:#fff8ea;font-weight:700;font-variant-numeric:tabular-nums}
+.poker-dock .moves form input[type=number],[data-theme="dark"] .poker-dock .moves form input[type=number] {height:40px;width:94px;border:1px solid #667d7880;border-radius:8px;background:#0e2029;color:#fff8ea;font-weight:700;font-variant-numeric:tabular-nums}
 .poker-dock .moves form input[type=range] {width:100%;min-width:70px}
 .poker-dock .moves form .button {min-height:40px;padding-inline:15px}
 .poker-dock .moves>.club-actions {gap:8px;justify-content:center}
@@ -279,6 +382,10 @@
 @media(max-width:780px) {
   .club-dock.poker-dock {gap:8px;padding:11px 10px max(13px,env(safe-area-inset-bottom))}
   .poker-dock .club-status {font-size:12px}
+  .poker-dock .buy-in {width:100%;padding:8px 9px}
+  .poker-dock .buy-in-presets {width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+  .poker-dock .buy-in .quick {min-width:0;width:100%;min-height:38px;padding:5px 4px}
+  .poker-dock .buy-in>.button {width:100%;min-height:42px;justify-content:center}
   .poker-dock .moves {gap:8px}
   .poker-dock .moves form {grid-template-columns:1fr auto;padding:8px;gap:8px}
   .poker-dock .moves form label {grid-column:1;justify-content:space-between}
@@ -287,6 +394,10 @@
   .poker-dock .moves form .button {grid-column:2;grid-row:1/3}
   .poker-dock .moves>.club-actions {display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));width:100%}
   .poker-dock .moves>.club-actions .button {min-width:0;width:100%}
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .game-mode-trigger,.game-mode-trigger>svg:last-child,.game-mode-menu button,.game-mode-menu button svg,.club-invite,.club-invite svg,.club-roster>div,.miner-grid button,.miner-pill,.poker-dock .quick {transition:none}
 }
 
 .table-card-challenge {display:block;flex:none;position:relative;margin:0;padding:0;border:0;border-radius:calc(var(--w)*.092);background:transparent;color:inherit;cursor:pointer;line-height:0;touch-action:manipulation}

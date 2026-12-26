@@ -40,34 +40,130 @@
 .score-arc small { color:#ffdda2; font-size:13px; }
 
 
-.felt-miner { background:radial-gradient(ellipse at 50% 65%,#206265,#132c41 78%); }
+.felt-miner { background:radial-gradient(ellipse at 50% 60%,#1f6166 0%,#123145 72%,#0d2233 100%); }
 .felt-miner::before,.felt-miner::after { display:none; }
-.cavern { position:absolute; inset:0; width:100%; height:100%; z-index:-1; }
+.cavern { position:absolute; inset:0; width:100%; height:100%; z-index:-1; opacity:.9; }
 .jewel-art { display:flex; align-items:end; width:min(79%,430px); margin:25px 0 40px; }
 .jewel-art svg { width:35%; transform:rotate(-18deg); filter:drop-shadow(0 12px 8px #001a3480); }
 .jewel-art svg:nth-child(2) { transform:translateY(-18%) scale(1.44); z-index:1; }
 .jewel-art svg:last-child { transform:rotate(18deg); }
-.miner-score span svg { width:23px; height:23px; }
-.miner-score span { font-variant-numeric:tabular-nums; }
-.miner-progress { appearance:none; width:min(100%,46dvh,412px); height:4px; border:none; background:#f5faff27; border-radius:4px; margin:-7px auto -2px; overflow:hidden; }
-.miner-progress::-webkit-progress-bar { background:transparent; }
-.miner-progress::-webkit-progress-value { background:#76f7dd; }
-.miner-progress::-moz-progress-bar { background:#76f7dd; }
-.miner-grid button:not(.mine,.blast,.found) {
-  background:linear-gradient(145deg,#406981,#234156); border-color:#90bdd444;
-  box-shadow:inset 0 2px 0 #baf5fc44,inset 0 -4px 0 #0d2437,0 3px 4px #06122257;
+.miner-hud {
+  width:min(100%,460px);
+  display:grid;
+  grid-template-columns:repeat(4,minmax(0,1fr));
+  gap:8px;
 }
-.rock-cut { width:36%; aspect-ratio:1; transform:rotate(45deg); background:conic-gradient(from 45deg,#7391a4 25%,#89a9b8 0 50%,#243c51 0 75%,#172e46 0); clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,19% 19%,19% 81%,81% 81%,81% 19%,19% 19%); }
-.miner-grid button:enabled:hover { outline:2px solid #f5ca70; outline-offset:-2px; }
-.miner-grid button.found { background:#0b383d; box-shadow:inset 0 2px 8px #021c2666; }
-.miner-grid .found svg { width:80%; height:80%; }
-.miner-felt p { color:#fff9e9; text-shadow:0 1px 4px #00182e; }
+.miner-stat {
+  display:grid;
+  justify-items:center;
+  align-content:center;
+  gap:3px;
+  min-width:0;
+  padding:8px 10px;
+  border:1px solid #9bd1de36;
+  border-radius:12px;
+  background:#0820329e;
+  box-shadow:inset 0 1px 0 #ffffff14;
+  font-variant-numeric:tabular-nums;
+}
+.miner-stat small {
+  color:#b2d0d8;
+  font-size:10.5px;
+  font-weight:680;
+  letter-spacing:.02em;
+  white-space:nowrap;
+}
+.miner-stat span,.miner-stat strong {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  gap:5px;
+  color:#f5fbff;
+  font:740 15px/1.15 var(--display);
+  font-variant-numeric:tabular-nums;
+  white-space:nowrap;
+}
+.miner-stat span svg { width:18px; height:18px; flex:none; }
+.miner-stat.is-factor {
+  border-color:#f2cb7560;
+  background:linear-gradient(180deg,#183546c2,#0d2536cf);
+}
+.miner-stat.is-factor strong { color:#ffd982; font-size:18px; }
+.miner-stat.is-payout.is-paid {
+  border-color:#68dfa96b;
+  background:linear-gradient(180deg,#10423dc9,#0b2e31d4);
+}
+.miner-stat.is-payout.is-paid strong { color:#8cf6c5; }
+.miner-stat.is-won strong { color:#8cf6c5; }
+.miner-stat.is-lost {
+  border-color:#eb857778;
+  background:linear-gradient(180deg,#4a2328c9,#2f1922d4);
+}
+.miner-stat.is-lost strong { color:#ffb0a3; }
+.miner-progress { appearance:none; width:min(100%,460px); height:6px; border:1px solid #8fc9d833; background:#091e2fb8; border-radius:999px; margin:-6px auto -2px; overflow:hidden; }
+.miner-progress::-webkit-progress-bar { background:transparent; }
+.miner-progress::-webkit-progress-value { background:linear-gradient(90deg,#3cd4ad,#8fffe0); border-radius:999px; transition:width .24s ease; }
+.miner-progress::-moz-progress-bar { background:linear-gradient(90deg,#3cd4ad,#8fffe0); border-radius:999px; }
+.miner-grid button:not(.mine,.blast,.found) {
+  background:linear-gradient(155deg,#3e6a82 0%,#26495f 68%,#1d394c 100%);
+  border-color:#93c4dc4d;
+  box-shadow:inset 0 1.5px 0 #c8f6ff47,inset 0 -4px 0 #0d2234,0 4px 8px #05112066;
+}
+.rock-cut {
+  width:34%; aspect-ratio:1; transform:rotate(45deg);
+  background:conic-gradient(from 45deg,#7ea0b4 25%,#9bbad0 0 50%,#233c52 0 75%,#182f46 0);
+  clip-path:polygon(0 0,100% 0,100% 100%,0 100%,0 0,19% 19%,19% 81%,81% 81%,81% 19%,19% 19%);
+  transition:transform .16s ease,filter .16s ease;
+}
+.miner-grid button:enabled:hover,.miner-grid button:focus-visible {
+  border-color:#f6cf73;
+  box-shadow:inset 0 1.5px 0 #fff1c25c,inset 0 -4px 0 #142f42,0 0 0 2px #f6cf7355,0 6px 14px #04101f7a;
+}
+.miner-grid button:focus-visible { outline:2px solid #ffe08a; outline-offset:2px; z-index:2; }
+.miner-grid button:enabled:hover .rock-cut,.miner-grid button:focus-visible .rock-cut { filter:brightness(1.25); transform:rotate(45deg) scale(1.06); }
+.miner-grid button.found {
+  border-color:#57e4b278;
+  background:radial-gradient(circle at 50% 48%,#135a59 0%,#0b383e 76%,#082930 100%);
+  box-shadow:inset 0 2px 10px #02182285,0 0 14px #44e6b430;
+}
+.miner-grid .found svg { width:76%; height:76%; filter:drop-shadow(0 0 9px #64f7c899); }
+.miner-grid button.mine {
+  border-color:#d88c7960;
+  background:radial-gradient(circle at 50% 45%,#362934,#1c212e 82%);
+  color:#ffb69b;
+  box-shadow:inset 0 2px 8px #070d1888;
+}
+.miner-grid button.blast {
+  border-color:#ffd0c4;
+  background:radial-gradient(circle at 40% 35%,#e05749,#9e2722 82%);
+  color:#ffffff;
+  box-shadow:inset 0 1px 0 #ffd8cc80,0 0 18px #eb544575;
+}
+.miner-banner {
+  margin:0;
+  max-width:460px;
+  width:100%;
+  padding:8px 14px;
+  border:1px solid #96c8d838;
+  border-radius:11px;
+  background:#081f30b0;
+  color:#eaf6f9;
+  font:620 13px/1.4 var(--display);
+  font-variant-numeric:tabular-nums;
+  text-shadow:none;
+}
+.miner-banner.tone-playing { border-color:#f0ca7259; background:#102b3dc4; color:#fff5db; }
+.miner-banner.tone-won { border-color:#69dfa978; background:#0e3a34cf; color:#c8ffe4; }
+.miner-banner.tone-lost { border-color:#e8857478; background:#3f1e24cf; color:#ffd7cf; }
 @media (prefers-reduced-motion:no-preference) {
   .playable .pc { transition:transform .2s ease-out; }
   .card-fan .fan-card { transition:translate .17s ease-out; }
   .card-fan .fan-card:hover { translate:0 -7px; }
   .miner-grid .found svg { animation:crystal-out .35s ease-out; }
   @keyframes crystal-out { from { transform:scale(.42) rotate(-20deg); } 70% { transform:scale(1.1); } }
+}
+@media (prefers-reduced-motion:reduce) {
+  .miner-progress::-webkit-progress-value,.rock-cut { transition:none; }
 }
 @media (max-width:640px) {
   .card-fan { width:min(100%,330px); }
@@ -76,8 +172,12 @@
   .felt-blackjack .score-arc { width:106px; }
   .score-arc b { font-size:26px; }
   .score-arc small { font-size:11px; }
-  .miner-progress { width:min(88%,46dvh); }
-  .miner-felt p { background:#0c2338ab; padding:3px 8px; border-radius:5px; }
+  .miner-hud { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .miner-stat { padding:7px 8px; }
+  .miner-stat strong,.miner-stat span { font-size:14px; }
+  .miner-stat.is-factor strong { font-size:16px; }
+  .miner-progress { width:100%; }
+  .miner-banner { font-size:12px; padding:7px 10px; }
 }
 
 .preview-copy { display:grid; justify-items:center; gap:10px; }
@@ -103,12 +203,25 @@
 .holdem .my-seat:before {display:none}
 .hand-layout-picker {display:flex;align-items:center;gap:7px;color:#ffe5ba;font-size:12px;font-weight:650}
 .hand-layout-picker select {width:auto;min-height:30px;padding:3px 27px 3px 9px;border:1px solid #eed49a66;border-radius:8px;color:#fff4dd;background:#0c2635;font:600 12px var(--display)}
-.arcade-rule-form {display:grid;gap:16px}
-.arcade-rule-form section {display:grid;gap:11px;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--panel-soft)}
-.arcade-rule-form h3 {margin:0;font:700 17px var(--display)}
-.arcade-rule-form label:not(.check-line) {display:grid;gap:6px;font-size:13px;font-weight:650}
-.arcade-rule-form select {min-height:40px;padding:7px 10px;border:1px solid var(--line-strong);border-radius:9px;color:var(--ink);background:var(--panel);font:inherit}
-.arcade-rule-form fieldset {display:flex;flex-wrap:wrap;gap:12px;border:1px solid var(--line);border-radius:9px;padding:10px}
-.arcade-rule-form fieldset label,.arcade-rule-form .check-line {display:flex;align-items:center;gap:7px;font-size:13px}
-.arcade-rule-form small {color:var(--muted);line-height:1.45}
-.arcade-rule-form>button {justify-self:start}
+.arcade-rule-form {display:grid;gap:15px}
+.arcade-rule-form section {display:grid;gap:12px;padding:16px;border:1px solid var(--edge);border-radius:14px;background:var(--surface-2)}
+.arcade-rule-form h3 {margin:0;padding-bottom:8px;border-bottom:1px solid var(--edge);color:var(--ink);font:720 16px/1.2 var(--display);letter-spacing:-.02em}
+.arcade-rule-form label:not(.check-line) {display:grid;gap:6px;color:var(--ink);font-size:13px;font-weight:660}
+.arcade-rule-form select {min-height:42px;height:auto;padding:8px 12px;border:1px solid var(--field-edge, var(--edge));border-radius:9px;color:var(--ink);background:var(--surface);font:600 13.5px var(--display);cursor:pointer;transition:border-color .15s ease}
+.arcade-rule-form select:hover {border-color:color-mix(in srgb,var(--gold) 68%,var(--field-edge, var(--edge)))}
+.arcade-rule-form select:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
+[data-theme="dark"] .arcade-rule-form select {background:var(--field, var(--surface))}
+.arcade-rule-form fieldset {display:flex;flex-wrap:wrap;gap:8px;margin:0;border:1px solid var(--edge);border-radius:10px;padding:10px 12px;background:var(--surface)}
+.arcade-rule-form legend {padding:0 6px;color:var(--muted);font-size:12px;font-weight:700}
+.arcade-rule-form fieldset label {display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:640;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
+.arcade-rule-form fieldset label:hover {border-color:color-mix(in srgb,var(--gold) 65%,var(--edge))}
+.arcade-rule-form fieldset label:has(input:checked) {border-color:color-mix(in srgb,var(--gold) 78%,var(--edge));background:color-mix(in srgb,var(--gold) 15%,var(--surface))}
+.arcade-rule-form fieldset input[type="radio"] {accent-color:var(--gold);width:16px;height:16px;margin:0;cursor:pointer}
+.arcade-rule-form .check-line {display:flex;align-items:center;gap:9px;margin:0;padding:9px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:650;cursor:pointer;transition:border-color .15s ease}
+.arcade-rule-form .check-line:hover {border-color:color-mix(in srgb,var(--gold) 65%,var(--edge))}
+.arcade-rule-form .check-line input[type="checkbox"] {accent-color:var(--gold);width:16px;height:16px;cursor:pointer}
+.arcade-rule-form small {color:var(--muted);font-size:12px;line-height:1.45}
+.arcade-rule-form>button {justify-self:start;min-height:42px;padding-inline:18px}
+@media (prefers-reduced-motion:reduce) {
+  .arcade-rule-form select,.arcade-rule-form fieldset label,.arcade-rule-form .check-line {transition:none}
+}
