@@ -428,6 +428,10 @@
 @container lobby-home (min-width: 980px) {
   .lobby-directory.is-home .lobby-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 13px; }
 }
+@container lobby-home (max-width: 420px) {
+  .lobby-group-stats, .lobby-group-mode-arrow { display: none; }
+  .lobby-group-create { min-height: 38px; padding-inline: 7px; }
+}
 @container (max-width: 310px) {
   .lobby-search { gap: 6px; padding-inline: 8px; }
   .lobby-card { padding: 11px; gap: 9px; }
@@ -560,9 +564,9 @@
   position: relative; width: 100%; height: 46px; border-radius: 12px;
   color: color-mix(in srgb, var(--pawn) 70%, var(--ink));
   background: linear-gradient(160deg, color-mix(in srgb, var(--pawn) 9%, var(--surface)), var(--surface-2));
-  transition: transform .16s cubic-bezier(.3,1.5,.6,1), box-shadow .16s, border-color .16s, background .16s;
+  transition: transform .16s cubic-bezier(.22,1,.36,1), box-shadow .16s, border-color .16s, background .16s;
 }
-.pawn-picker > button svg { width: 24px; height: 24px; transition: transform .2s cubic-bezier(.3,1.6,.6,1); }
+.pawn-picker > button svg { width: 24px; height: 24px; transition: transform .2s cubic-bezier(.22,1,.36,1); }
 .pawn-picker > button:hover:not([aria-pressed=true]) { transform: translateY(-2px); box-shadow: 0 5px 10px color-mix(in srgb, var(--pawn) 28%, transparent); }
 .pawn-picker > button:hover svg { transform: scale(1.14) rotate(-4deg); }
 .pawn-picker > button:active { transform: scale(.94); }
@@ -570,7 +574,7 @@
   color: #fff; border-color: #fff8e6;
   background: radial-gradient(circle at 30% 22%, #fff7, transparent 62%), var(--pawn);
   box-shadow: 0 0 0 2px var(--pawn), 0 6px 14px color-mix(in srgb, var(--pawn) 45%, transparent);
-  animation: token-pick .32s cubic-bezier(.3,1.6,.6,1);
+  animation: token-pick .32s cubic-bezier(.22,1,.36,1);
 }
 .pawn-picker > button[aria-pressed=true] svg { filter: drop-shadow(0 1px 1px #0006); }
 [data-theme="dark"] .pawn-picker > button[aria-pressed=true] { color: #fff; background: radial-gradient(circle at 30% 22%, #fff6, transparent 62%), var(--pawn); }
@@ -580,10 +584,10 @@
 .board .token {
   background: radial-gradient(circle at 30% 22%, #ffffffb8, transparent 58%), linear-gradient(160deg, var(--token), color-mix(in srgb, var(--token) 62%, #000));
   color: #fff; transition: left .28s cubic-bezier(.4,.1,.2,1), top .28s cubic-bezier(.4,.1,.2,1), box-shadow .2s;
-  animation: token-drop .45s cubic-bezier(.3,1.5,.6,1) backwards;
+  animation: token-drop .45s cubic-bezier(.22,1,.36,1) backwards;
 }
 .board .token svg { filter: drop-shadow(0 1px 1px #0007); }
-.board .token-current { animation: token-drop .45s cubic-bezier(.3,1.5,.6,1) backwards, token-hop 1.6s ease-in-out .5s infinite, token-beacon 2s ease-in-out infinite; }
+.board .token-current { animation: token-drop .45s cubic-bezier(.22,1,.36,1) backwards, token-hop 1.6s ease-in-out .5s 1, token-beacon 2s ease-in-out infinite; }
 @keyframes token-drop { from { scale: 1.7; opacity: 0; } }
 @keyframes token-hop { 0%, 70%, 100% { translate: 0 0; } 82% { translate: 0 -14%; } 92% { translate: 0 0; } }
 @media (prefers-reduced-motion: reduce) {
@@ -598,18 +602,18 @@
 .board .tile.tile-property.owned:not(.mortgaged) {
   background-image: linear-gradient(145deg, #ffffff40 0%, transparent 46%), linear-gradient(0deg, color-mix(in srgb, var(--owner-color) 12%, transparent), transparent 60%);
   box-shadow: inset 0 0 0 clamp(1.5px,.35cqw,3px) var(--owner-color), inset 0 0 14px color-mix(in srgb, var(--owner-color) 30%, transparent);
-  animation: tile-claim .75s cubic-bezier(.2,1.2,.4,1);
+  animation: tile-claim .75s cubic-bezier(.22,1,.36,1);
 }
 .board .tile-ownership {
   background: linear-gradient(180deg, color-mix(in srgb, var(--owner-color) 70%, white), var(--owner-color));
   box-shadow: inset 0 1px 0 #ffffff80, 0 0 8px color-mix(in srgb, var(--owner-color) 55%, transparent);
-  animation: owner-band .5s cubic-bezier(.3,1.3,.5,1) backwards;
+  animation: owner-band .5s cubic-bezier(.22,1,.36,1) backwards;
 }
 .board .north .tile-ownership { transform-origin: bottom; }
 .board .south .tile-ownership { transform-origin: top; }
 .board .west .tile-ownership { transform-origin: right; }
 .board .east .tile-ownership { transform-origin: left; }
-.board .tile-stars-visible svg { animation: star-pop .4s cubic-bezier(.3,1.6,.6,1) backwards; }
+.board .tile-stars-visible svg { animation: star-pop .4s cubic-bezier(.22,1,.36,1) backwards; }
 .board .tile.tile-active { animation: tile-land .6s ease-out; }
 @keyframes tile-claim { 0% { filter: brightness(1.7) saturate(1.5); scale: 1.14; z-index: 5; } 60% { scale: .98; } 100% { filter: none; scale: 1; } }
 @keyframes owner-band { from { transform: scale(0); opacity: 0; } }
@@ -631,7 +635,7 @@
 .asset-row b { font-size: 14px; }
 
 /* Interface: active player */
-.play-workspace .players-panel .player-active { animation: turn-in .5s cubic-bezier(.3,1.3,.5,1); }
+.play-workspace .players-panel .player-active { animation: turn-in .5s cubic-bezier(.22,1,.36,1); }
 .play-workspace .players-panel .player-active::after { animation: turn-dot 1.8s ease-in-out infinite; }
 @keyframes turn-in { from { transform: translateX(-6px); filter: brightness(1.2); } }
 @keyframes turn-dot { 50% { box-shadow: 0 0 0 6px color-mix(in srgb, var(--player) 8%, transparent); } }

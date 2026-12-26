@@ -24,7 +24,7 @@ import { useFieldScreen } from './useFieldScreen.ts'
 import { Invite } from './Invite.tsx'
 import { HomeScreen } from './HomeScreen.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
-import { buildEntrySearch, parseEntryRoute } from '../shared/lobby.ts'
+import { buildEntrySearch, parseEntryRoute, primaryLobbyMode } from '../shared/lobby.ts'
 import type { EntryView } from '../shared/lobby.ts'
 import { Arcade, ArcadeRules, ArcadeRulesForm, ModeTabs, Preview, modes } from './Arcade.tsx'
 import type { Mode, CardAct } from './Arcade.tsx'
@@ -291,9 +291,13 @@ export default function App() {
     if (room) return
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
     if (viewChanged) window.scrollTo({ top: 0, behavior: 'instant' })
+    if (entryView === 'home' && mode === 'browse' && !viewChanged) {
+      document.querySelector<HTMLButtonElement>('.home-join-toggle')?.focus()
+      return
+    }
     const heading = entryHeading.current ?? document.getElementById('home-title')
     heading?.focus({ preventScroll: true })
-    if (mode !== 'browse' && matchMedia('(max-width: 1099px)').matches) {
+    if (mode !== 'browse' && (entryView === 'home' || matchMedia('(max-width: 1099px)').matches)) {
       (entryHeading.current?.closest('.entry-panel') ?? heading)?.scrollIntoView({ block: 'start', behavior: reduce ? 'instant' : 'smooth' })
     }
   }, [mode, entryView, room])
@@ -354,6 +358,15 @@ export default function App() {
     browseRooms()
     if (nextEntryMode !== 'browse') setMode(nextEntryMode)
     pushEntryUrl('mode', target)
+  }
+  function backToModeLobbies() {
+    browseRooms()
+    const url = new URL(location.href)
+    if (!url.searchParams.has('room') && !url.searchParams.has('watch')) return
+    url.searchParams.delete('room')
+    url.searchParams.delete('watch')
+    url.searchParams.set('game', gameMode)
+    history.replaceState(null, '', url)
   }
   function toggleJoinCode() {
     if (mode === 'join') browseRooms()
@@ -547,16 +560,19 @@ export default function App() {
       return false
     }
     const session = mode === 'join' ? savedSession(code, spectator) : undefined
-    if (session) return run(() => connection.resume(session))
+    const target = entryView === 'home' && selectedLobby ? primaryLobbyMode(selectedLobby) : gameMode
+    if (session) return resumeLobby(session, target)
     if (!profile.name.trim()) {
       formName.current?.querySelector<HTMLInputElement>('[autocomplete="nickname"]')?.focus()
       setError('Введіть своє ім’я.')
       return false
     }
     const data = { ...entryProfile, name: (authUser?.username ?? profile.name).trim() }
-    return run(() => mode === 'create' ? connection.attach('create', { ...data, listed, registeredOnly,
+    const joined = await run(() => mode === 'create' ? connection.attach('create', { ...data, listed, registeredOnly,
       password: passwordEnabled ? creationPassword : undefined })
       : connection.attach('join', { code, profile: data, spectator, fromList, password: joinPassword || undefined, inviteId }))
+    if (joined) { setGameMode(target); setEntryView('mode') }
+    return joined
   }
   async function receiveInvite(invite:{code:string;game:string;inviteId:string}) {
     const next=invite.game as Mode
@@ -615,7 +631,7 @@ export default function App() {
     onClick={() => void resumeLobby(previousRoom, gameMode)}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button> : undefined
   const playerRange = gameMode === 'miner' ? '' : gameMode === 'roulette' || gameMode === 'cups' ? '1–6' : '2–6'
   const entryPanel = entryView === 'home' && mode === 'join' ? <section className="panel entry-panel">
-    <button type="button" className="text-button back-lobbies" onClick={browseRooms}><ArrowLeft size={16}/>Усі лобі</button>
+    <button type="button" className="text-button back-lobbies" onClick={browseRooms}><ArrowLeft size={16}/>До меню</button>
     <div className="entry-title">
       <h2 className="entry-heading" tabIndex={-1} ref={entryHeading}>Вхід за кодом</h2>
     </div>
@@ -679,7 +695,7 @@ export default function App() {
           <button type="button" aria-pressed={sounds.enabled} onClick={sounds.toggle}>
             {sounds.enabled ? <Volume2 size={19}/> : <VolumeX size={19}/>} Звук <span>{sounds.enabled ? 'Увімкнено' : 'Вимкнено'}</span>
           </button>
-          <button type="button" onClick={() => { settings.current?.hidePopover(); show('help') }}><CircleHelp size={19}/>Правила гри</button>
+          {(room || entryView === 'mode') && <button type="button" onClick={() => { settings.current?.hidePopover(); show('help') }}><CircleHelp size={19}/>Правила гри</button>}
           <div className={`network ${connected ? '' : 'offline'}`} role="status">
             {connected ? <i /> : <WifiOff size={15} />} {connected ? 'У мережі' : 'З’єднання…'}
           </div>
@@ -705,9 +721,9 @@ export default function App() {
       <div className="layout">
         <aside className="sidebar">
           <section className="panel entry-panel">
-            <button type="button" className="text-button back-lobbies" onClick={mode === 'browse' ? openHomeMenu : browseRooms}>
-              <ArrowLeft size={16}/>{mode === 'browse' ? 'Початкове меню' : 'Усі лобі'}
-            </button>
+            {mode !== 'browse' && <button type="button" className="text-button back-lobbies" onClick={backToModeLobbies}>
+              <ArrowLeft size={16}/>До лобі
+            </button>}
             <div className="entry-title">
               <h1 tabIndex={-1} ref={entryHeading}>{mode === 'create' ? 'Нова кімната' : mode === 'join' ? 'Вхід за кодом' : modes[gameMode][0]}</h1>
               {playerRange && <span><Users size={16}/>{playerRange} гравців</span>}

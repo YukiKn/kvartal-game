@@ -141,7 +141,7 @@ function HandOrderPicker({value,onChange}:{value:DurakHandOrder;onChange:(order:
     <option value="suit">За мастями</option><option value="rank">За старшинством</option><option value="dealt">Як отримані</option>
   </select></label>
 }
-function Showcase({mode}: {mode: CardsMode}) {
+export function Showcase({mode}: {mode: CardsMode}) {
   if (mode==='miner') return <div className="jewel-art"><Crystal/><Crystal/><Crystal/></div>
   if (mode==='roulette') return <RouletteWheel/>
   if (mode==='cups') return <CupsShowcase/>

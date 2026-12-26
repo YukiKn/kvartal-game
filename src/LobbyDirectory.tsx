@@ -292,7 +292,7 @@ export function LobbyDirectory({
       </button>}
     </label>}
 
-    {!isMode && totalRooms > 0 && <div className="lobby-mode-filters" role="group" aria-label="Фільтр за режимом гри">
+    {!isMode && totalRooms > 0 && (filterModes.length > 1 || filterMode !== 'all') && <div className="lobby-mode-filters" role="group" aria-label="Фільтр за режимом гри">
       <button
         type="button"
         className="lobby-mode-pill"
@@ -327,7 +327,7 @@ export function LobbyDirectory({
       <p>У режимі «{modes[gameMode][0]}» поки немає відкритих лобі.</p>
     </div> : <div className="lobby-empty">
       <p>Поки що відкритих лобі немає.</p>
-      <small>Оберіть будь-який режим вище, щоб відкрити екран гри та створити кімнату.</small>
+      <small>Оберіть гру вище, щоб створити свою кімнату.</small>
     </div>)}
 
     {rooms && totalRooms > 0 && groups.length === 0 && <div className="lobby-empty" role="status">
@@ -349,7 +349,7 @@ export function LobbyDirectory({
           disabled={disabled}
           onClick={() => onCreateRoom(filterMode)}
         >
-          <Plus size={16} aria-hidden="true" /> Створити стіл · {modes[filterMode][0]}
+          <Plus size={16} aria-hidden="true" /> Створити кімнату · {modes[filterMode][0]}
         </button>}
       </div>
     </div>}
@@ -388,9 +388,9 @@ export function LobbyDirectory({
                   <span>{modeLabel}</span>
                 </span>}
               </h3>
-              <span className="lobby-group-stats">
+              {groups.length > 1 && <span className="lobby-group-stats">
                 {group.rooms.length} лобі · {playersCountLabel(group.seats)}
-              </span>
+              </span>}
             </div>
             {onCreateRoom && <button
               type="button"
@@ -399,7 +399,7 @@ export function LobbyDirectory({
               onClick={() => onCreateRoom(group.mode)}
             >
               <Plus size={14} aria-hidden="true" />
-              <span>Створити стіл</span>
+              <span>Створити кімнату</span>
             </button>}
           </header>
 

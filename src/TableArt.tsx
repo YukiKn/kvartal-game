@@ -1,3 +1,4 @@
+import { useId } from 'react'
 import type { PlayingCard } from '../shared/protocol.ts'
 
 const pipRows: Record<number, number[]> = {
@@ -56,10 +57,11 @@ function Chip({x,y,color,value}: {x:number; y:number; color:string; value:number
 }
 
 export function CardFan({mode}: {mode:'durak'|'poker'|'blackjack'}) {
+  const shade = useId()
   const ranks = mode==='poker' ? [10,11,12,13,14] : mode==='durak' ? [6,9,12,14] : [13,14]
   return <svg className="card-fan" viewBox="0 0 480 273" textAnchor="middle" aria-hidden="true">
     <defs>
-      <filter id="card-shade" x="-25%" y="-25%" width="150%" height="160%">
+      <filter id={shade} x="-25%" y="-25%" width="150%" height="160%">
         <feDropShadow dx="0" dy="5" stdDeviation="5" floodColor="#040c14" floodOpacity=".34"/>
       </filter>
     </defs>
@@ -69,7 +71,7 @@ export function CardFan({mode}: {mode:'durak'|'poker'|'blackjack'}) {
       const letter=['J','Q','K','A'][rank-11] ?? rank
       return <g key={rank} transform={'rotate('+angle+' 240 347) translate(177 27)'}>
         <g className="fan-card" color={'♥♦'.includes(suit)?'#ad2e33':'#102d38'} fill="currentColor">
-          <rect width="126" y="2" height="180" fill="#d0b993" rx="10" filter="url(#card-shade)"/>
+          <rect width="126" y="2" height="180" fill="#d0b993" rx="10" filter={`url(#${shade})`}/>
           <rect width="126" height="180" rx="10" fill="#fffcf0" stroke="#ebe2ce"/>
           {[0,180].map(a=><g key={a} transform={'rotate('+a+' 63 90)'}>
             <text x="19" y="30" fontSize={rank===10?23:28} fontWeight="800">{letter}</text>
@@ -80,7 +82,7 @@ export function CardFan({mode}: {mode:'durak'|'poker'|'blackjack'}) {
       </g>
     })}
     {mode==='durak' ? <g transform="translate(348 66) rotate(25 50 75)">
-      <rect y="7" rx="9" width="106" height="157" fill="#d1b088" filter="url(#card-shade)"/>
+      <rect y="7" rx="9" width="106" height="157" fill="#d1b088" filter={`url(#${shade})`}/>
       <rect rx="9" width="106" height="157" fill="#fff1d5"/>
       <rect x="5" y="5" width="96" height="147" rx="5" fill="#8d2f2e"/>
       <image href="/card-engraving.svg" x="5" y="5" width="96" height="147" preserveAspectRatio="none"/>
