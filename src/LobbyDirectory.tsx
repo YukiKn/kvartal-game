@@ -62,6 +62,7 @@ function playerColor(index: number) {
 export function LobbyDirectory({
   rooms,
   gameMode,
+  variant = 'home',
   disabled,
   join,
   resume,
@@ -71,6 +72,7 @@ export function LobbyDirectory({
 }: {
   rooms?: LobbyInfo[]
   gameMode: GameMode
+  variant?: 'home' | 'mode'
   disabled: boolean
   join: (room: LobbyInfo, mode: GameMode, watch: boolean) => void
   resume: (session: Session, mode: GameMode) => void
@@ -78,6 +80,7 @@ export function LobbyDirectory({
   onSelectMode?: (mode: GameMode) => void
   onCreateRoom?: (mode: GameMode) => void
 }) {
+  void variant
   const [query, setQuery] = useState('')
   const [filterMode, setFilterMode] = useState<GameMode | 'all'>('all')
   const saved = savedRooms()

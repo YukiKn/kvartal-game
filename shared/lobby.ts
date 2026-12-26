@@ -167,3 +167,33 @@ export function countModeActivity(
   }
   return counts
 }
+
+export type EntryView = 'home' | 'mode'
+
+export function isGameMode(value: string | null | undefined): value is GameMode {
+  return Boolean(value && (homeModeOrder as readonly string[]).includes(value))
+}
+
+export function parseEntryRoute(search: string): { view: EntryView; gameMode: GameMode; hasRoomCode: boolean } {
+  const params = new URLSearchParams(search)
+  const roomCode = params.get('room')?.trim().toUpperCase() ?? ''
+  const hasRoomCode = roomCode.length > 0
+  const rawGame = params.get('game')?.trim()
+  const validGame = isGameMode(rawGame) ? rawGame : undefined
+  if (hasRoomCode) return { view: 'mode', gameMode: validGame ?? 'board', hasRoomCode: true }
+  if (validGame) return { view: 'mode', gameMode: validGame, hasRoomCode: false }
+  return { view: 'home', gameMode: 'board', hasRoomCode: false }
+}
+
+export function buildEntrySearch(search: string, state: { view: EntryView; gameMode: GameMode }): string {
+  const params = new URLSearchParams(search)
+  if (state.view === 'home') {
+    params.delete('game')
+    params.delete('room')
+    params.delete('watch')
+  } else {
+    params.set('game', state.gameMode)
+  }
+  const query = params.toString()
+  return query ? `?${query}` : ''
+}
