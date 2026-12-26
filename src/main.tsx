@@ -9,6 +9,7 @@ import './ownership.css'
 import App from './App.tsx'
 import './field.css'
 import './lobbies.css'
+import './home.css'
 
 createRoot(document.getElementById('root')!).render(<App />)
 
