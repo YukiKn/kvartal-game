@@ -363,18 +363,6 @@ input::placeholder { color: #768783; }
 .board .tile-civic { --tile-bg: #dcefe2; --special: #1b7160; color: #21584b; }
 .board .tile-tax { --tile-bg: #f6e2d6; --special: #98452b; color: #683320; }
 .board .tile.tile-casino { --tile-bg: #f2d2bd; --special: #a83f2a; color: #733822; }
-.board .tile-property {
-  display: grid;
-  grid-template: clamp(4px,.9cqw,10px) minmax(0,1fr) clamp(9px,1.6cqw,16px) / minmax(0,1fr);
-  align-items: center;
-  justify-items: center;
-  gap: .2cqw;
-  padding: .38cqw .48cqw;
-}
-.board .tile-property.north { padding-bottom: 1.35cqw; }
-.board .tile-property.south { padding-top: 1.35cqw; }
-.board .tile-property.west { padding-inline: .48cqw 1.35cqw; }
-.board .tile-property.east { padding-inline: 1.35cqw .48cqw; }
 .board .tile-property .tile-stars { display: flex; align-items: center; gap: .18cqw; visibility: hidden; color: #be8914; }
 .board .tile-property .tile-stars-visible { visibility: visible; }
 .board .tile-property .tile-stars svg { width: clamp(4px,1cqw,11px); height: clamp(4px,1cqw,11px); fill: currentColor; stroke: #785b1b; stroke-width: 1.4; }
@@ -383,13 +371,10 @@ input::placeholder { color: #768783; }
 .tile-logo .company-mark.mark-photo { border-radius: 4px; }
 .tile-logo .mark-6 { width: min(100%,6.55cqw); }
 .tile-logo .mark-8 { width: min(100%,8.6cqw); height: min(100%,4.2cqw); }
-.board .tile-property .tile-value { font-size: clamp(6px,1.47cqw,14px); font-weight: 800; }
-.board .tile-property .tile-rent { display: inline-flex; align-items: center; gap: .1em; padding: 1px .25em; border-radius: 3px; color: #174f4b; background: #dcece4; }
 .board .tile-rent svg { width: 1em; height: 1em; stroke-width: 2.4; }
 .board .tile-property .tile-mortgage-value { color: #6f5111; background: #f7ebbd; }
 .board .tile.owned { --tile-bg: #f7faf6; color: #24383c; box-shadow: inset 0 0 0 1.5px var(--owner-color); }
 .board .tile.owned .tile-icon { color: var(--owner-color); }
-.board .tile.owned .tile-stripe { opacity: 1; }
 .board .tile-owner { color: #fff; background: #24484c; border-radius: 3px; }
 .board .tile.owned.mortgaged { background-image: repeating-linear-gradient(-45deg, #183b4114 0 3px, transparent 3px 7px); }
 .board .tile.corner .tile-name { color: inherit; }
@@ -591,24 +576,18 @@ input::placeholder { color: #768783; }
   .entry-panel { --gutter: 12px; }
   .trade-form .form-grid { grid-template-columns: minmax(0, 1fr); }
 }
-@container (max-width: 400px) {
-  .board .tile-property .tile-rent { font-size: 1.68cqw; padding-inline: .15em; }
-}
 @container (max-width: 340px) {
   .board .tile.tile-tax { padding: 0; gap: .15cqw; }
   .board .tile.tile-tax .tile-icon { height: 2.1cqw; }
-  .board .tile-property:not(.owned) .tile-value { font-size: 1.93cqw; }
 }
 
 /* Room and player hierarchy. */
 .room-chip { border-color: #9ba98d; box-shadow: inset 0 1px 0 #ffffff20,0 2px 5px #06181930; }
 .play-workspace .players-panel .player { position: relative; border-color: color-mix(in srgb,var(--edge) 82%,var(--player)); background: color-mix(in srgb,var(--surface) 88%,var(--player)); box-shadow: inset 0 1px 0 #ffffff0b; }
 .play-workspace .players-panel .player-active { outline: 2px solid var(--player); outline-offset: 1px; background: linear-gradient(110deg,color-mix(in srgb,var(--player) 22%,var(--surface)),color-mix(in srgb,var(--surface) 94%,var(--player))); box-shadow: inset 4px 0 0 var(--player),0 4px 12px #06161930; }
-.play-workspace .players-panel .player-active::after { content: ''; position: absolute; top: 11px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--player); box-shadow: 0 0 0 3px color-mix(in srgb,var(--player) 22%,transparent); }
 .play-workspace .room-code { display: inline-flex; align-items: center; padding: 5px 8px; border: 1px solid #d5ad60; border-radius: 6px; background: #f7e9c7; color: #423116; font: 780 11px/1 var(--display); letter-spacing: .08em; }
 [data-theme="dark"] .play-workspace .room-code { border-color: #806b40; background: #3b3528; color: #f4d99b; }
 .board .tile.tile-active .tile-ownership { filter: brightness(1.06); }
 @media (max-width: 690px) {
-  .play-workspace .players-panel .player-active::after { top: 8px; right: 8px; }
   .play-workspace .room-code { font-size: 10px; }
 }

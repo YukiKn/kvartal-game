@@ -14,6 +14,4 @@
 [data-theme=dark] .map-logo svg {color-scheme:dark}
 .company-mark.map-logo {grid-template:minmax(0,1fr) / 100%;background:transparent}
 .tile-logo:has(.map-logo) {grid-template:minmax(0,1fr) / 100%}
-.tile-stars:not(.tile-stars-visible):has(+ .tile-logo .map-logo) {display:none}
-.tile-stars:not(.tile-stars-visible) + .tile-logo:has(.map-logo) {grid-row:1/3}
 .tile-logo .map-logo {padding:4% 2%}

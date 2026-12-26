@@ -38,7 +38,7 @@
 .board-reminder {width:100%;margin-bottom:10px;background:var(--surface);color:var(--ink)}
 .board-reminder .timer {margin:0 6px;color:inherit}
 @media(min-width:901px){
-  .workspace.play-workspace:not(.club-workspace) {--board-size:min(1080px,max(540px,100dvh - 146px),100vw - 410px)}
+  .workspace.play-workspace:not(.club-workspace) {--board-size:min(1080px,max(540px,100dvh - 86px),100vw - 410px)}
 }
 .workspace.club-workspace {max-width:1180px;padding-block:16px 28px}
 .club-head {display:flex;align-items:center;gap:10px;margin:17px 0}

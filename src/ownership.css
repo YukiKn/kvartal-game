@@ -6,10 +6,6 @@
   --owner-band: max(7px, 1.9cqw);
   box-shadow: inset 0 0 0 clamp(1.5px,.35cqw,3px) var(--owner-color);
 }
-.board .tile.owned.north { padding-bottom: calc(var(--owner-band) + .3cqw); }
-.board .tile.owned.south { padding-top: calc(var(--owner-band) + .3cqw); }
-.board .tile.owned.west { padding-right: calc(var(--owner-band) + .3cqw); }
-.board .tile.owned.east { padding-left: calc(var(--owner-band) + .3cqw); }
 .board .tile-ownership {
   position: absolute;
   display: flex;

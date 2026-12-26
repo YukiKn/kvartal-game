@@ -144,8 +144,6 @@ html[data-theme] .club-head .club-balance svg { color: var(--link); }
 .workspace .club-play .waiting-meta { color: #becbed; }
 .workspace .club-play :is(.club-status,.street-info) { color: #edf2ff; }
 html[data-theme] .play-workspace .board-shell { border-color: var(--edge); background: var(--surface); }
-[data-theme=dark] .workspace .board .tile-property:not(.owned) { background-color: #202c4c; }
-[data-theme=dark] .workspace .board .tile-price { color: white; }
 
 
 /* Room chat stays beside the game while there is space for the whole table. */

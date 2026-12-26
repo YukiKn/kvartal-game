@@ -10,8 +10,14 @@ import { CellIcon, TokenIcon, useBoard } from './Icons.tsx'
 import { BoardEffects } from './BoardEffects.tsx'
 import { ownerInitials } from './ownership.ts'
 
-const tracks = [0, 11.7, 20.21, 28.72, 37.23, 45.74, 54.25, 62.76, 71.27, 79.78, 88.3]
-const center = (track: number) => (tracks[track] + (tracks[track + 1] ?? 100)) / 2
+// Shared by the CSS tracks, the console inset and animated pawn positions.
+const cornerPercent = 16
+const trackPercent = (100 - 2 * cornerPercent) / 9
+const center = (track: number) => track === 0 ? cornerPercent / 2
+  : track === 10 ? 100 - cornerPercent / 2 : cornerPercent + (track - .5) * trackPercent
+const wideMarks = new Set(['cocacola', 'visa', 'uber', 'ford', 'chevrolet', 'jeep', 'stripe', 'hbo',
+  'tesco', 'zara', 'dior', 'zalando', 'revolut', 'wise', 'fujifilm', 'paytm', 'alipay', 'bilibili'])
+
 export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, children }: {
   room?: PublicRoom; you?: string | null; select: (cell: Cell) => void
   ownerFocus?: string; clearOwnerFocus: () => void; children?: ReactNode
@@ -63,7 +69,8 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
       <span><b>{focusedOwner.name}</b><small>Виділено компаній · {focusedCount}</small></span>
       <button type="button" onClick={clearOwnerFocus} aria-label="Показати власність усіх гравців" title="Показати всіх"><X size={17} /></button>
     </div>}
-    <div className={`board-shell${children ? ' board-play' : ''}${room?.status === 'lobby' ? ' board-lobby' : ''}${zoomed ? ' board-zoom' : ''}`}>
+    <div style={{ '--board-corner': cornerPercent + '%' } as CSSProperties}
+      className={`board-shell${children ? ' board-play' : ''}${room?.status === 'lobby' ? ' board-lobby' : ''}${zoomed ? ' board-zoom' : ''}`}>
     <div className="board-viewport"><div className="board" aria-label="Ігрове поле, 40 клітинок">
     <div className="city-art">
       <div className="city-heading">
@@ -100,17 +107,21 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
         style={{ '--accent': accent, '--owner-color': owner ? colors[owner.color] : undefined,
           '--focus-color': active ? colors[held.color] : yours ? colors[self.color] : undefined,
           gridColumn: x + 1, gridRow: y + 1 } as CSSProperties}>
-        {accent && !occupied && <span className="tile-stripe" />}
         {owner && <span className="tile-ownership" aria-hidden="true">
           {asset?.mortgaged && <LockKeyhole />}<span>{ownerInitials(owner.name)}</span>
         </span>}
         {isProperty && <span className={`tile-stars${asset?.level ? ' tile-stars-visible' : ''}`} aria-hidden="true">
           {asset?.level ? Array.from({ length: asset.level }, (_, index) => <Star key={index} />) : null}
         </span>}
-        <span className={isProperty ? 'tile-logo' : 'tile-icon'}><CellIcon cell={cell} /></span>
+        <span className={isProperty ? cell.logo && wideMarks.has(cell.logo) ? 'tile-logo wide-mark' : 'tile-logo' : 'tile-icon'}>
+          <CellIcon cell={cell} />
+        </span>
         {!isProperty && <span className="tile-name">{cell.name}</span>}
         {propertyValue && <span className={`tile-value${occupied ? ' tile-rent' : ''}${asset?.mortgaged ? ' tile-mortgage-value' : ''}`}>
-          {rent?.basis === 'dice' ? <><Dice5 aria-hidden="true" />×{toCrowns(rent.rate)}</> : propertyValue}
+          {rent?.basis === 'dice' ? <><Dice5 aria-hidden="true" />×{toCrowns(rent.rate)}</>
+            : isProperty && propertyValue.endsWith(' ₡')
+              ? <span className="card-amount">{propertyValue.slice(0, -2)}<span> ₡</span></span>
+              : propertyValue}
         </span>}
       </button>
     })}
@@ -122,11 +133,11 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
       const isCurrent = room?.status === 'playing' && held?.id === player.id
       const row = Math.floor(share / 3)
       const count = Math.min(3, here.length - row * 3)
-      const spread = (share % 3 - (count - 1) / 2) * (count === 3 ? 2.7 : 3.75)
+      const spread = (share % 3 - (count - 1) / 2) * (count === 3 ? 2.4 : 3.4)
       const horizontal = y === 0 || y === 10
-      const edge = 3.25 - row * 2.8
+      const edge = (pos % 10 === 0 ? 5.6 : 3.1) - row * 2.65
       const px = center(x) + (horizontal ? spread : x === 0 ? -edge : edge)
-      const py = center(y) + (horizontal ? -edge + (y === 10 ? 1 : 0) : spread)
+      const py = center(y) + (horizontal ? (y === 10 ? edge : -edge) : spread)
       return <div key={player.id} title={player.name} aria-label={`${player.name} · ${board[pos].name}`}
         className={`token${isCurrent ? ' token-current' : ''}${player.id === you ? ' token-you' : ''}${here.length >= 3 ? ' token-group' : ''}`}
         style={{ left: px + '%', top: py + '%', '--token': colors[player.color] } as CSSProperties}>

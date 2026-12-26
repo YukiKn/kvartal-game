@@ -11,6 +11,7 @@ import './field.css'
 import './lobbies.css'
 import './home.css'
 import './club.css'
+import './boardTable.css'
 
 createRoot(document.getElementById('root')!).render(<App />)
 

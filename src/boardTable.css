@@ -1,0 +1,144 @@
+/* Property cards face the centre. The outside edge always shows the current price. */
+.board .tile.tile-property {
+  --band: 2.64cqw;
+  --inner: .48cqw;
+  --category: var(--accent, #6275ac);
+  --tile-bg: color-mix(in srgb, var(--category) 6%, white);
+  position: relative;
+  display: grid;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  place-items: center;
+  padding: 0;
+  overflow: hidden;
+}
+[data-theme=dark] .board .tile.tile-property:not(.owned) {
+  --tile-bg: color-mix(in srgb, var(--category) 15%, #192240);
+}
+.board .tile-utility { --accent: #8251ab; }
+.board .tile.tile-property.owned {
+  --owner-band: 2.05cqw;
+  --inner: calc(var(--owner-band) + .4cqw);
+}
+.board .tile-property.owned:has(.tile-stars-visible) { --inner: calc(var(--owner-band) + 1.94cqw); }
+.board .tile-property .tile-logo {
+  position: absolute;
+  width: auto;
+  grid-template: minmax(0,1fr) / minmax(0,1fr);
+  place-items: center;
+  overflow: hidden;
+}
+.board .north .tile-logo { inset: calc(var(--band) + .35cqw) .36cqw var(--inner); }
+.board .south .tile-logo { inset: var(--inner) .36cqw calc(var(--band) + .35cqw); }
+.board .east .tile-logo { inset: .46cqw calc(var(--band) + .52cqw) .46cqw var(--inner); }
+.board .west .tile-logo { inset: .46cqw var(--inner) .46cqw calc(var(--band) + .52cqw); }
+/* Use the long axis for horizontal wordmarks, keeping square emblems upright. */
+.board :is(.north,.south) :is(.wide-mark,.tile-logo:has(.mark-1,.mark-brand-28)) {
+  container-type: size;
+}
+.board :is(.north,.south) :is(.wide-mark,.tile-logo:has(.mark-1,.mark-brand-28)) .company-mark {
+  width: 100cqh; height: 100cqw; transform: rotate(-90deg);
+}
+.board .tile.tile-property .tile-value {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  gap: .12em;
+  font: 740 1.56cqw/1.1 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.025em;
+  border-radius: 0;
+  background: color-mix(in srgb, var(--category) 76%, #111836);
+  color: white;
+}
+.board :is(.north,.south) .tile-value { inset-inline: 0; height: var(--band); }
+.board .north .tile-value { top: 0; }
+.board .south .tile-value { bottom: 0; }
+.board :is(.west,.east).tile-property .tile-value {
+  top: 0; bottom: 0;
+  width: var(--band);
+  writing-mode: vertical-rl;
+}
+.board .west.tile-property .tile-value { left: 0; transform: rotate(180deg); }
+.board .east.tile-property .tile-value { right: 0; }
+.board .tile.tile-property .tile-mortgage-value { color: #281e0b; background: #ffce7b; }
+.board .tile.tile-property .tile-ownership {
+  font-size: 1.44cqw;
+  color: #081127;
+  background: color-mix(in srgb, var(--owner-color) 66%, white);
+  box-shadow: none;
+}
+.board .tile-property .tile-stars-visible { position: absolute; gap: .08cqw; }
+.board .tile-property .tile-stars-visible svg { width: 1.24cqw; height: 1.24cqw; }
+.board .north .tile-stars-visible { bottom: calc(var(--owner-band) + .18cqw); }
+.board .south .tile-stars-visible { top: calc(var(--owner-band) + .18cqw); }
+.board :is(.east,.west) .tile-stars-visible { flex-direction: column; }
+.board .west .tile-stars-visible { right: calc(var(--owner-band) + .18cqw); }
+.board .east .tile-stars-visible { left: calc(var(--owner-band) + .18cqw); }
+
+.board .tile-logo .company-mark.mark-6 { height: min(100%,6.55cqw); }
+/* Stops along the route */
+.board .tile:not(.tile-property) { gap: .7cqw; padding: .3cqw; }
+.board .tile:not(.tile-property) .tile-name { font-size: 1.53cqw; line-height: 1.26; }
+.board .tile:not(.tile-property) .tile-icon {
+  width: 4.4cqw; height: 4.4cqw; border-radius: 32%;
+  background: color-mix(in srgb, var(--special) 12%, transparent);
+}
+.board .tile:not(.tile-property) .tile-icon svg { width: 3cqw; height: 3cqw; }
+.board .tile.corner .tile-icon { width: 6.4cqw; height: 6.4cqw; }
+.board .tile.corner .tile-icon svg { width: 4.5cqw; height: 4.5cqw; }
+.board .tile.corner .tile-name { font-size: 1.94cqw; }
+.board .tile.tile-tax .tile-value { font-size: 1.45cqw; line-height: 1.22; }
+.board .tile:is(.east,.west):not(.tile-property) {
+  display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center;
+  gap: .14cqw .52cqw;
+}
+.board .tile:is(.east,.west) .tile-icon { grid-row: 1 / span 2; align-self: center; }
+.board .tile:is(.east,.west):not(.tile-tax) .tile-name { grid-row: 1 / span 2; align-self: center; max-width: 8cqw; }
+[data-theme=dark] .board .tile.corner.tile-start { --tile-bg: #56e3bf; --special: #09263b; color: var(--special); }
+[data-theme=dark] .board .tile.tile-jail { --tile-bg: #304474; --special: #b8d5ff; color: #ecf4ff; }
+[data-theme=dark] .board .tile.tile-casino { --tile-bg: #462254; --special: #ffade8; color: #ffe4fa; }
+[data-theme=dark] .board .tile.tile-arrest { --tile-bg: #54253a; --special: #ff9a94; color: #ffe1da; }
+[data-theme=dark] .board .tile.tile-tax { --tile-bg: #432536; --special: #ffa78f; color: #ffe2db; }
+[data-theme=dark] .board .tile.tile-civic { --tile-bg: #113d44; --special: #68efcd; color: #d3fff2; }
+[data-theme=dark] .board .tile.tile-chance { --tile-bg: #432e26; --special: #ffbe5e; color: #ffdf9c; }
+
+/* Shared palette for the board and the two draw piles. */
+.board-console .deck-0 { --deck-ink: #ffce86; --deck-fill: #402d2f; --deck-edge: #805443; }
+.board-console .deck-1 { --deck-ink: #7eedda; --deck-fill: #143747; --deck-edge: #336a7b; }
+.board-console .deck-active { background: color-mix(in srgb,var(--deck-ink) 15%,var(--deck-fill)); }
+.board-console .deck-art { box-shadow: none; }
+.workspace[data-game=board] .player-properties:disabled { opacity: 1; background: transparent; }
+.workspace[data-game=board] .player-properties:not(:disabled) { color: var(--ink); }
+.workspace[data-game=board] .player-trade { color: var(--link); }
+.board-shell .board { --ownership-paper: var(--surface); }
+.board-shell .board .tile-property .tile-rent { font-size: 1.4cqw; }
+.board-shell .board .tile-property .tile-mortgage-value { font-size: 1.5cqw; }
+.board-shell .board .tile-property.owned .tile-ownership { z-index: 1; }
+.board-shell .board .tile-property:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
+.board-shell .board-console { background: var(--petrol); gap: 8px; padding: 8px; }
+.board-console .console-brand svg, .board-console .balance-link { color: var(--club-mint); }
+.board-shell .board-console .room-chip, .board-shell .board-zoom-toggle {
+  background: #212e53; border-color: #43557e; color: #e2efff;
+}
+.board-shell .board-console .room-chip:hover, .board-shell .board-zoom-toggle:hover { background: #324570; }
+.board-shell .board-console :is(.control-actions,.activity-tabs,.chat-form) { border-color: #354468; }
+.board-shell .board-console .activity { background: #101933; border-color: #34446b; }
+.board-shell .board-console .activity-tabs button { color: #c4ceed; }
+.board-shell .board-console .activity-tabs button.selected { background: #183544; }
+.board-shell .board-console .button.secondary { background: #29385e; border-color: #50648e; color: #e9f1ff; }
+.board-shell .board-console .button.secondary:hover:enabled { background: #374e82; }
+@media (min-width: 691px) {
+  .board-play:not(.board-lobby) .board-console::before { display: none; }
+  .board-lobby .board-console::before { flex-basis: clamp(72px,12vh,135px); }
+  .board-console .activity:has(.chat-form) { min-height: 129px; }
+}
+@container (max-width: 500px) {
+  .board .card-amount { font-size: 2.12cqw; }
+  .board .card-amount > span { display: none; }
+  .board .tile.tile-property { --band: 3.04cqw; }
+  .board .tile.tile-property.owned { --owner-band: 2.4cqw; }
+  .board .tile.tile-property .tile-ownership { font-size: 1.68cqw; }
+}

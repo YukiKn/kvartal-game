@@ -44,7 +44,7 @@ p { line-height: 1.55; }
 .table-column, .sidebar { min-width: 0; }
 .sidebar { display: flex; flex-direction: column; gap: 15px; }
 .board-shell { background: #111820; border: 1px solid #3c4655; border-radius: 15px; padding: 7px; box-shadow: 0 13px 36px #080c1268; }
-.board { position: relative; display: grid; grid-template: 11.7% repeat(9, minmax(0,1fr)) 11.7% / 11.7% repeat(9, minmax(0,1fr)) 11.7%; aspect-ratio: 1; isolation: isolate; container-type: inline-size;
+.board { position: relative; display: grid; grid-template: var(--board-corner) repeat(9, minmax(0,1fr)) var(--board-corner) / var(--board-corner) repeat(9, minmax(0,1fr)) var(--board-corner); aspect-ratio: 1; isolation: isolate; container-type: inline-size;
   background: #384252; border: 1px solid #384252; gap: 1px; border-radius: 9px; overflow: hidden; }
 .city-art { grid-area: 2 / 2 / 11 / 11; position: relative; min-height: 0; overflow: hidden; display: flex; align-items: flex-start; justify-content: center;
   background: linear-gradient(180deg,#0b122295 0%, transparent 44%, transparent 75%,#090f1a65 100%), url('/city.webp') center 56% / cover; box-shadow: inset 0 0 42px #050a12b0; }
@@ -56,11 +56,6 @@ p { line-height: 1.55; }
 .tile-name { font-size: clamp(5px, 1.25cqw, 12px); line-height: 1.14; font-weight: 800; overflow-wrap: anywhere; }
 .tile-value { color: #bec9dc; font-size: clamp(5px, 1.06cqw, 10.5px); line-height: 1; font-weight: 740; white-space: nowrap; }
 .tile > svg { color: var(--special); width: 2.6cqw; height: 2.6cqw; margin-bottom: .2cqw; }
-.tile-stripe { position: absolute; background: var(--accent); box-shadow: inset 0 1px #ffffff1d; }
-.south .tile-stripe { top: 0; left: 0; right: 0; height: 1.05cqw; }
-.north .tile-stripe { bottom: 0; left: 0; right: 0; height: 1.05cqw; }
-.west .tile-stripe { top: 0; right: 0; bottom: 0; width: 1.05cqw; }
-.east .tile-stripe { top: 0; left: 0; bottom: 0; width: 1.05cqw; }
 .west.tile-street, .east.tile-street { gap: .35cqw; padding-inline: 1.4cqw; }
 .west.tile-street > svg, .east.tile-street > svg { color: var(--accent); width: 1.75cqw; height: 1.75cqw; }
 .corner { gap: .75cqw; background: #253043; }
@@ -75,7 +70,6 @@ p { line-height: 1.55; }
 .tile-utility { --special: #f0c578; }
 .tile-owner { font-size: 1.6cqw; font-weight: 900; line-height: 1; position: absolute; top: 2px; left: 3px; }
 .tile.south .tile-owner, .tile.east .tile-owner, .tile.west .tile-owner { left: auto; right: 3px; }
-.mortgaged .tile-stripe { opacity: .42; }
 .token { position: absolute; z-index: 4; transform: translate(-50%,-50%); transition: left 100ms ease-out, top 100ms ease-out;
   pointer-events: none; display: grid; place-items: center; border-radius: 50%; width: clamp(8px, 2.6cqw, 22px); height: clamp(8px, 2.6cqw, 22px);
   color: #182435; background: var(--token); border: 1.5px solid #f6f7ffdc; box-shadow: 0 2px 5px #000a; }
@@ -298,7 +292,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
 .board-play .city-heading { visibility: hidden; }
 .board-console {
   position: absolute;
-  inset: calc(11.7% + var(--board-inset) + 4px);
+  inset: calc(var(--board-corner) + var(--board-inset));
   display: flex;
   flex-direction: column;
   gap: clamp(6px, 1.05vh, 12px);
@@ -376,7 +370,6 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
 .board .tile.corner .tile-icon { width: 5.1cqw; height: 4.6cqw; background: none; }
 .board .tile.corner .tile-icon svg { width: 3.6cqw; height: 3.6cqw; }
 .board .tile.west, .board .tile.east { padding-inline: 1.05cqw; }
-.board .tile.owned .tile-stripe { background: var(--owner-color); }
 .board .tile-owner { color: #fff; display: flex; align-items: center; gap: 1px; padding: 1px; line-height: 1; font-size: 1.1cqw;
   background: #111a2c; border-radius: 2px; }
 .board .tile-owner svg { width: 1.25cqw; height: 1.25cqw; }
@@ -484,8 +477,8 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
   .board-console .activity {
     position: absolute;
     z-index: 3;
-    left: calc(12cqw + var(--board-inset) + 4px);
-    right: calc(12cqw + var(--board-inset) + 4px);
+    left: calc(var(--board-corner) + var(--board-inset));
+    right: calc(var(--board-corner) + var(--board-inset));
     top: calc(42cqw + 7px);
     height: calc(43cqw - 9px);
     min-height: 0;
