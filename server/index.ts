@@ -45,7 +45,7 @@ if (production && !existsSync(index)) throw new Error('Спершу зберіт
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
 for (const file of ['../package.json', 'index.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
-  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/validation.ts']) {
+  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
 function currentBuild() {
@@ -278,9 +278,15 @@ function updateDirectory(room: PublicRoom) {
     if (!lobbies.delete(room.code)) return
   } else {
     const modes = [...new Set([...host.modes, ...online.flatMap(p => p.modes)])]
+    if (modes.length === 0) modes.push('board')
+    const players = [...members].sort((a, b) => Number(b.id === room.host) - Number(a.id === room.host)).map(p => ({
+      name: p.name, color: p.color, token: p.token, online: p.online, host: p.id === room.host,
+      ready: p.ready, modes: p.modes, ...(p.badge ? { badge: p.badge } : {}),
+    }))
     const entry: LobbyInfo = {
       code: room.code, host: host.name, badge:host.badge, modes, seats: members.length, playing: room.status === 'playing',
       passwordProtected: room.passwordProtected, registeredOnly: room.registeredOnly,
+      players, rules: room.rules, arcadeRules: room.arcadeRules ?? defaultArcadeRules,
     }
     if (JSON.stringify(lobbies.get(room.code)) === JSON.stringify(entry)) return
     lobbies.set(room.code, entry)

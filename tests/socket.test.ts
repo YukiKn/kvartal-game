@@ -12,7 +12,7 @@ import test from 'node:test'
 import { promisify } from 'node:util'
 import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
-import type { LobbyInfo, Result, Session, Snapshot } from '../shared/protocol.ts'
+import { defaultArcadeRules, type LobbyInfo, type Result, type Session, type Snapshot } from '../shared/protocol.ts'
 import { rouletteColor } from '../shared/city.ts'
 
 async function registerPort() {
@@ -97,7 +97,21 @@ test('меню показує активні лобі, зберігає прив
   const b = await value<Session>(second, 'create', { name: 'Богдан', color: 1, listed: false })
   await value(first, 'mode', 'blackjack')
   await until(() => menu.list?.[0]?.modes[0] === 'blackjack')
-  assert.deepEqual(menu.list, [{ code: a.code, host: 'Анна', seats: 1, modes: ['blackjack'], playing: false, passwordProtected:false, registeredOnly:false }])
+  await until(() => first.state?.room.players.length === 1)
+  assert.deepEqual(menu.list, [{
+    code: a.code, host: 'Анна', seats: 1, modes: ['blackjack'], playing: false,
+    passwordProtected: false, registeredOnly: false,
+    players: [{ name: 'Анна', color: 0, token: first.state!.room.players[0].token, online: true, host: true, ready: false, modes: ['blackjack'] }],
+    rules: first.state!.room.rules, arcadeRules: defaultArcadeRules,
+  }])
+  function assertLobbyPrivacy(lobby: LobbyInfo) {
+    const forbidden = ['accountId', 'passwordHash', 'id', 'cash', 'passes', 'email']
+    for (const field of forbidden) assert.equal(field in lobby, false, `LobbyInfo exposed ${field}`)
+    for (const player of lobby.players ?? []) {
+      for (const field of forbidden) assert.equal(field in player, false, `LobbyInfo.players exposed ${field}`)
+    }
+  }
+  assertLobbyPrivacy(menu.list![0])
   const profile = { name: 'Ірина', color: 0 }
   const lobbyJoin = (code: string, spectator = false) => ({ code, profile, spectator, fromList: true })
   assert.equal((await request(visitor, 'join', lobbyJoin(b.code))).ok, false)
@@ -107,6 +121,13 @@ test('меню показує активні лобі, зберігає прив
   const seat = await value<Session>(visitor, 'join', lobbyJoin(a.code))
   await until(() => menu.list?.find(item => item.code === a.code)?.seats === 2)
   assert.deepEqual(first.state?.room.players.map(p => p.color), [0, 1])
+  const joinedLobby = menu.list!.find(item => item.code === a.code)!
+  const joinedPlayers = first.state!.room.players
+  assert.deepEqual(joinedLobby.players, [
+    { name: joinedPlayers[0].name, color: joinedPlayers[0].color, token: joinedPlayers[0].token, online: true, host: true, ready: joinedPlayers[0].ready, modes: joinedPlayers[0].modes },
+    { name: joinedPlayers[1].name, color: joinedPlayers[1].color, token: joinedPlayers[1].token, online: true, host: false, ready: joinedPlayers[1].ready, modes: joinedPlayers[1].modes },
+  ])
+  assertLobbyPrivacy(joinedLobby)
   await value(first,'cardAction',{type:'grant',to:seat.playerId,amount:25})
   await value(first,'mode','roulette')
   await value(visitor,'roulette',{type:'spin',bet:5,pick:{kind:'color',value:'red'}})
@@ -135,6 +156,7 @@ test('меню показує активні лобі, зберігає прив
   await until(() => menu.list?.length === 1 && menu.list[0].code === b.code)
   await value(second, 'listing', false)
   await until(() => menu.list?.length === 0)
+  const listener = await connect()
   const locked=await value<Session>(menu,'create',{name:'Марта',color:2,listed:true,password:'RoomSecret7'})
   await until(()=>menu.state?.room.code===locked.code)
   assert.equal(menu.state?.room.passwordProtected,true)
@@ -148,6 +170,10 @@ test('меню показує активні лобі, зберігає прив
   await value(menu,'arcadeRules',rules)
   await until(()=>menu.state?.room.arcadeRules?.durakDeck===24)
   assert.equal(menu.state?.room.arcadeRules?.durakMode,'transfer')
+  await until(() => listener.list?.find(item => item.code === locked.code)?.arcadeRules?.durakDeck === 24)
+  const savedLobby = listener.list!.find(item => item.code === locked.code)!
+  assert.deepEqual(savedLobby.arcadeRules, { ...defaultArcadeRules, ...rules })
+  assertLobbyPrivacy(savedLobby)
 })
 
 test('шість гравців і глядач синхронізують партію та відновлюють її після рестарту', { timeout: 35000 }, async t => {
