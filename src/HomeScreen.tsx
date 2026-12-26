@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { Modal } from './Panels.tsx'
 import type { ComponentProps, ReactNode } from 'react'
-import { ArrowRight, CircleAlert, Link2, Plus, Dice5 } from 'lucide-react'
+import { ArrowRight, CircleAlert, Link2, Plus, Dice5, Users } from 'lucide-react'
 import type { LobbyInfo } from '../shared/protocol.ts'
 import { countModeActivity, homeModeOrder, modeSubtitles } from '../shared/lobby.ts'
 import { modes } from './Arcade.tsx'
@@ -60,7 +60,7 @@ export function HomeScreen({
       {joining && <div id="home-join-panel">{entryPanel}</div>}
       {creating && <Modal title="Оберіть гру для кімнати" close={() => setCreating(false)}>
         <div className="create-list">{homeModeOrder.map(id => <button key={id} type="button" onClick={() => onOpenMode(id,'create')}>
-          <img alt="" src={`/club/${id}.webp`}/>{modes[id][0]}<ArrowRight size={18}/>
+          <img alt="" width="42" height="42" src={`/club/${id}.webp`}/>{modes[id][0]}<ArrowRight size={18}/>
         </button>)}</div>
       </Modal>}
       <nav id="games" aria-labelledby="games-title">
@@ -70,9 +70,10 @@ export function HomeScreen({
             const count = activity[id].lobbies
             return <button key={id} type="button" className="home-mode-card" data-mode={id}
               onClick={() => onOpenMode(id)} title={modeSubtitles[id].subtitle}>
-              <img className="home-art" width="437" height="437" src={`/club/${id}.webp`} alt=""/>
+              <img className="home-art" onLoad={event=>event.currentTarget.classList.add('loaded')} width="437" height="437" src={`/club/${id}.webp`} alt=""/>
+              <ArrowRight className="poster-arrow" size={30} aria-hidden="true"/>
               <strong>{modes[id][0]}</strong>
-              <span>{modeSubtitles[id].playersLabel}</span>
+              <span className="poster-players"><Users size={14} aria-hidden="true"/>{modeSubtitles[id].playersLabel}</span>
               {count > 0 && <span className="home-mode-live">{count} лобі</span>}
             </button>
           })}

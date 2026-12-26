@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowLeft, Mail, Map as MapIcon, MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
   Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
 import { colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
+import { defaultArcadeRules, defaultRules } from '../shared/protocol.ts'
 import type { Action, Entry, LobbyInfo, Message, PublicRoom, Session, Trade } from '../shared/protocol.ts'
 import { VictorySummary } from './BoardEffects.tsx'
 import { useBoardSounds } from './sound.ts'
@@ -17,7 +18,7 @@ import { HomeChat } from './Community.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { CardDetail, DeckShelf, deckNames, Roulette } from './CityTable.tsx'
 import { Activity, RoomChat, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
-  RulesContent, RulesForm, Timer, TradeForm, TradeNotice } from './Panels.tsx'
+  RulesContent, BoardRuleFields, Timer, TradeForm, TradeNotice } from './Panels.tsx'
 import type { Act, Profile } from './Panels.tsx'
 import { lastSession, roomFromUrl, savedSession, spectatorFromUrl, useConnection } from './connection.ts'
 import { useFieldScreen } from './useFieldScreen.ts'
@@ -26,14 +27,14 @@ import { HomeScreen } from './HomeScreen.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
 import { buildEntrySearch, parseEntryRoute, primaryLobbyMode } from '../shared/lobby.ts'
 import type { EntryView } from '../shared/lobby.ts'
-import { Arcade, ArcadeRules, ArcadeRulesForm, ModeTabs, Preview, modes } from './Arcade.tsx'
+import { Arcade, ArcadeRules, ArcadeRuleFields, ModeTabs, Preview, modes } from './Arcade.tsx'
 import type { Mode, CardAct } from './Arcade.tsx'
 import { AuthDialog } from './AuthDialog.tsx'
 import type { AuthUser, AuthSection } from './AuthDialog.tsx'
 import { NotificationsPopover } from './NotificationsPopover.tsx'
 import type { SiteNotifications } from './NotificationsPopover.tsx'
 
-type Panel = 'maps' | 'help' | 'rules' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
+type Panel = 'maps' | 'help' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
 function copyText(text: string) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text)
   const input = document.createElement('textarea')
@@ -171,6 +172,7 @@ export default function App() {
   const cards = useMemo(()=>mapBoard(boardMap),[boardMap])
   const connection = useConnection()
   const { snapshot, connected, restoring, error, setError } = connection
+  const [preparing, setPreparing] = useState(true)
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
   const [authOpen, setAuthOpen] = useState(() => {
     const query = new URLSearchParams(location.search)
@@ -221,8 +223,20 @@ export default function App() {
   }
   useEffect(() => {
     let active = true
-    void fetch('/api/auth/me').then(response => response.ok ? response.json() : { user: null })
-      .then(result => { if (active) { setAuthUser(result.user ?? null); if(result.user?.username) changeProfile({...profile,name:result.user.username}); if(result.user) connection.refreshAuth() } }).catch(() => {})
+    // The profile determines the number of columns. Resolve it before revealing the lobby.
+    const fonts = Promise.allSettled(['Geologica Variable', 'Manrope Variable'].map(family =>
+      document.fonts.load(`600 16px "${family}"`, 'Квартал Ігри 123')))
+    const account = fetch('/api/auth/me', {cache:'no-store', signal: AbortSignal.timeout(8000)})
+      .then(response => response.ok ? response.json() : { user: null })
+      .then(result => {
+        if (!active) return
+        setAuthUser(result.user ?? null)
+        if (result.user?.username) changeProfile({...profile, name:result.user.username})
+      }).catch(() => {})
+    const fontDeadline = new Promise<void>(resolve => setTimeout(resolve, 650))
+    void Promise.all([account, Promise.race([fonts, fontDeadline])]).then(() => {
+      if (active) setPreparing(false)
+    })
     return () => { active = false }
   }, [])
   useEffect(() => {
@@ -292,24 +306,33 @@ export default function App() {
   const ModeIcon = modes[gameMode][1]
   const lastMode = useRef(mode)
   const lastView = useRef(entryView)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const viewChanged = lastView.current !== entryView
     if (lastMode.current === mode && !viewChanged) return
     lastMode.current = mode
     lastView.current = entryView
     if (room) return
     const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
-    if (viewChanged) window.scrollTo({ top: 0, behavior: 'instant' })
+    const scrollToForm = mode !== 'browse' && (entryView === 'home' || matchMedia('(max-width: 1099px)').matches)
+    if (viewChanged && !scrollToForm) window.scrollTo({ top: 0, behavior: 'instant' })
     if (entryView === 'home' && mode === 'browse' && !viewChanged) {
       document.querySelector<HTMLButtonElement>('.home-join-toggle')?.focus()
       return
     }
     const heading = entryHeading.current ?? document.getElementById('home-title')
     heading?.focus({ preventScroll: true })
-    if (mode !== 'browse' && (entryView === 'home' || matchMedia('(max-width: 1099px)').matches)) {
-      (entryHeading.current?.closest('.entry-panel') ?? heading)?.scrollIntoView({ block: 'start', behavior: reduce ? 'instant' : 'smooth' })
+    if (scrollToForm) {
+      (entryHeading.current?.closest('.entry-panel') ?? heading)?.scrollIntoView({ block: 'start', behavior: reduce || viewChanged ? 'instant' : 'smooth' })
     }
   }, [mode, entryView, room])
+  const [boardDraft, setBoardDraft] = useState(defaultRules)
+  const [arcadeDraft, setArcadeDraft] = useState(defaultArcadeRules)
+  function beginCreation() {
+    setBoardDraft(defaultRules)
+    setArcadeDraft(defaultArcadeRules)
+    setMode('create')
+    setError('')
+  }
   const [listed, setListed] = useState(true)
   const [passwordEnabled,setPasswordEnabled]=useState(false)
   const [creationPassword, setCreationPassword] = useState('')
@@ -365,7 +388,8 @@ export default function App() {
     setGameMode(target)
     setEntryView('mode')
     browseRooms()
-    if (nextEntryMode !== 'browse') setMode(nextEntryMode)
+    if (nextEntryMode === 'create') beginCreation()
+    else if (nextEntryMode === 'join') setMode('join')
     pushEntryUrl('mode', target)
   }
   function backToModeLobbies() {
@@ -551,7 +575,7 @@ export default function App() {
       return
     }
     if (await run(() => connection.attach('join', {
-      code: lobby.code, profile: { ...profile, name: profile.name.trim() }, spectator: watch, fromList: true,
+      code: lobby.code, mode: target, profile: { ...profile, name: profile.name.trim() }, spectator: watch, fromList: true,
     }))) { setGameMode(target); setEntryView('mode') }
   }
   async function resumeLobby(session: Session, target: Mode) {
@@ -577,9 +601,10 @@ export default function App() {
       return false
     }
     const data = { ...entryProfile, name: (authUser?.username ?? profile.name).trim() }
-    const joined = await run(() => mode === 'create' ? connection.attach('create', { ...data, listed, registeredOnly,
+    const joined = await run(() => mode === 'create' ? connection.attach('create', { ...data, listed, registeredOnly, mode: target,
+      ...(target === 'board' ? { rules: boardDraft } : { arcadeRules: arcadeDraft }),
       password: passwordEnabled ? creationPassword : undefined })
-      : connection.attach('join', { code, profile: data, spectator, fromList, password: joinPassword || undefined, inviteId }))
+      : connection.attach('join', { code, mode: target, profile: data, spectator, fromList, password: joinPassword || undefined, inviteId }))
     if (joined) { setGameMode(target); setEntryView('mode') }
     return joined
   }
@@ -587,7 +612,7 @@ export default function App() {
     const next=invite.game as Mode
     setMode('join'); setJoinPassword(''); setCode(invite.code); setInviteId(invite.inviteId); setFromList(false); setSpectator(false); setGameMode(next); setEntryView('mode'); pushEntryUrl('mode', next)
     if (authUser?.role !== 'user' || !authUser.username) { openAuth(); setError('Увійдіть і задайте нікнейм у профілі, щоб приєднатися.'); return }
-    const payload={code:invite.code,profile:{...profile,name:authUser.username},spectator:false,inviteId:invite.inviteId}
+    const payload={code:invite.code,mode:next,profile:{...profile,name:authUser.username},spectator:false,inviteId:invite.inviteId}
     if(await run(()=>connection.attach('join',payload))) setError('')
   }
   async function copy(text: string) {
@@ -622,6 +647,9 @@ export default function App() {
                   onChange={event => { setSpectator(event.target.checked); setError('') }} /><Eye size={16}/>Увійти як глядач</label>
                 {(!selectedLobby || selectedLobby.passwordProtected) && <label className="field">Пароль кімнати<input type="password" value={joinPassword} onChange={event=>setJoinPassword(event.target.value)} maxLength={72} autoComplete="current-password" required={selectedLobby?.passwordProtected && !inviteId} placeholder={selectedLobby?.passwordProtected ? 'Введіть пароль' : 'Якщо кімната захищена'}/></label>}
               </>}
+              {mode === 'create' && (gameMode === 'board'
+                ? <BoardRuleFields draft={boardDraft} setDraft={setBoardDraft}/>
+                : <ArcadeRuleFields mode={gameMode} rules={arcadeDraft} setRules={setArcadeDraft}/>)}
               {mode === 'create' && <fieldset className="room-access">
                 <legend>Доступ до кімнати</legend>
                 <label className="check-line listing-choice"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />Показувати у відкритих лобі</label>
@@ -638,7 +666,7 @@ export default function App() {
     </form>
   const resumeLink = previousRoom && mode !== 'browse' ? <button type="button" className="text-button resume-link" disabled={inactive || restoring}
     onClick={() => void resumeLobby(previousRoom, gameMode)}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button> : undefined
-  const playerRange = gameMode === 'miner' || gameMode === 'roulette' || gameMode === 'cups' ? '1–6' : '2–6'
+  const playerRange = mode === 'create' && gameMode === 'durak' && arcadeDraft.durakDeck === 24 ? '2–4' : gameMode === 'miner' || gameMode === 'roulette' || gameMode === 'cups' ? '1–6' : '2–6'
   const entryPanel = entryView === 'home' && mode === 'join' ? <section className="panel entry-panel">
     <button type="button" className="icon-button close-join" aria-label="Закрити" onClick={browseRooms}><X size={20}/></button>
     <div className="entry-title">
@@ -649,6 +677,12 @@ export default function App() {
   </section> : undefined
   const modePicker = <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
         turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
+  if (preparing || (!room && restoring && !connection.delayed)) {
+    return <div className="club-loading" role="status">
+      <TramFront size={32} aria-hidden="true"/>
+      {restoring ? 'Відновлюємо кімнату…' : 'Відкриваємо Квартал…'}
+    </div>
+  }
   return <MapContext value={cards}>
     <a className="skip-game" href="#play-area" onClick={event => {
       event.preventDefault()
@@ -747,7 +781,7 @@ export default function App() {
             {mode === 'browse' ? <>
               {!canPlay && <p className="entry-intro">{authUser?.role === 'user' ? 'Оберіть нікнейм у профілі, щоб почати гру.' : 'Увійдіть або зареєструйтеся, щоб створити кімнату чи приєднатися до гри.'}</p>}
               <div className="room-choices">
-                {canPlay ? <button type="button" className="button primary" onClick={() => { setMode('create'); setError('') }}><Plus size={18}/>Створити кімнату</button> :
+                {canPlay ? <button type="button" className="button primary" onClick={beginCreation}><Plus size={18}/>Створити кімнату</button> :
                   <button type="button" className="button primary" onClick={() => openAuth()}><LogIn size={17}/>{authUser?.role === 'user' ? 'До профілю' : 'Увійти в гру'}</button>}
                 <button type="button" className="button secondary" onClick={() => { setMode('join'); setError('') }}><Link2 size={17}/>За кодом</button>
               </div>
@@ -762,7 +796,7 @@ export default function App() {
         </aside>
         {authUser?.username && <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/>}
         <div className="table-column">
-          {gameMode !== 'board' ? <Preview mode={gameMode} help={() => show('help')}/>
+          {gameMode !== 'board' ? <Preview mode={gameMode} settings={mode==='create' ? arcadeDraft : undefined} help={() => show('help')}/>
             : <GameBoard room={undefined} you={you} ownerFocus={undefined} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => inspect(tile)}/>}
         </div>
       </div> : gameMode !== 'board' ?
@@ -777,7 +811,7 @@ export default function App() {
           <MessageCircle size={17}/>{chatHidden ? 'Чат' : 'Згорнути чат'}
         </button> : <RoomChat room={room} {...chatProps} error={error}/>} key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances} openProfile={openPlayerProfile}
           durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
-          pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/>
+          pending={inactive} act={cardAct} invite={()=>show('invite')} error={error} clear={()=>setError('')}/>
         </> :
       <div className="layout">
         <div className="table-column in-room">
@@ -815,8 +849,6 @@ export default function App() {
                 {(!lobby || !self || room.players.length >= 2) && <button type="button" className="button secondary" onClick={() => show('invite')}><Link2 size={16} /> Запросити друзів</button>}
                 {lobby && self && <button type="button" className="icon-button" aria-label="Мій профіль" title="Мій профіль"
                   onClick={() => show('profile')}><UserRound size={18} /><span>Профіль</span></button>}
-                {lobby && room.host === you && <button type="button" className="icon-button" aria-label="Налаштування правил" title="Налаштування правил"
-                  onClick={() => show('rules')}><Settings2 size={19} /><span>Правила</span></button>}
               </div>
               {lobby && self && room.players.length > 1 && <p>Готові до гри · {room.players.filter(player => player.ready && player.online).length} з {room.players.length}</p>}
             </section>
@@ -829,7 +861,7 @@ export default function App() {
     </main>
 
     {(panel || cell) && <Modal key={cell?.id ?? panel} close={close} title={cell ? 'Картка клітинки' : ({
-      maps: 'Мапа поля', help: 'Правила гри', rules: 'Налаштування правил', profile: 'Мій профіль', trade: tradeDraft ? 'Зустрічна пропозиція' : 'Обмін', tradeView: 'Умови обміну', victory: 'Підсумки партії',
+      maps: 'Мапа поля', help: 'Правила гри', profile: 'Мій профіль', trade: tradeDraft ? 'Зустрічна пропозиція' : 'Обмін', tradeView: 'Умови обміну', victory: 'Підсумки партії',
       assets: 'Моя власність', invite: 'Запросити друзів', bankrupt: 'Банкрутство', exit: 'Вийти з гри', leave: 'Залишити кімнату?', cells: 'Клітинки поля', roulette: 'Рулетка', casino: 'Казино', card: 'Картка події', mortgagePurchase: 'Застава для купівлі',
     } as const)[panel!]}>
       {panel === 'maps' && <div className="map-options">
@@ -851,15 +883,7 @@ export default function App() {
       {panel === 'victory' && room && <VictorySummary room={room} />}
       {(panel === 'roulette' || panel === 'casino') && room && <Roulette room={room} you={you} act={act} inactive={inactive} />}
       {panel === 'card' && room && <CardDetail room={room} />}
-      {panel === 'help' && (gameMode === 'board' ? <RulesContent rules={room?.rules} /> : <ArcadeRules mode={gameMode} settings={room?.arcadeRules}/>)}
-      {panel === 'rules' && room && gameMode!=='board' && <ArcadeRulesForm rules={room.arcadeRules} save={async rules=>{
-        try { await rpc('arcadeRules',rules); close(); setError(''); return true } catch(failure) { setError((failure as Error).message); return false }
-      }} />}
-      {panel === 'rules' && room && gameMode==='board' && <RulesForm rules={room.rules} save={async rules => {
-        const ok = await act({ type: 'rules', rules })
-        if (ok) close()
-        return ok
-      }} />}
+      {panel === 'help' && (gameMode === 'board' ? <RulesContent rules={room?.rules ?? (mode==='create' ? boardDraft : undefined)} /> : <ArcadeRules mode={gameMode} settings={room?.arcadeRules ?? (mode==='create' ? arcadeDraft : undefined)}/>)}
       {panel === 'profile' && room && <form className="profile-form" onSubmit={async event => {
         event.preventDefault()
         if (await act({ type: 'profile', profile })) close()

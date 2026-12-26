@@ -24,13 +24,8 @@
 .game-mode-menu button:first-child::after,.game-mode-menu button[data-mode="board"]::after {
   content:"";position:absolute;left:2px;right:2px;bottom:-7px;height:1px;background:var(--edge);pointer-events:none;
 }
-.game-mode-menu button:first-child svg:first-child,.game-mode-menu button[data-mode="board"] svg:first-child {color:color-mix(in srgb,var(--gold) 82%,#8a5600)}
-[data-theme="dark"] .game-mode-menu button:first-child svg:first-child,[data-theme="dark"] .game-mode-menu button[data-mode="board"] svg:first-child {color:var(--gold)}
 .game-mode-menu button:hover {background:var(--surface-2);border-color:color-mix(in srgb,var(--gold) 52%,var(--edge));color:var(--ink)}
-.game-mode-menu button:hover svg:first-child {color:color-mix(in srgb,var(--gold) 84%,#8a5600)}
-[data-theme="dark"] .game-mode-menu button:hover svg:first-child {color:var(--gold)}
 .game-mode-menu button[aria-checked=true] {background:color-mix(in srgb,var(--mint) 15%,var(--surface-2));border-color:color-mix(in srgb,var(--mint) 48%,var(--edge));color:var(--ink)}
-.game-mode-menu button[aria-checked=true] svg:first-child {color:var(--mint)}
 .game-mode-menu button[aria-checked=true] svg:last-child {margin-left:auto;color:var(--mint)}
 .game-mode-menu button:focus-visible {outline:2px solid var(--gold);outline-offset:-2px}
 .club-invite:hover,.quick:hover {background:var(--surface-2);color:var(--ink)}

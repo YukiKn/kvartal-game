@@ -186,7 +186,10 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
 .inline-error { display: flex; align-items: flex-start; gap: 7px; background: #3a232b; color: #ffc5c4; padding: 8px 9px; border: 1px solid #71424c;
   border-radius: 7px; font-size: 12px; font-weight: 670; margin-bottom: 10px; overflow-wrap: anywhere; }
 .inline-error svg { margin-top: 1px; }
-.connection-warning { margin-bottom: 12px; }
+.workspace .connection-warning {
+  position: fixed; z-index: 50; top: 72px; left: 50%; transform: translateX(-50%);
+  margin: 0; width: max-content; max-width: min(480px, 92vw); pointer-events: none;
+}
 .modal { width: min(520px, calc(100% - 28px)); max-height: calc(100% - 28px); border: 1px solid #45556c; background: #1c2431; border-radius: 13px; padding: 0; box-shadow: 0 14px 70px #05080da0; }
 .modal::backdrop { background: #080d19bb; backdrop-filter: blur(4px); }
 .modal-body { padding: 18px; }
@@ -198,7 +201,7 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
 .rule-guide > div > svg { width: 17px; height: 17px; color: var(--gold); margin-top: 1px; }
 .rule-guide b { font-size: 13px; }
 .form-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px 12px; }
-.rules-form > .button, .trade-form > .button { margin-top: 7px; }
+.trade-form > .button { margin-top: 7px; }
 .bundle { margin: 0; padding: 9px; border: 1px solid #42516a; border-radius: 7px; min-width: 0; }
 .bundle legend { padding: 0 4px; color: var(--gold); font-size: 11px; font-weight: 850; }
 .invite-row { display: flex; gap: 7px; margin-top: 7px; }

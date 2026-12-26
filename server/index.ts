@@ -11,7 +11,7 @@ import { Pool } from 'pg'
 import { Server } from 'socket.io'
 import type { Socket } from 'socket.io'
 import { z } from 'zod'
-import { actionSchema, arcadeRulesSchema, codeSchema, profileSchema } from '../shared/validation.ts'
+import { actionSchema, arcadeRulesSchema, codeSchema, profileSchema, rulesSchema } from '../shared/validation.ts'
 import { defaultArcadeRules, type LobbyInfo, type PublicRoom, type Result, type RoomState, type Session, type Snapshot } from '../shared/protocol.ts'
 import { displayMoneyInText } from '../shared/money.ts'
 import { applyAction, createRoom, GameError, log, playerFor, tick, withdrawPlayer } from './game.ts'
@@ -314,9 +314,10 @@ function detach(socket: Socket) {
   if (room) broadcast(room)
   if (socket.connected) showDirectory(socket)
 }
-function bind(socket: Socket, hash: string, identity: Identity, room: RoomState) {
+function bind(socket: Socket, hash: string, identity: Identity, room: RoomState, mode?: GameMode) {
   if (socket.data.identity?.code !== identity.code) detach(socket)
   void socket.leave(menuChannel)
+  if (mode) socket.data.mode = mode
   socket.data.hash = hash
   socket.data.identity = identity
   void socket.join(identity.code)
@@ -335,9 +336,13 @@ function mint(room: RoomState, player: string | null, name: string) {
   store.addSession(hash, room.code, player, name, accountId)
   return { session: { code: room.code, token, playerId: player } satisfies Session, hash, identity: { code: room.code, player, name }, room }
 }
-const createSchema = profileSchema.extend({ listed: z.boolean().optional(), registeredOnly: z.boolean().optional(), password: z.string().trim().min(4).max(72).optional() })
+const modeSchema = z.enum(Object.keys(modeLabels) as GameMode[])
+const createSchema = profileSchema.extend({
+  listed: z.boolean().optional(), registeredOnly: z.boolean().optional(), password: z.string().trim().min(4).max(72).optional(),
+  mode: modeSchema.optional(), rules: rulesSchema.optional(), arcadeRules: arcadeRulesSchema.optional(),
+})
 const joinSchema = z.object({
-  code: codeSchema, profile: profileSchema, spectator: z.boolean(), fromList: z.boolean().optional(),
+  code: codeSchema, profile: profileSchema, mode: modeSchema.optional(), spectator: z.boolean(), fromList: z.boolean().optional(),
   password: z.string().trim().max(72).optional(), inviteId: z.uuid().optional(),
 }).strict()
 const resumeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
@@ -421,7 +426,7 @@ io.on('connection', socket => {
       throw new GameError('Ця кімната доступна лише після входу в зареєстрований акаунт.')
     return member
   }
-  handle('create', createSchema, async ({ listed, registeredOnly, password, ...profile }) => {
+  handle('create', createSchema, async ({ listed, registeredOnly, password, mode, rules, arcadeRules, ...profile }) => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     if (!isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб створити кімнату й грати.')
     if (requirePlayerAccount && !account?.username) throw new GameError('Спершу збережіть у профілі унікальний нікнейм.')
@@ -435,12 +440,14 @@ io.on('connection', socket => {
       const player = playerFor(randomUUID(), profile)
       if (account) player.accountId=account.id
       const room = createRoom(code, player, Date.now())
+      if (rules) room.rules = rules
+      if (arcadeRules) room.arcadeRules = arcadeRules
       room.listed = listed === true
       room.registeredOnly = registeredOnly === true
       if (password) room.passwordHash=hashRoomPassword(password)
       return mint(room, player.id, player.name)
     })
-    bind(socket, member.hash, member.identity, member.room)
+    bind(socket, member.hash, member.identity, member.room, mode)
     return member.session
   }, 500)
   handle('usedColors', codeSchema, code => store.get(code)?.players.map(player => player.color) ?? [], 150)
@@ -471,7 +478,7 @@ io.on('connection', socket => {
     })
     broadcast(room)
   })
-  handle('join', joinSchema, async ({ code, profile, spectator, fromList, password, inviteId }) => {
+  handle('join', joinSchema, async ({ code, profile, mode, spectator, fromList, password, inviteId }) => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     const invited=account?.role==='user' && await validRoomInvite(authPool as unknown as AuthDatabase | null,account.id,inviteId,code)
     if(!spectator && !isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб приєднатися й грати.')
@@ -504,7 +511,7 @@ io.on('connection', socket => {
       return mint(room, player.id, player.name)
     })
     if (invited && account?.role==='user') await consumeRoomInvite(authPool as unknown as AuthDatabase | null,account.id,inviteId,code)
-    bind(socket, member.hash, member.identity, member.room)
+    bind(socket, member.hash, member.identity, member.room, mode)
     return member.session
   }, 500)
   handle('resume', resumeSchema, token => {
@@ -536,7 +543,7 @@ io.on('connection', socket => {
     bind(socket, hash, member, room)
     return { code: member.code, token, playerId: member.player } satisfies Session
   })
-  handle('mode', z.enum(Object.keys(modeLabels) as GameMode[]), mode => {
+  handle('mode', modeSchema, mode => {
     const member = identity()
     if (socket.data.mode === mode) return
     socket.data.mode = mode

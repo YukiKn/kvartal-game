@@ -160,7 +160,7 @@
 
 .cups-coin.is-glowing {
   filter: drop-shadow(0 0 12px #ffd875aa);
-  animation: cups-coin-pulse 1.5s ease-in-out infinite;
+  animation: cups-coin-pulse .56s ease-out 1;
 }
 
 @keyframes cups-coin-pulse {
@@ -180,7 +180,6 @@
   display: block;
   width: clamp(74px, 20vw, 118px);
   max-width: 100%;
-  will-change: transform;
   pointer-events: none;
 }
 
@@ -203,6 +202,7 @@
   transition: transform 0.28s ease, opacity 0.28s ease;
 }
 
+.cups-arena.is-shuffling .cups-cup-mover { will-change: transform; }
 .cups-arena.is-shuffling .cups-cup-visual,
 .cups-arena.is-shuffling .cups-cup-shadow {
   transition-duration: 0.16s;

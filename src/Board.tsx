@@ -52,7 +52,7 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
     }, delay)
     const clear = setTimeout(() => setAnimated(undefined), delay + wait * (path.length + 1))
     return () => { clearTimeout(start); clearInterval(interval); clearTimeout(clear) }
-  }, [room?.code, room?.rollNumber, movement?.path.length])
+  }, [room?.code, room?.rollNumber, movement?.serial, movement?.path.length])
 
   const shown = players?.filter(player => !player.bankrupt) ?? []
   const held = room?.status === 'playing' ? room.players[room.turn] : undefined
@@ -140,7 +140,7 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
       const py = center(y) + (horizontal ? (y === 10 ? edge : -edge) : spread)
       return <div key={player.id} title={player.name} aria-label={`${player.name} · ${board[pos].name}`}
         className={`token${isCurrent ? ' token-current' : ''}${player.id === you ? ' token-you' : ''}${here.length >= 3 ? ' token-group' : ''}`}
-        style={{ left: px + '%', top: py + '%', '--token': colors[player.color] } as CSSProperties}>
+        style={{ '--pawn-x': px + 'cqw', '--pawn-y': py + 'cqw', '--token': colors[player.color] } as CSSProperties}>
         <TokenIcon token={player.token} size={20} />
       </div>
     })}

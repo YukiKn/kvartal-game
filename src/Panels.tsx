@@ -2,7 +2,7 @@ import { MessageContent, StickerPicker } from './ChatSticker.tsx'
 import type { StickerId } from '../shared/community.ts'
 import { Avatar, Tags } from './Badge.tsx'
 import { modeLabels } from '../shared/protocol.ts'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { ArrowLeftRight, Banknote, Building2, Check, ChevronDown, CircleHelp,
   Clock3, Coins, Crown, Eye, Flag, Gavel, History, House, LockKeyhole, MessageCircle,
@@ -94,28 +94,27 @@ export function RulesContent({ rules = defaultRules }: { rules?: Rules }) {
   </div>
 }
 
-export function RulesForm({ rules, save }: { rules: Rules; save: (value: Rules) => Promise<boolean> }) {
-  const [draft, setDraft] = useState(rules)
+export function BoardRuleFields({draft, setDraft}: {draft: Rules; setDraft: (value: Rules) => void}) {
   const numeric = [
-    ['startCash', 'Стартовий капітал, ₡', 500, 5000, crownStep], ['salary', 'Бонус за старт, ₡', 0, 1000, crownStep],
-    ['turnSeconds', 'Час на дію, с', 30, 240, 1], ['auctionSeconds', 'Час на ставку, с', 10, 90, 1],
+    ['startCash', 'Капітал, ₡', 500, 5000, crownStep], ['salary', 'За старт, ₡', 0, 1000, crownStep],
+    ['turnSeconds', 'На дію, с', 30, 240, 1], ['auctionSeconds', 'На ставку, с', 10, 90, 1],
   ] as const
   const flags = [
-    ['auctions', 'Аукціон за відмови від ділянки'],
+    ['auctions', 'Аукціон після відмови від купівлі'],
     ['parkPot', 'Податки накопичуються в джекпоті казино'],
     ['evenBuilding', 'Рівномірна забудова в межах групи'],
     ['roulette', 'Рулетка в казино та в «Шансі»'],
   ] as const
-  return <form className="rules-form" onSubmit={event => { event.preventDefault(); void save(draft) }}>
+  return <fieldset className="creation-rules">
+    <legend>Квартал</legend>
     <div className="form-grid">{numeric.map(([key, label, min, max, step]) => <label className="field" key={key}>{label}
       <input type="number" min={min * step} max={max * step} step={step} required
         value={Number.isFinite(draft[key]) ? draft[key] * step : ''}
         onChange={event => setDraft({ ...draft, [key]: event.target.valueAsNumber / step })} />
     </label>)}</div>
-    {flags.map(([key, label]) => <label className="check-line" key={key}><input type="checkbox" checked={draft[key]}
+    {flags.map(([key, label]) => <label className="check-line listing-choice" key={key}><input type="checkbox" checked={draft[key]}
       onChange={event => setDraft({ ...draft, [key]: event.target.checked })} />{label}</label>)}
-    <button type="submit" className="button primary"><Check size={17} /> Зберегти правила</button>
-  </form>
+  </fieldset>
 }
 
 export function Players({ room, you, owned, act, pending, negotiate, ownerFocus, focusOwner, openProfile }: {
@@ -218,9 +217,20 @@ export function Activity({room, send, history, connected, chatOnly=false}:Activi
   const unread = tab === 'chat' ? 0 : room.chat.filter(message => message.id > readThrough).length
   const recent = tab === 'log' ? room.logs : room.chat
   const stream = useRef<HTMLDivElement>(null)
-  useEffect(() => {
+  const followLatest = useRef(true)
+  useLayoutEffect(() => {
     const element = stream.current
-    if (element) element.scrollTop = element.scrollHeight
+    if (!element) return
+    followLatest.current = true
+    const observer = new ResizeObserver(() => {
+      if (followLatest.current) element.scrollTop = element.scrollHeight
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [tab])
+  useLayoutEffect(() => {
+    const element = stream.current
+    if (element && followLatest.current) element.scrollTop = element.scrollHeight
   }, [tab, recent.at(-1)?.id])
   const entries = [...old.filter(entry => !recent.some(item => item.id === entry.id)), ...recent].sort((a, b) => a.id - b.id)
   const hasMore = !done && recent.length >= 80
@@ -242,7 +252,9 @@ export function Activity({room, send, history, connected, chatOnly=false}:Activi
         {key === 'chat' && unread > 0 && <span className="unread-count" aria-label={`Непрочитаних повідомлень: ${unread}`}>{unread}</span>}
       </button>)}
     </div>}
-    <div className="stream" ref={stream} aria-live="polite">
+    <div className="stream" ref={stream} aria-live="polite" onScroll={({currentTarget: el}) => {
+      followLatest.current = el.scrollHeight - el.scrollTop - el.clientHeight < 36
+    }}>
       {hasMore && <button type="button" className="text-button older" disabled={loading || !connected} onClick={() => void more()}>Попередні записи</button>}
       {!entries.length && <div className="empty-activity"><MessageCircle size={23} /> Розпочніть розмову</div>}
       {entries.map(entry => 'name' in entry

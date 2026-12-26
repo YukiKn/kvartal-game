@@ -41,7 +41,7 @@
   position: relative; isolation: isolate; overflow: hidden; min-width: 0;
   display: flex; flex-direction: column; align-items: center;
   border: none; padding: 0 0 15px; color: white; background: var(--poster);
-  border-radius: 12px; gap: 4px; transition: transform .18s ease-out;
+  border-radius: 12px; gap: 4px;
 }
 .home-mode-card[data-mode="board"] { --poster: #341657; }
 .home-mode-card[data-mode="durak"] { --poster: #0c4060; }
@@ -54,8 +54,16 @@
 .home-mode-card strong { position: relative; font: 730 clamp(15px,1.55cqw,21px)/1.3 var(--display); letter-spacing: -.025em; }
 .home-mode-card span { font-size: clamp(12px,1cqw,14px); font-weight: 600; color: #ffffffd9; }
 .home-mode-card .home-mode-live { position: absolute; left: 7px; top: 7px; padding: 4px 8px; background: #070e27e8; color: #83fbd8; border-radius: 6px; font: 650 12px/1.3 var(--display); }
-.home-mode-card:hover { transform: translateY(-4px); }
-.home-mode-card:active { transform: none; }
+.home-mode-card { box-shadow: inset 0 0 0 1px #ffffff12; }
+.home-mode-card .poster-players { display: inline-flex; align-items: center; gap: 5px; }
+.home-mode-card .poster-arrow {
+  position: absolute; top: 10px; right: 10px; padding: 6px; border-radius: 50%;
+  background: #0b112cde; color: white; opacity: 0; pointer-events: none;
+}
+.home-mode-card:focus-visible { outline: 3px solid var(--link); outline-offset: 4px; }
+@media (hover:hover) and (pointer:fine) {
+  .home-mode-card:is(:hover,:focus-visible) .poster-arrow { opacity: 1; }
+}
 .home-main .lobby-directory { margin: 0; gap: 16px; }
 .home-main .lobby-empty { background: var(--surface); padding: 28px 14px; border: 1px solid var(--edge); }
 .home-side { min-width: 0; order: 2; }
@@ -81,6 +89,7 @@
   .home-actions .button { flex: 1; padding-inline: 3px; font-size: 13px; gap: 5px; }
   .home-mode-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 10px; }
   .home-mode-card { padding-bottom: 10px; border-radius: 10px; }
+  .home-mode-card .poster-players svg, .home-mode-card .poster-arrow { display: none; }
   .home-mode-card strong { font-size: clamp(13px,3.8cqw,17px); }
   .home-mode-card:first-child {
     grid-column: 1/-1; min-height: 90px; justify-content: center; align-items: start;
@@ -99,8 +108,4 @@
 @media (max-width: 690px) {
   .workspace.home-workspace { padding-block: 12px 26px; }
   .home-content { gap: 20px; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .home-mode-card { transition: none; }
-  .home-mode-card:hover { transform: none; }
 }

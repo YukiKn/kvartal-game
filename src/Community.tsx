@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { Avatar, icons } from './Badge.tsx'
 import type { CommunityEvent, Conversation, Thread, Letter } from '../shared/community.ts'
 import { ArrowLeft, Check, ChevronDown, ChevronRight, MessageCircle, Pencil, Search, Send, ShieldCheck, Trash2, UserPlus, X, Mail, Camera } from 'lucide-react'
@@ -262,7 +262,7 @@ function GlobalChat({user,watch,open,draft,setDraft}:Props&{open:Open;draft:stri
   const {run,busy,warning}=useAction()
   const [unread,setUnread]=useState(false)
   const last=data?.messages.at(-1)?.id
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const el=log.current
     if(!el)return
     if(bottom.current)el.scrollTop=el.scrollHeight
@@ -363,11 +363,15 @@ function DirectThread({peer,watch,back}:{peer:string;watch?:Watch;back:()=>void}
   const [below,setBelow]=useState(false)
   const {busy,run,warning}=useAction()
   const last=data?.messages.at(-1)?.id
-  useEffect(()=>{
+  useLayoutEffect(()=>{
     const el=log.current
     if(!last||!el)return
     if(atEnd.current)el.scrollTop=el.scrollHeight
     else setBelow(true)
+  },[last,path])
+  useEffect(()=>{
+    const el=log.current
+    if(!last||!el)return
     const mark=()=>{
       if(document.visibilityState==='visible' && atEnd.current)
         void request(path+'/read',{through:last},'PUT').catch(()=>{})

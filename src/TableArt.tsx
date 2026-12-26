@@ -26,7 +26,7 @@ export function CardPrint({card}: {card: PlayingCard}) {
   return <svg aria-hidden="true" className="card-print" viewBox="0 0 100 154"><CardMotif {...card}/></svg>
 }
 
-function CardMotif({rank,suit}: PlayingCard) {
+export function CardMotif({rank,suit}: PlayingCard) {
   const rows = pipRows[rank]
   return <g fill="currentColor" textAnchor="middle" fontFamily="Georgia,serif">
     {rows ? rows.map((count,i) => {
@@ -95,7 +95,11 @@ export function CardFan({mode}: {mode:'durak'|'poker'|'blackjack'}) {
 }
 
 export function Crystal() {
-  return <svg viewBox="0 0 100 90" aria-hidden="true">
+  return <svg viewBox="0 0 100 90" aria-hidden="true"><CrystalFacets/></svg>
+}
+
+export function CrystalFacets() {
+  return <>
     <path fill="#0ca494" d="M5 33 24 9H76L95 33 50 85Z"/>
     <path fill="#59ebd8" d="M5 33 24 9 30 33ZM70 33 76 9 95 33ZM30 33 50 9 70 33Z"/>
     <path fill="#d2fff1" d="M24 9 30 33 50 9ZM50 9 76 9 70 33Z"/>
@@ -104,7 +108,7 @@ export function Crystal() {
     <path fill="#9affec" d="M30 33H48L50 85Z"/>
     <path fill="none" stroke="#bdfff2" strokeWidth="2" d="M5 33 24 9H76L95 33 50 85ZM5 33H95"/>
     <path fill="white" d="m26 0 3 13 12 4-12 3-3 14-4-14-12-3 12-4Z"/>
-  </svg>
+  </>
 }
 
 export function Cavern() {
@@ -127,6 +131,6 @@ export function ScoreArc({value}: {value: number}) {
       <path d="M7 84a77 77 0 0 1 154 0" stroke="#ffedde38" pathLength="21" strokeDasharray=".84 .16"/>
       <path d="M7 84a77 77 0 0 1 154 0" stroke={value>21?'#ff9780':'#ffd581'} pathLength="21" strokeDasharray={Math.min(value,21)+' 22'}/>
     </svg>
-    <b>{value || 21}</b><small>{value>21?'Перебір':value===21?'Рівно 21':value?'з 21':'Ціль'}</small>
+    <b key={value}>{value || 21}</b><small>{value>21?'Перебір':value===21?'Рівно 21':value?'з 21':'Ціль'}</small>
   </div>
 }

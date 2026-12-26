@@ -1,7 +1,7 @@
 import { Avatar, Tags, SeatBadge } from './Badge.tsx'
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { ArrowRight, Bomb, Gem, Check, ChevronDown, Coins, CupSoda, Dice5, HandCoins, Layers, Link2, Crown, Users, Eye, LockKeyhole, Spade, Wallet, Settings2, CircleDot } from 'lucide-react'
+import { ArrowRight, Bomb, Gem, Check, ChevronDown, Coins, CupSoda, Dice5, HandCoins, Layers, Link2, Crown, Users, Eye, LockKeyhole, Spade, Wallet, CircleDot } from 'lucide-react'
 import { defaultArcadeRules, modeLabels, type ArcadeRules, type DurakView } from '../shared/protocol.ts'
 import type { DurakAction } from '../server/durak.ts'
 import { possibleRanks, madeCards } from '../shared/poker.ts'
@@ -18,6 +18,7 @@ import { multiplier, cashOut, defencePair, blackjackValue, matches, orderDurakHa
 import type { DurakHandOrder } from '../shared/cards.ts'
 import { Modal } from './Panels.tsx'
 import { CardPrint, Cavern, Crystal, ScoreArc, CardFan } from './TableArt.tsx'
+import { ModeArt } from './ModeArt.tsx'
 import './arcade.css'
 import './tables.css'
 import './durak.css'
@@ -49,30 +50,51 @@ const rules = {
 export function ArcadeRules({mode,settings=defaultArcadeRules}: {mode: Exclude<Mode, 'board'>;settings?:ArcadeRules}) {
   const lines=mode==='durak' ? [settings.durakDeck===24 ? rules.durak[0].replace('2–6','2–4') : rules.durak[0],rules.durak[1],
     settings.durakMode==='transfer'?'До першого відбиття захисник може перевести атаку картою того ж рангу, якщо наступний гравець має достатньо карт.':'Підкидайте карти того ж рангу, що вже лежить на столі, або пасуйте.',
-    rules.durak[3],rules.durak[4],`Колода містить ${settings.durakDeck} карт.`+(settings.durakCheaters?' Викритий шулер більше не може використовувати цю фішку в цій роздачі.':' Шулерські ходи вимкнені.')]
+    rules.durak[3],rules.durak[4],`Колода містить ${settings.durakDeck} ${settings.durakDeck===36?'карт':'карти'}.`+(settings.durakCheaters?' Шулер має до трьох спроб за роздачу. Після викриття цей прийом блокується до кінця роздачі.':' Шулерські ходи вимкнені.')]
     : mode==='poker' ? [rules.poker[0],rules.poker[1]+` Блайнди ${settings.pokerBlind} / ${settings.pokerBlind*2} фішок.`,...rules.poker.slice(2)]
     : mode==='blackjack' ? [...rules.blackjack,`У грі використовується ${settings.blackjackDecks} ${settings.blackjackDecks===1?'колода':settings.blackjackDecks===4?'колоди':'колод'}.`]
     : rules[mode]
   return <div className="club-rules"><h3>{titles[mode]}</h3>{lines.map(line => <p key={line}>{line}</p>)}</div>
 }
-export function ArcadeRulesForm({rules:initial=defaultArcadeRules,save}:{rules?:ArcadeRules;save:(rules:ArcadeRules)=>Promise<boolean>}) {
-  const [rules,setRules]=useState<ArcadeRules>(()=>({...defaultArcadeRules,...initial}))
-  const [busy,setBusy]=useState(false)
-  return <form className="arcade-rule-form" onSubmit={async event=>{event.preventDefault();setBusy(true);try{await save(rules)}finally{setBusy(false)}}}>
-    <section><h3>Дурень</h3>
-      <label>Розмір колоди<select value={rules.durakDeck} onChange={event=>setRules({...rules,durakDeck:Number(event.target.value) as ArcadeRules['durakDeck']})}><option value={24}>24 карти · до 4 гравців</option><option value={36}>36 карт · від шістки</option><option value={52}>52 карти · повна колода</option></select></label>
-      <fieldset><legend>Режим атаки</legend><label><input type="radio" checked={rules.durakMode==='throw-in'} onChange={()=>setRules({...rules,durakMode:'throw-in'})}/>Підкидний</label><label><input type="radio" checked={rules.durakMode==='transfer'} onChange={()=>setRules({...rules,durakMode:'transfer'})}/>Перевідний</label></fieldset>
-      <label className="check-line"><input type="checkbox" checked={rules.durakCheaters} onChange={event=>setRules({...rules,durakCheaters:event.target.checked})}/>Дозволити шулерський хід</label>
-      <small>Шулер може спробувати до трьох разів за роздачу. Якщо його викриють, прийом блокується до кінця роздачі.</small>
-    </section>
-    <section><h3>Інші столи</h3>
-      <label>Малий блайнд у покері<select value={rules.pokerBlind} onChange={event=>setRules({...rules,pokerBlind:Number(event.target.value) as ArcadeRules['pokerBlind']})}><option value={1}>1 фішка · великий 2</option><option value={2}>2 фішки · великий 4</option><option value={5}>5 фішок · великий 10</option></select></label>
-      <label>Колоди в блекджеку<select value={rules.blackjackDecks} onChange={event=>setRules({...rules,blackjackDecks:Number(event.target.value) as ArcadeRules['blackjackDecks']})}><option value={1}>1 колода</option><option value={4}>4 колоди</option><option value={6}>6 колод</option></select></label>
-      <label>Мін у стандартній грі «Мінер»<select value={rules.minerDefaultMines} onChange={event=>setRules({...rules,minerDefaultMines:Number(event.target.value) as ArcadeRules['minerDefaultMines']})}><option value={1}>1 міна · спокійна</option><option value={3}>3 міни · звичайна</option><option value={5}>5 мін · складна</option></select></label>
-    </section>
-    <button className="button primary" disabled={busy}>Зберегти правила</button>
-  </form>
+export function ArcadeRuleFields({mode,rules,setRules}: {
+  mode: CardsMode; rules: ArcadeRules; setRules:(rules:ArcadeRules)=>void
+}) {
+  if (mode==='roulette' || mode==='cups') return null
+  return <fieldset className="creation-rules">
+    <legend>{modes[mode][0]}</legend>
+    {mode==='durak' && <>
+      <label className="field">Розмір колоди
+        <select value={rules.durakDeck} onChange={event=>setRules({...rules,durakDeck:Number(event.target.value) as ArcadeRules['durakDeck']})}>
+          <option value={24}>24 карти · до 4 гравців</option>
+          <option value={36}>36 карт · від шістки</option>
+          <option value={52}>52 карти · повна колода</option>
+        </select>
+      </label>
+      <fieldset className="attack-choice">
+        <legend>Режим атаки</legend>
+        <label><input type="radio" name="attack" checked={rules.durakMode==='throw-in'} onChange={()=>setRules({...rules,durakMode:'throw-in'})}/>Підкидний</label>
+        <label><input type="radio" name="attack" checked={rules.durakMode==='transfer'} onChange={()=>setRules({...rules,durakMode:'transfer'})}/>Перевідний</label>
+      </fieldset>
+      <label className="check-line listing-choice"><input type="checkbox" checked={rules.durakCheaters} onChange={event=>setRules({...rules,durakCheaters:event.target.checked})}/>Дозволити шулерські ходи</label>
+    </>}
+    {mode==='poker' && <label className="field">Малий і великий блайнди
+      <select value={rules.pokerBlind} onChange={event=>setRules({...rules,pokerBlind:Number(event.target.value) as ArcadeRules['pokerBlind']})}>
+        <option value={1}>1 / 2 фішки</option><option value={2}>2 / 4 фішки</option><option value={5}>5 / 10 фішок</option>
+      </select>
+    </label>}
+    {mode==='blackjack' && <label className="field">Кількість колод
+      <select value={rules.blackjackDecks} onChange={event=>setRules({...rules,blackjackDecks:Number(event.target.value) as ArcadeRules['blackjackDecks']})}>
+        <option value={1}>1 колода</option><option value={4}>4 колоди</option><option value={6}>6 колод</option>
+      </select>
+    </label>}
+    {mode==='miner' && <label className="field">Початкова кількість мін
+      <select value={rules.minerDefaultMines} onChange={event=>setRules({...rules,minerDefaultMines:Number(event.target.value) as ArcadeRules['minerDefaultMines']})}>
+        <option value={1}>1 міна</option><option value={3}>3 міни</option><option value={5}>5 мін</option>
+      </select>
+    </label>}
+  </fieldset>
 }
+
 export function ModeTabs({mode, change, turn}: {mode: Mode; change: (mode: Mode) => void; turn: boolean}) {
   const [open,setOpen]=useState(false)
   const root=useRef<HTMLDivElement>(null)
@@ -106,9 +128,9 @@ export function ModeTabs({mode, change, turn}: {mode: Mode; change: (mode: Mode)
         items[(next[event.key]+items.length)%items.length].focus()
       }
     }}>{(Object.keys(modes) as Mode[]).map(id=>{
-      const [name,ModeIcon]=modes[id]
+      const [name]=modes[id]
       return <button key={id} data-mode={id} type="button" role="menuitemradio" aria-checked={mode===id} onClick={()=>{change(id);setOpen(false);root.current?.querySelector('button')?.focus()}}>
-        <ModeIcon size={18}/><span>{name}</span>{id==='board'&&turn&&<i aria-label="Ваш хід"/>}{mode===id&&<Check size={16}/>}</button>
+        <img src={`/club/${id}.webp`} alt="" width="34" height="34"/><span>{name}</span>{id==='board'&&turn&&<i aria-label="Ваш хід"/>}{mode===id&&<Check size={16}/>}</button>
     })}</div>}
   </div>
 }
@@ -147,12 +169,12 @@ function Showcase({mode}: {mode: CardsMode}) {
   if (mode==='cups') return <CupsShowcase/>
   return <CardFan mode={mode}/>
 }
-export function Preview({mode, help}: {mode: CardsMode; help:()=>void}) {
+export function Preview({mode, help, settings}: {mode: CardsMode; help:()=>void; settings?:ArcadeRules}) {
   return <div key={mode} className={'felt preview felt-'+mode}>
-    <img className="preview-art" src={`/club/${mode}.webp`} alt=""/>
+    <ModeArt mode={mode}/>
     <div className="preview-copy">
       <h2>{titles[mode]}</h2>
-      <p>{rules[mode][0]}</p>
+      <p>{mode==='durak' && settings?.durakDeck===24 ? rules.durak[0].replace('2–6','2–4') : rules[mode][0]}</p>
       <button type="button" className="preview-rules" onClick={help}>Правила гри <ArrowRight size={16}/></button>
     </div>
   </div>
@@ -189,11 +211,14 @@ function Roster({room,you,mode,openProfile}:{room:PublicRoom;you:string|null;mod
 // local player's cards, so other moves start at the previous active seat.
 function useTrickMotion(revision:string,layout:HandLayout,order:DurakHandOrder,width:number) {
   const center=useRef<HTMLDivElement>(null)
-  const previous=useRef<{cards:Set<string>; hand:Map<string,DOMRect>; rival?:DOMRect}|undefined>(undefined)
+  const previous=useRef<{cards:Set<string>; hand:Map<string,DOMRect>; width:number; rival?:DOMRect}|undefined>(undefined)
   useLayoutEffect(()=>{
     const node=center.current
     const felt=node?.parentElement
-    if(!node || !felt || matchMedia('(prefers-reduced-motion: reduce)').matches)return
+    if(!node || !felt || matchMedia('(prefers-reduced-motion: reduce)').matches){
+      previous.current=undefined
+      return
+    }
     const cards=new Set<string>()
     const last=previous.current
     node.querySelectorAll<HTMLElement>('.trick-pairs .pc').forEach(el=>{
@@ -211,10 +236,23 @@ function useTrickMotion(revision:string,layout:HandLayout,order:DurakHandOrder,w
       ],{duration:310,easing:'cubic-bezier(.21,.78,.23,1)'})
     })
     const hand=new Map<string,DOMRect>()
-    felt.querySelectorAll<HTMLButtonElement>('.playable button').forEach(button=>{
-      hand.set(button.getAttribute('aria-label')!,button.getBoundingClientRect())
-    })
-    previous.current={cards,hand,rival:felt.querySelector('.rival.acting .rival-cards')?.getBoundingClientRect()}
+    // Measure once, then slide retained cards into the gaps after a move or sort.
+    const buttons=Array.from(felt.querySelectorAll<HTMLButtonElement>('.playable button'))
+    const moves: {button:HTMLButtonElement;dx:number;dy:number}[]=[]
+    for (const button of buttons) {
+      const key=button.getAttribute('aria-label')!
+      const rect=button.getBoundingClientRect()
+      hand.set(key,rect)
+      const before=last?.width===width ? last.hand.get(key) : undefined
+      if(!before) continue
+      const dx=before.left-rect.left, dy=before.top-rect.top
+      if(Math.abs(dx)+Math.abs(dy)>2) moves.push({button,dx,dy})
+    }
+    for (const {button,dx,dy} of moves) {
+      button.animate([{translate:`${dx}px ${dy}px`},{translate:'0 0'}],
+        {duration:235,easing:'cubic-bezier(.2,.78,.28,1)'})
+    }
+    previous.current={cards,hand,width,rival:felt.querySelector('.rival.acting .rival-cards')?.getBoundingClientRect()}
   },[revision,layout,order,width])
   return center
 }
@@ -415,7 +453,7 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
     </section>
     <div className="club-dock poker-dock">
       {error && <div className="inline-error" role="alert">{error}</div>}
-      {h && <div className="club-status" role="status"><span>{h.message}</span>
+      {h && <div className="club-status" role="status"><span key={h.message}>{h.message}</span>
         {h.deadline && turn && <b>{turn===me?'Ваш хід':'Ходить '+turn.name} · <PokerTimer until={h.deadline} offset={offset}/></b>}
       </div>}
       {dh?.deadline ? null : h?.deadline ? <>
@@ -433,7 +471,7 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
             <strong>{fmt(p.buy)}</strong>
             {!online(p.id)&&<small>офлайн</small>}
           </span>)}
-          {!waiting.length && !equal && <span className="waiting-meta">Блайнди {room.arcadeRules?.pokerBlind ?? 1} / {(room.arcadeRules?.pokerBlind ?? 1)*2} ◎</span>}
+          {!waiting.length && !equal && h && <span className="waiting-meta">Блайнди {room.arcadeRules?.pokerBlind ?? 1} / {(room.arcadeRules?.pokerBlind ?? 1)*2} ◎</span>}
         </div>
         {!you ? <p>Ви спостерігаєте за столом.</p> : joined ?
           <div className="club-actions"><button className="button secondary" disabled={busy} onClick={()=>void send({type:'stand'})}>Встати зі столу</button>
@@ -456,9 +494,9 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
 
 type Props = {chat:ReactNode;durak?:DurakView;table?:PokerView; offset:number; send:PokerProps['send']; mode: CardsMode; room: PublicRoom; you: string | null; game?: CardGameView; balances?: Record<string,number>
   openProfile?:(id:string)=>void
-  pending: boolean; act: CardAct; invite: () => void; configureRules:()=>void; error: string; clear: () => void}
+  pending: boolean; act: CardAct; invite: () => void; error: string; clear: () => void}
 const fmt = (n: number) => n.toLocaleString('uk-UA') + ' ◎'
-export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, configureRules, error, clear,openProfile}: Props) {
+export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, error, clear,openProfile}: Props) {
   const [wallet, setWallet] = useState(false)
   const [target, setTarget] = useState(you ?? '')
   const [amount, setAmount] = useState('100')
@@ -485,10 +523,9 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
     <header className={'club-head'+(playing?' round-head':'')}><h1>{mode==='durak'?(transfer?'Перевідний':'Підкидний')+(playing?'':' дурень'):titles[mode]}</h1>
       <button className="club-invite" onClick={invite} title="Запросити друзів"><Link2 size={16}/> {room.code}</button>
       {chat}
-      {host && mode!=='miner' && mode!=='roulette' && mode!=='cups' && !playing && room.status==='lobby' && <button className="button secondary club-rule-button" onClick={configureRules}><Settings2 size={16}/> Правила</button>}
       {playing && <button type="button" className="club-invite" aria-label="Гравці лобі" title="Гравці лобі" aria-expanded={showPlayers} onClick={()=>setShowPlayers(v=>!v)}><Users size={16}/>{room.players.filter(p=>p.online).length}</button>}
       {mode==='poker' && <button type="button" className="club-invite combos-toggle" aria-label="Комбінації" title="Комбінації" onClick={()=>setShowGuide(true)}><Spade size={16}/><span>Комбінації</span></button>}
-      {you && <strong className="club-balance" aria-label={'Баланс · '+fmt(balance)}><Wallet size={16}/>{fmt(balance)}</strong>}
+      {you && <strong className="club-balance" aria-label={'Баланс · '+fmt(balance)}><Wallet size={16}/><span key={balance}>{fmt(balance)}</span></strong>}
       {host && <button className="button secondary" onClick={grant} title="Видати фішки" aria-label="Видати фішки"><HandCoins size={17}/><span>Видати фішки</span></button>}
     </header>
     {(!playing || showPlayers) && <Roster room={room} you={you} mode={mode} openProfile={openProfile}/>}
@@ -555,7 +592,7 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
         </div>
         <div className={'miner-stat is-factor'+(m?.status==='lost'?' is-lost':m?.status==='won'?' is-won':'')}>
           <small>Множник</small>
-          <strong>{m?.status==='lost'?'Міна!':factor(n)}</strong>
+          <strong key={n}>{m?.status==='lost'?'Міна!':factor(n)}</strong>
         </div>
         <div className="miner-stat">
           <small>Кристали</small>
@@ -563,14 +600,18 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
         </div>
         <div className={'miner-stat is-payout'+(playing && n > 0 || m?.status==='won' ? ' is-paid' : '')+(m?.status==='lost' ? ' is-lost' : '')}>
           <small>{payoutLabel}</small>
-          <strong>{payoutValue}</strong>
+          <strong key={playing ? n : statusTone}>{payoutValue}</strong>
         </div>
       </div>
       <progress className="miner-progress" value={n} max={safeTotal} aria-label="Знайдено кристалів"/>
       <div className="miner-grid">{Array.from({length:25},(_,index)=>{
         const safe = m?.safe.includes(index)
         const mine = m?.mines?.includes(index)
-        return <button key={index} type="button" className={safe?'found':mine?index===m?.hit?'blast':'mine':''}
+        const distance = mine && m?.hit != null
+          ? Math.abs(Math.floor(index/5) - Math.floor(m.hit/5)) + Math.abs(index%5 - m.hit%5) : 0
+        return <button key={index} type="button"
+          style={{'--reveal-delay':distance*32+'ms'} as CSSProperties}
+          className={safe?'found':mine?index===m?.hit?'blast':'mine':''}
           aria-label={'Клітинка '+(index+1)+(safe?' · кристал':mine?' · міна':'')} disabled={pending || !playing || safe}
           onClick={()=>m && void act({type:'minerPick',index,revision:m.revision})}>
           {safe ? <Crystal/> : mine ? <Bomb/> : <span className="rock-cut" aria-hidden="true"/>}

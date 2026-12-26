@@ -203,25 +203,3 @@
 .holdem .my-seat:before {display:none}
 .hand-layout-picker {display:flex;align-items:center;gap:7px;color:#ffe5ba;font-size:12px;font-weight:650}
 .hand-layout-picker select {width:auto;min-height:30px;padding:3px 27px 3px 9px;border:1px solid #eed49a66;border-radius:8px;color:#fff4dd;background:#0c2635;font:600 12px var(--display)}
-.arcade-rule-form {display:grid;gap:15px}
-.arcade-rule-form section {display:grid;gap:12px;padding:16px;border:1px solid var(--edge);border-radius:14px;background:var(--surface-2)}
-.arcade-rule-form h3 {margin:0;padding-bottom:8px;border-bottom:1px solid var(--edge);color:var(--ink);font:720 16px/1.2 var(--display);letter-spacing:-.02em}
-.arcade-rule-form label:not(.check-line) {display:grid;gap:6px;color:var(--ink);font-size:13px;font-weight:660}
-.arcade-rule-form select {min-height:42px;height:auto;padding:8px 12px;border:1px solid var(--field-edge, var(--edge));border-radius:9px;color:var(--ink);background:var(--surface);font:600 13.5px var(--display);cursor:pointer;transition:border-color .15s ease}
-.arcade-rule-form select:hover {border-color:color-mix(in srgb,var(--gold) 68%,var(--field-edge, var(--edge)))}
-.arcade-rule-form select:focus-visible {outline:2px solid var(--gold);outline-offset:2px}
-[data-theme="dark"] .arcade-rule-form select {background:var(--field, var(--surface))}
-.arcade-rule-form fieldset {display:flex;flex-wrap:wrap;gap:8px;margin:0;border:1px solid var(--edge);border-radius:10px;padding:10px 12px;background:var(--surface)}
-.arcade-rule-form legend {padding:0 6px;color:var(--muted);font-size:12px;font-weight:700}
-.arcade-rule-form fieldset label {display:inline-flex;align-items:center;gap:7px;padding:6px 11px;border:1px solid var(--edge);border-radius:8px;background:var(--surface-2);color:var(--ink);font-size:13px;font-weight:640;cursor:pointer;transition:border-color .15s ease,background-color .15s ease}
-.arcade-rule-form fieldset label:hover {border-color:color-mix(in srgb,var(--gold) 65%,var(--edge))}
-.arcade-rule-form fieldset label:has(input:checked) {border-color:color-mix(in srgb,var(--gold) 78%,var(--edge));background:color-mix(in srgb,var(--gold) 15%,var(--surface))}
-.arcade-rule-form fieldset input[type="radio"] {accent-color:var(--gold);width:16px;height:16px;margin:0;cursor:pointer}
-.arcade-rule-form .check-line {display:flex;align-items:center;gap:9px;margin:0;padding:9px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--surface);color:var(--ink);font-size:13px;font-weight:650;cursor:pointer;transition:border-color .15s ease}
-.arcade-rule-form .check-line:hover {border-color:color-mix(in srgb,var(--gold) 65%,var(--edge))}
-.arcade-rule-form .check-line input[type="checkbox"] {accent-color:var(--gold);width:16px;height:16px;cursor:pointer}
-.arcade-rule-form small {color:var(--muted);font-size:12px;line-height:1.45}
-.arcade-rule-form>button {justify-self:start;min-height:42px;padding-inline:18px}
-@media (prefers-reduced-motion:reduce) {
-  .arcade-rule-form select,.arcade-rule-form fieldset label,.arcade-rule-form .check-line {transition:none}
-}

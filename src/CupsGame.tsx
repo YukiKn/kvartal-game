@@ -372,7 +372,7 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
     }
 
     const { startPos, steps } = buildShufflePlan(round.swaps)
-    const swapsTotalMs = steps.length > 0 ? Math.min(880, Math.max(700, steps.length * 145)) : 0
+    const swapsTotalMs = steps.length > 0 ? Math.min(1480, Math.max(900, steps.length * 225)) : 0
     const swapDuration = steps.length > 0 ? swapsTotalMs / steps.length : 0
     const totalDuration = CONVERGE_MS + FANOUT_MS + swapsTotalMs
 
@@ -384,6 +384,11 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
       }
       return 112
     }
+
+    // Read layout once, then only on resizes. Each frame writes transforms only.
+    let stepPx = measureStep()
+    const observer = new ResizeObserver(() => { stepPx = measureStep() })
+    for (const slot of slotRefs.current) if (slot) observer.observe(slot)
 
     let rafId = 0
     let startTime: number | null = null
@@ -401,7 +406,6 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
       if (cancelled) return
       if (startTime === null) startTime = now
       const elapsed = now - startTime
-      const stepPx = measureStep()
 
       if (elapsed < CONVERGE_MS) {
         const u = easeInOutSine(elapsed / CONVERGE_MS)
@@ -450,6 +454,7 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
     rafId = window.requestAnimationFrame(tick)
     return () => {
       cancelled = true
+      observer.disconnect()
       window.cancelAnimationFrame(rafId)
       clearTransforms()
     }
@@ -565,7 +570,7 @@ export function CupsTable({ room, game, you, host, grant, pending, error, send }
             </div>
 
             <div className={'cups-status tone-' + statusTone} aria-live="polite">
-              <span className="cups-status-dot" aria-hidden="true">
+              <span key={statusTone} className="cups-status-dot" aria-hidden="true">
                 {round?.status === 'won' ? <Sparkles size={16} /> : <CupSoda size={16} />}
               </span>
               <div>

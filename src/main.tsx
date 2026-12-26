@@ -12,6 +12,7 @@ import './lobbies.css'
 import './home.css'
 import './club.css'
 import './boardTable.css'
+import './motion.css'
 
 createRoot(document.getElementById('root')!).render(<App />)
 

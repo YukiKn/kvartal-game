@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { CircleDot, HandCoins, Sparkles, Wallet } from 'lucide-react'
 import { rouletteColor, rouletteNames, wheelOrder, type RouletteColor } from '../shared/city.ts'
@@ -104,34 +104,35 @@ export function RouletteWheel({
   const uid = useId()
   const rotorRef = useRef<SVGGElement>(null)
   const ballRef = useRef<SVGGElement>(null)
-  const rotationRef = useRef(0)
+  // Returning to the room must put the previous winning pocket under the pointer.
+  const rotationRef = useRef(-SEGMENT_DEG * (number === undefined ? 0 : wheelOrder.indexOf(number as typeof wheelOrder[number])))
   const prevSerialRef = useRef(serial)
-  const animsRef = useRef<Animation[]>([])
   const onSpinStateRef = useRef(onSpinState)
   onSpinStateRef.current = onSpinState
 
-  useEffect(() => {
-    if (serial === undefined || number === undefined || serial === prevSerialRef.current) return
+  useLayoutEffect(() => {
+    if (serial === undefined || number === undefined) return
+    if (serial === prevSerialRef.current) {
+      if (rotorRef.current) rotorRef.current.style.transform = `rotate(${rotationRef.current}deg)`
+      return
+    }
     prevSerialRef.current = serial
 
     const pocketIndex = wheelOrder.indexOf(number as typeof wheelOrder[number])
     if (pocketIndex < 0) return
 
-    for (const anim of animsRef.current) anim.cancel()
-    animsRef.current = []
-
     const startDeg = rotationRef.current
     const desiredMod = ((-pocketIndex * SEGMENT_DEG) % 360 + 360) % 360
     const currentMod = ((startDeg % 360) + 360) % 360
     const forward = (desiredMod - currentMod + 360) % 360
-    const targetDeg = startDeg + 360 * 5 + forward
+    const targetDeg = startDeg + 360 * 3 + forward
     rotationRef.current = targetDeg
 
     const rotor = rotorRef.current
     const ball = ballRef.current
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-    if (!rotor || reduced) {
+    if (!rotor || motion.matches) {
       if (rotor) rotor.style.transform = `rotate(${targetDeg}deg)`
       if (ball) ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
       onSpinStateRef.current?.(false)
@@ -147,7 +148,7 @@ export function RouletteWheel({
       ],
       {
         duration: SPIN_MS,
-        easing: 'cubic-bezier(0.12, 0.74, 0.13, 1)',
+        easing: 'cubic-bezier(0.2, 0.53, 0.28, 1)',
         fill: 'forwards',
       },
     )
@@ -156,24 +157,25 @@ export function RouletteWheel({
       ? ball.animate(
           [
             { transform: `rotate(0deg) translateY(-${BALL_START_R}px)` },
-            { transform: `rotate(-1080deg) translateY(-${BALL_START_R - 2}px)`, offset: 0.45 },
-            { transform: `rotate(-1860deg) translateY(-${BALL_REST_R + 12}px)`, offset: 0.76 },
-            { transform: `rotate(-2128deg) translateY(-${BALL_REST_R + 2}px)`, offset: 0.89 },
-            { transform: `rotate(-2168deg) translateY(-${BALL_REST_R}px)`, offset: 0.95 },
-            { transform: `rotate(-2160deg) translateY(-${BALL_REST_R}px)` },
+            { transform: `rotate(-780deg) translateY(-${BALL_START_R - 2}px)`, offset: 0.45 },
+            { transform: `rotate(-1250deg) translateY(-${BALL_REST_R + 12}px)`, offset: 0.76 },
+            { transform: `rotate(-1418deg) translateY(-${BALL_REST_R + 2}px)`, offset: 0.89 },
+            { transform: `rotate(-1446deg) translateY(-${BALL_REST_R}px)`, offset: 0.95 },
+            { transform: `rotate(-1440deg) translateY(-${BALL_REST_R}px)` },
           ],
           {
             duration: SPIN_MS,
-            easing: 'cubic-bezier(0.18, 0.68, 0.25, 1)',
+            easing: 'cubic-bezier(0.25, 0.42, 0.42, 1)',
             fill: 'forwards',
           },
         )
       : null
 
-    animsRef.current = ballFrames ? [wheelAnim, ballFrames] : [wheelAnim]
-
     let cancelled = false
+    const finishOnReduce = () => { if (motion.matches) wheelAnim.finish() }
+    motion.addEventListener('change', finishOnReduce)
     wheelAnim.onfinish = () => {
+      motion.removeEventListener('change', finishOnReduce)
       if (cancelled) return
       rotor.style.transform = `rotate(${targetDeg}deg)`
       wheelAnim.cancel()
@@ -181,15 +183,14 @@ export function RouletteWheel({
         ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
         ballFrames.cancel()
       }
-      animsRef.current = []
       onSpinStateRef.current?.(false)
     }
 
     return () => {
+      motion.removeEventListener('change', finishOnReduce)
       cancelled = true
       wheelAnim.cancel()
       ballFrames?.cancel()
-      animsRef.current = []
     }
   }, [serial, number])
 
@@ -396,27 +397,13 @@ export function RouletteTable({
 }) {
   const [pick, setPick] = useState<RoulettePick>({ kind: 'color', value: 'red' })
   const [bet, setBet] = useState(() => String(Math.min(balance || 25, 25)))
-  const [spinning, setSpinning] = useState(false)
+  const stage = useRef<HTMLDivElement>(null)
   const history = room.rouletteGame?.history ?? []
   const latest = history[0]
-
-  const [revealedSerial, setRevealedSerial] = useState<number | undefined>(() => latest?.id)
-
-  const handleSpinState = (active: boolean) => {
-    setSpinning(active)
-    if (!active && latest) setRevealedSerial(latest.id)
-  }
-
-  useEffect(() => {
-    if (!spinning && latest && revealedSerial !== latest.id) {
-      setRevealedSerial(latest.id)
-    }
-  }, [spinning, latest?.id, revealedSerial])
-
-  const shownHistory = useMemo(() => {
-    if (!spinning || !latest || revealedSerial === latest.id) return history
-    return history.slice(1)
-  }, [history, spinning, latest, revealedSerial])
+  const [revealedSerial, setRevealedSerial] = useState(latest?.id)
+  // Hide the new result on the very first render, before starting the wheel.
+  const spinning = latest !== undefined && latest.id !== revealedSerial
+  const shownHistory = spinning ? history.slice(1) : history
 
   const shownLatest = shownHistory[0]
   const winnerName = shownLatest ? room.players.find(p => p.id === shownLatest.player)?.name ?? 'Гравець' : '—'
@@ -444,12 +431,12 @@ export function RouletteTable({
         </div>
 
         <div className="casino-layout">
-          <div className="casino-stage">
+          <div className="casino-stage" ref={stage}>
             <RouletteWheel
               serial={latest?.id}
               number={latest?.number}
               spinning={spinning}
-              onSpinState={handleSpinState}
+              onSpinState={active => { if (!active) setRevealedSerial(latest?.id) }}
             />
 
             <div
@@ -463,14 +450,13 @@ export function RouletteTable({
                 <>
                   <span className="roulette-result-number quiet is-spinning-badge" aria-hidden="true">•••</span>
                   <div>
-                    <b>Кулька котиться по колесу…</b>
-                    <small>Очікуємо, у якому секторі вона зупиниться</small>
-                    <strong>Результат з’явиться після зупинки</strong>
+                    <b>Колесо обертається…</b>
+                    <small>Результат з’явиться після зупинки кульки.</small>
                   </div>
                 </>
               ) : shownLatest ? (
                 <>
-                  <span className={'roulette-result-number result-' + shownLatest.color}>{shownLatest.number}</span>
+                  <span key={shownLatest.id} className={'roulette-result-number result-' + shownLatest.color}>{shownLatest.number}</span>
                   <div>
                     <b>{winnerName} · {rouletteNames[shownLatest.color]}</b>
                     <small>Ставка на {spinPickLabel(shownLatest)} · {fmt(shownLatest.stake)}</small>
@@ -500,7 +486,14 @@ export function RouletteTable({
             className="casino-bet-panel"
             onSubmit={event => {
               event.preventDefault()
-              if (canSpin) void send({ type: 'spin', bet: parsedBet, pick })
+              if (!canSpin) return
+              // On phones the spin button sits below the wheel. Follow only our own bet.
+              if (stage.current && stage.current.getBoundingClientRect().top < 0) {
+                stage.current.scrollIntoView({
+                  block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+                })
+              }
+              void send({ type: 'spin', bet: parsedBet, pick })
             }}
           >
             <div className="casino-cloth" role="group" aria-label="Ігрове поле рулетки">
@@ -626,7 +619,7 @@ export function RouletteTable({
             <div className="casino-selection-bar">
               <div>
                 <small>Ваша ставка</small>
-                <strong>{pickSummary(pick)} · ×{factor}</strong>
+                <strong key={pickSummary(pick)}>{pickSummary(pick)} · ×{factor}</strong>
               </div>
               <div className="casino-potential">
                 <small>Можлива виплата</small>

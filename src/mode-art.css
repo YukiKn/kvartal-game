@@ -1,0 +1,61 @@
+.felt-durak { --sky: #22c5db; --horizon: #075a9e; }
+.felt-poker { --sky: #21d3a1; --horizon: #036254; }
+.felt-blackjack { --sky: #ffbb34; --horizon: #b54119; }
+.felt-cups { --sky: #eb5ebe; --horizon: #6a1d80; }
+.felt-roulette { --sky: #f34333; --horizon: #9c0823; }
+.felt-miner { --sky: #18b6cd; --horizon: #13447d; }
+
+.preview-art {
+  position: relative;
+  align-self: stretch;
+  flex: 1;
+  min-height: 180px;
+  margin-bottom: -22px;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    repeating-conic-gradient(from 8deg at 50% 53%, #fff1 0deg, transparent 6deg 18deg),
+    radial-gradient(ellipse at 50% 44%, var(--sky) 6%, var(--horizon) 61%, var(--table-deep) 97%);
+}
+.preview-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(0deg, var(--table-deep) 1%, transparent 35%),
+    linear-gradient(17deg, var(--table-deep), transparent 38%);
+}
+.preview-art .cover-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.preview-art .cups-showcase { margin: 0; }
+.cover-deal { transform-origin: 450px 530px; transform: rotate(var(--deal)); }
+.cover-orbit { transform: rotate(48deg); }
+/* Undo the wheel's perspective on the ball, keeping its reflection upright. */
+.cover-pearl { transform: rotate(-48deg) scaleY(1.695); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cover-deal { animation: cover-deal .85s var(--lag) var(--settle) backwards; }
+  .cover-hand { transition: transform .48s var(--settle); }
+  @media (hover:hover) {
+    .preview:hover .cover-hand { transform: translateY(-8px); }
+  }
+  .cover-rotor { animation: cover-roll 26s linear infinite; }
+  .cover-orbit { animation: cover-orbit 8s linear infinite; }
+  .cover-pearl { animation: cover-reflect 8s linear infinite; }
+  .cover-gem { animation: cover-float 4.6s ease-in-out infinite; }
+  .cover-shard { animation: cover-float 4.6s -2.3s ease-in-out infinite; }
+  .cover-spark { transform-box: fill-box; transform-origin: center; animation: cover-shine 4s ease-in-out infinite; }
+  .cover-scene > g:nth-child(even) .cover-spark { animation-delay: -1.5s; }
+  .preview-art .cups-showcase-lifted { animation: cover-lift 4.8s ease-in-out infinite; }
+  @keyframes cover-roll { to { transform: rotate(360deg); } }
+  @keyframes cover-orbit { to { transform: rotate(-312deg); } }
+  @keyframes cover-reflect { to { transform: rotate(312deg) scaleY(1.695); } }
+  @keyframes cover-deal {
+    from { transform: translateY(78px) rotate(0deg); opacity: 0; }
+  }
+  @keyframes cover-shine { 45% { scale: .58; opacity: .42; } }
+  @keyframes cover-float { 50% { transform: translateY(-16px) rotate(3deg); } }
+  @keyframes cover-lift {
+    0%, 20%, 100% { transform: translate(210px,88px) rotate(-7deg) translate(-60px,-66px); }
+    48%, 67% { transform: translate(150px,61px); }
+  }
+}

@@ -116,7 +116,7 @@ export function useConnection() {
         setError((failure as Error).message)
       }
     }
-    const offline = () => { setConnected(false); setLobbies(undefined) }
+    const offline = () => setConnected(false)
     socket.on('connect', onConnect)
     socket.on('lobbies', setLobbies)
     socket.on('room', receive)

@@ -774,7 +774,7 @@
   }
 
   .casino-numbers-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-rows: auto;
     gap: 5px;
   }
@@ -806,7 +806,7 @@
   }
 
   .cloth-num {
-    width: 34px;
+    width: min(30px, 100%);
     height: 30px;
     aspect-ratio: auto;
     border-radius: 999px;

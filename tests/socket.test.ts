@@ -157,7 +157,18 @@ test('меню показує активні лобі, зберігає прив
   await value(second, 'listing', false)
   await until(() => menu.list?.length === 0)
   const listener = await connect()
-  const locked=await value<Session>(menu,'create',{name:'Марта',color:2,listed:true,password:'RoomSecret7'})
+  const initialRules = { ...defaultRules, startCash: 2500, auctions: false }
+  const initialArcade = { ...defaultArcadeRules, durakDeck:52, durakMode:'transfer', pokerBlind:5, blackjackDecks:6, minerDefaultMines:1 }
+  const options = { name:'Марта', color:2, listed:true, password:'RoomSecret7', mode:'durak', rules:initialRules, arcadeRules:initialArcade }
+  assert.equal((await request(menu,'create',{...options,arcadeRules:{...initialArcade,durakDeck:42}})).ok,false)
+  await pause(510)
+  assert.equal((await request(menu,'create',{...options,rules:{...initialRules,turnSeconds:0}})).ok,false)
+  await pause(510)
+  const locked=await value<Session>(menu,'create',options)
+  const published = await until(()=>listener.list?.find(item=>item.code===locked.code))
+  assert.deepEqual(published.modes,['durak'])
+  assert.deepEqual(published.rules,initialRules)
+  assert.deepEqual(published.arcadeRules,initialArcade)
   await until(()=>menu.state?.room.code===locked.code)
   assert.equal(menu.state?.room.passwordProtected,true)
   assert.equal('passwordHash' in (menu.state?.room ?? {}),false)
