@@ -201,3 +201,41 @@
 }
 @media(prefers-reduced-motion:reduce) { .lobby-row { transition: none; } }
 .lobby-directory .lobby-empty { display:grid;gap:5px;padding:18px 12px;border:1px dashed var(--edge);border-radius:9px;background:color-mix(in srgb,var(--surface-2) 50%,transparent);text-align:center; }
+
+/* Token picker and board pieces */
+.entry-panel .pawn-picker, .profile-form .pawn-picker, .token-options .pawn-picker { display: grid; grid-template-columns: repeat(7,minmax(0,1fr)); gap: 7px; }
+.pawn-picker > button {
+  position: relative; width: 100%; height: 46px; border-radius: 12px;
+  color: color-mix(in srgb, var(--pawn) 70%, var(--ink));
+  background: linear-gradient(160deg, color-mix(in srgb, var(--pawn) 9%, var(--surface)), var(--surface-2));
+  transition: transform .16s cubic-bezier(.3,1.5,.6,1), box-shadow .16s, border-color .16s, background .16s;
+}
+.pawn-picker > button svg { width: 24px; height: 24px; transition: transform .2s cubic-bezier(.3,1.6,.6,1); }
+.pawn-picker > button:hover:not([aria-pressed=true]) { transform: translateY(-2px); box-shadow: 0 5px 10px color-mix(in srgb, var(--pawn) 28%, transparent); }
+.pawn-picker > button:hover svg { transform: scale(1.14) rotate(-4deg); }
+.pawn-picker > button:active { transform: scale(.94); }
+.pawn-picker > button[aria-pressed=true] {
+  color: #fff; border-color: #fff8e6;
+  background: radial-gradient(circle at 30% 22%, #fff7, transparent 62%), var(--pawn);
+  box-shadow: 0 0 0 2px var(--pawn), 0 6px 14px color-mix(in srgb, var(--pawn) 45%, transparent);
+  animation: token-pick .32s cubic-bezier(.3,1.6,.6,1);
+}
+.pawn-picker > button[aria-pressed=true] svg { filter: drop-shadow(0 1px 1px #0006); }
+[data-theme="dark"] .pawn-picker > button[aria-pressed=true] { color: #fff; background: radial-gradient(circle at 30% 22%, #fff6, transparent 62%), var(--pawn); }
+@keyframes token-pick { 0% { transform: scale(.82); } 100% { transform: scale(1); } }
+@media (max-width: 420px) { .pawn-picker { gap: 5px; } .pawn-picker > button { height: 42px; border-radius: 10px; } .pawn-picker > button svg { width: 21px; height: 21px; } }
+
+.board .token {
+  background: radial-gradient(circle at 30% 22%, #ffffffb8, transparent 58%), linear-gradient(160deg, var(--token), color-mix(in srgb, var(--token) 62%, #000));
+  color: #fff; transition: left .28s cubic-bezier(.4,.1,.2,1), top .28s cubic-bezier(.4,.1,.2,1), box-shadow .2s;
+  animation: token-drop .45s cubic-bezier(.3,1.5,.6,1) backwards;
+}
+.board .token svg { filter: drop-shadow(0 1px 1px #0007); }
+.board .token-current { animation: token-drop .45s cubic-bezier(.3,1.5,.6,1) backwards, token-hop 1.6s ease-in-out .5s infinite, token-beacon 2s ease-in-out infinite; }
+@keyframes token-drop { from { scale: 1.7; opacity: 0; } }
+@keyframes token-hop { 0%, 70%, 100% { translate: 0 0; } 82% { translate: 0 -14%; } 92% { translate: 0 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .pawn-picker > button, .pawn-picker > button svg, .board .token { transition: none; animation: none; }
+  .pawn-picker > button[aria-pressed=true], .board .token, .board .token-current { animation: none; }
+  .pawn-picker > button:hover:not([aria-pressed=true]), .pawn-picker > button:hover svg { transform: none; }
+}

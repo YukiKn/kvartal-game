@@ -1,4 +1,5 @@
-export const tokenIds = ['tram', 'bike', 'coffee', 'flame', 'rocket', 'crown'] as const
+export const tokenIds = ['tram', 'bike', 'coffee', 'flame', 'rocket', 'crown',
+  'car', 'plane', 'ship', 'anchor', 'gem', 'cat', 'dog', 'guitar'] as const
 export type TokenId = typeof tokenIds[number]
 
 export const wheelOrder = [0, 32, 15, 19, 4, 21, 2, 25, 17, 34, 6, 27, 13, 36, 11, 30, 8, 23, 10,

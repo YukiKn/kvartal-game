@@ -1,6 +1,6 @@
 import {
-  Banknote, Bike, Coffee, Crown, Dice5, Flag, Flame, Gift, Landmark, Rocket,
-  ShieldAlert, Ticket, TramFront,
+  Anchor, Banknote, Bike, Car, Cat, Coffee, Crown, Dice5, Dog, Flag, Flame, Gem, Gift, Guitar, Landmark, Plane, Rocket,
+  ShieldAlert, Ship, Ticket, TramFront,
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { createContext, useContext, type CSSProperties } from 'react'
@@ -54,9 +54,11 @@ export function LogoFilters() {
 
 const pieces: Record<TokenId, LucideIcon> = {
   tram: TramFront, bike: Bike, coffee: Coffee, flame: Flame, rocket: Rocket, crown: Crown,
+  car: Car, plane: Plane, ship: Ship, anchor: Anchor, gem: Gem, cat: Cat, dog: Dog, guitar: Guitar,
 }
 export const tokenNames: Record<TokenId, string> = {
   tram: 'Трамвай', bike: 'Велосипед', coffee: 'Кава', flame: 'Полум’я', rocket: 'Ракета', crown: 'Корона',
+  car: 'Авто', plane: 'Літак', ship: 'Корабель', anchor: 'Якір', gem: 'Діамант', cat: 'Кіт', dog: 'Пес', guitar: 'Гітара',
 }
 export function TokenIcon({ token, size }: { token: TokenId; size?: number }) {
   const Icon = pieces[token] ?? pieces.tram
