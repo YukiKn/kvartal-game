@@ -562,9 +562,9 @@ input:not([type=checkbox]):not([type=radio]):focus, select:focus, textarea:focus
 .board-console .deck-button:hover:not(:disabled) { box-shadow: inset 0 1px 0 #ffffff30,0 4px 9px #02091255; }
 .board-console .deck-button:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 2px 5px #0005; }
 .board-console .activity { border-radius: 10px; }
-.board-console .activity-tabs { gap: 4px; padding-inline: 8px; background: #111b2a; }
+.board-console .activity-tabs { gap: 4px; padding-inline: 8px; background: #00000024; }
 .board-console .activity-tabs button { position: relative; border-radius: 6px 6px 0 0; transition: color .15s ease,background-color .15s ease; }
 .board-console .activity-tabs button:hover { color: #f5ead2; background: #ffffff0b; }
-.board-console .activity-tabs button.selected { background: #1b293b; }
+.board-console .activity-tabs button.selected { background: #ffffff14; }
 .board-console .activity-tabs button:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
 @media(prefers-reduced-motion:reduce) { .board-console .deck-button,.board-console .activity-tabs button { transition:none; } .board-console .deck-button:active:not(:disabled) { transform:none; } }

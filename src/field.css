@@ -146,6 +146,7 @@
 .preferences>button:active { background: color-mix(in srgb,var(--mint) 20%,var(--surface-2)); }
 .preferences .network { border-top-color: color-mix(in srgb,var(--edge) 75%,var(--gold)); }
 .topbar .notification-count { border-color: var(--petrol); }
+.topbar .game-mode-trigger>strong svg { color: var(--gold); }
 [data-theme="dark"] .preferences { box-shadow: 0 16px 38px #0007; }
 [data-theme="dark"] .topbar .notification-count { border-color: #102327; }
 .turn-reminders .board-reminder { border: 1px solid color-mix(in srgb,var(--gold) 52%,var(--mint)); border-radius: 9px; background: linear-gradient(100deg,color-mix(in srgb,var(--gold) 19%,var(--surface)),color-mix(in srgb,var(--mint) 13%,var(--surface))); color: var(--ink); box-shadow: 0 3px 10px #071b1c24,inset 0 1px 0 #ffffff80; }
