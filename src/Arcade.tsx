@@ -10,10 +10,10 @@ import { TokenIcon } from './Icons.tsx'
 import type { CardGameView, PlayingCard, PublicRoom, PokerView } from '../shared/protocol.ts'
 import type { PokerAction, BlackjackAction } from '../server/poker.ts'
 import type { CardAction } from '../server/cardGames.ts'
-import type { RouletteAction, RoulettePick } from '../server/roulette.ts'
+import type { RouletteAction } from '../server/roulette.ts'
 import type { CupsAction } from '../shared/cups.ts'
 import { CupsShowcase, CupsTable } from './CupsGame.tsx'
-import { rouletteColor, rouletteNames, wheelOrder } from '../shared/city.ts'
+import { RouletteTable, RouletteWheel } from './RouletteGame.tsx'
 import { multiplier, cashOut, defencePair, blackjackValue, matches, orderDurakHand, pokerNames } from '../shared/cards.ts'
 import type { DurakHandOrder } from '../shared/cards.ts'
 import { Modal } from './Panels.tsx'
@@ -43,7 +43,7 @@ const rules = {
   durak: ['Грають 2–6 людей з однаковою ставкою. Першим атакує власник найменшого козиря.', 'Бийте старшою картою тієї ж масті або козирем. Козир можна побити лише старшим козирем.', 'Підкидайте за рангами на столі або пасуйте. Ліміт — шість карт і не більше, ніж у захисника на початку атаки.', 'Після відбою захисник атакує. Якщо забирає карти, пропускає хід. На рішення є 60 секунд.', 'Коли колода скінчиться, позбудьтеся карт. Останній із картами програє, решта ділять банк. Якщо після вичерпання колоди та сама позиція повториться тричі, буде нічия. За нічиєї ставки повертаються.'],
   blackjack: ['Зберіть більше очок за інших гравців, не перевищивши 21. Перший учасник задає ставку для всіх. Перша карта кожного суперника закрита до кінця роздачі.', 'Туз дає 1 або 11 очок. Валет, дама й король дають по 10. Блекджек із двох карт сильніший за 21 з трьох і більше.', 'Банк ділять найкращі руки. Якщо перебір у всіх, ставки повертаються. Через 60 секунд без дії гравець зупиняється.'],
   miner: ['Відкривайте клітинки без мін, щоб підвищити множник.', 'Натисніть «Забрати», щоб отримати ставку з множником. Сума округлюється вниз до цілої фішки.', 'Міна на будь-якому ході завершує раунд без виплати. Остання безпечна клітинка зараховує виграш автоматично.'],
-  roulette: ['Ставте на число, колір, парність або дюжину. Колесо має 37 секторів від 0 до 36.', 'Зелений нуль програє ставки на колір, парність і дюжини. Точне число виплачує 36×, дюжина 3×, колір або парність 2× разом зі ставкою.', 'Кожен гравець крутить колесо окремо. Результати останніх спінів видно всім у кімнаті.'],
+  roulette: ['Ставте на будь-яке число, зелений 0, колір, парність або дюжину на європейському столі з 37 секторами.', 'Зелений нуль програє ставки на червоне, чорне, парність і дюжини, а ставка на 0 або «Зелений 0» виплачує 36× разом зі ставкою. Дюжина дає 3×, колір чи парність — 2×.', 'Кожен гравець крутить колесо окремо, а результати останніх спінів видно всім у кімнаті.'],
   cups: ['Під одним із трьох стаканчиків схована золота монетка «Кварталу». Зробіть ставку, простежте за перетасуванням і оберіть стаканчик.', 'Ставка списується у фішках одразу. За вгаданий стаканчик ви отримуєте виплату 3× разом зі ставкою (чистий виграш 2×).', 'Кожен гравець грає у власному темпі, а результати останніх раундів видно всім учасникам кімнати.'],
 }
 export function ArcadeRules({mode,settings=defaultArcadeRules}: {mode: Exclude<Mode, 'board'>;settings?:ArcadeRules}) {
@@ -146,37 +146,6 @@ function Showcase({mode}: {mode: CardsMode}) {
   if (mode==='roulette') return <RouletteWheel/>
   if (mode==='cups') return <CupsShowcase/>
   return <CardFan mode={mode}/>
-}
-const rouletteSegment=360/wheelOrder.length
-const rouletteWheelBackground=`conic-gradient(from ${-rouletteSegment/2}deg,${wheelOrder.map((number,index)=>
-  `${rouletteColor(number)==='red'?'#c94f4b':rouletteColor(number)==='black'?'#18352f':'#d1a447'} ${index*rouletteSegment}deg ${(index+1)*rouletteSegment}deg`).join(',')})`
-function RouletteWheel({serial,number,onSpinStart}:{serial?:number;number?:number;onSpinStart?:(spinning:boolean)=>void}) {
-  const wheel=useRef<HTMLDivElement>(null)
-  const rotation=useRef(0)
-  const previous=useRef(serial)
-  useEffect(()=>{
-    if(serial===undefined||number===undefined||serial===previous.current)return
-    previous.current=serial
-    const target=rotation.current+360*5-wheelOrder.indexOf(number as typeof wheelOrder[number])*rouletteSegment
-    const node=wheel.current
-    if(node&&matchMedia('(prefers-reduced-motion: reduce)').matches){node.style.transform=`rotate(${target}deg)`;onSpinStart?.(false)}
-    else if(node) {
-      onSpinStart?.(true)
-      const animation=node.animate([{transform:`rotate(${rotation.current}deg)`},{transform:`rotate(${target}deg)`}],{duration:1900,easing:'cubic-bezier(.12,.72,.13,1)'})
-      animation.onfinish=()=>{node.style.transform=`rotate(${target}deg)`;animation.cancel();onSpinStart?.(false)}
-    }
-    rotation.current=target
-  },[serial,number])
-  return <div className="roulette-wheel-wrap" aria-hidden="true">
-    <span className="roulette-pointer"/>
-    <div ref={wheel} className="casino-wheel" style={{'--wheel-bg':rouletteWheelBackground} as CSSProperties}>
-      {wheelOrder.map((value,index)=>{
-        const angle=index*rouletteSegment
-        return <span key={value} style={{transform:`rotate(${angle}deg) translateY(-${value===0?'85':'83'}px) rotate(${-angle}deg)`}}>{value}</span>
-      })}
-      <i><CircleDot size={18}/></i>
-    </div>
-  </div>
 }
 export function Preview({mode, help}: {mode: CardsMode; help:()=>void}) {
   return <div key={mode} className={'felt preview felt-'+mode}>
@@ -505,7 +474,7 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
       {host && <button className="button secondary" onClick={grant} title="Видати фішки" aria-label="Видати фішки"><HandCoins size={17}/><span>Видати фішки</span></button>}
     </header>
     {(!playing || showPlayers) && <Roster room={room} you={you} mode={mode} openProfile={openProfile}/>}
-    <div className={'club-layout'+(mode!=='miner'?' card-layout':'')+(mode==='durak'?' durak-layout':'')}>{mode==='miner' ? <Miner key={room.arcadeRules?.minerDefaultMines} defaultMines={room.arcadeRules?.minerDefaultMines ?? 3} game={game} act={act} pending={pending} you={you} error={wallet?'':error} host={host} grant={grant}/> : mode==='roulette' ? <RouletteTable room={room} balance={balance} you={you} pending={pending} error={wallet?'':error} send={send}/> : mode==='cups' ? <CupsTable room={room} game={game} you={you} host={host} grant={grant} pending={pending} error={wallet?'':error} send={action=>send(action)}/> :
+    <div className={'club-layout'+(mode!=='miner'?' card-layout':'')+(mode==='durak'?' durak-layout':'')}>{mode==='miner' ? <Miner key={room.arcadeRules?.minerDefaultMines} defaultMines={room.arcadeRules?.minerDefaultMines ?? 3} game={game} act={act} pending={pending} you={you} error={wallet?'':error} host={host} grant={grant}/> : mode==='roulette' ? <RouletteTable room={room} balance={balance} you={you} host={host} grant={grant} pending={pending} error={wallet?'':error} send={send}/> : mode==='cups' ? <CupsTable room={room} game={game} you={you} host={host} grant={grant} pending={pending} error={wallet?'':error} send={action=>send(action)}/> :
       <SharedTable isDurak={mode==='durak'} durak={durak} bj={mode==='blackjack'} room={room} you={you} table={table} balance={balance} busy={pending} openProfile={openProfile}
       offset={offset} send={send} error={wallet?'':error} invite={invite} grant={grant} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder}/>}
     </div>
@@ -524,59 +493,6 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
         <button className="button primary" disabled={pending || !recipient}>Видати {fmt(Number(amount))}</button>
       </form></Modal>}
   </>
-}
-
-function RouletteTable({room,balance,you,pending,error,send}:{room:PublicRoom;balance:number;you:string|null;pending:boolean;error:string;send:PokerProps['send']}) {
-  const [kind,setKind]=useState<RoulettePick['kind']>('color')
-  const [pick,setPick]=useState<RoulettePick>({kind:'color',value:'red'})
-  const [bet,setBet]=useState(String(Math.min(balance||25,25)))
-  const [spinning,setSpinning]=useState(false)
-  const latest=room.rouletteGame?.history[0]
-  const choices:[RoulettePick['kind'],string][]=[['number','Число'],['color','Колір'],['parity','Парність'],['dozen','Дюжина']]
-  const selectKind=(next:RoulettePick['kind'])=>{
-    setKind(next)
-    setPick(next==='number'?{kind:'number',value:0}:next==='color'?{kind:'color',value:'red'}:next==='parity'?{kind:'parity',value:'even'}:{kind:'dozen',value:1})
-  }
-  const selectedValue=(value:string|number)=>pick.kind===kind&&String(pick.value)===String(value)
-  const choose=(value:string|number)=>{
-    if(kind==='number'&&typeof value==='number')setPick({kind:'number',value})
-    if(kind==='color'&&(value==='red'||value==='black'))setPick({kind:'color',value})
-    if(kind==='parity'&&(value==='even'||value==='odd'))setPick({kind:'parity',value})
-    if(kind==='dozen'&&(value===1||value===2||value===3))setPick({kind:'dozen',value})
-  }
-  const winner=latest?room.players.find(player=>player.id===latest.player)?.name:'—'
-  const pickLabel=(spin:NonNullable<typeof latest>)=>spin.kind==='number'?`число ${spin.value}`:spin.kind==='dozen'?`${spin.value}-а дюжина`:spin.kind==='color'?rouletteNames[spin.value as 'red'|'black']:spin.value==='even'?'парне':'непарне'
-  return <section className="club-play casino-roulette">
-    <div className="casino-table">
-      <div className="casino-topline"><span><CircleDot size={17}/> Європейське колесо · 37 секторів</span><strong><Wallet size={16}/>{fmt(balance)}</strong></div>
-      <div className="casino-layout">
-        <div className="casino-stage">
-          <RouletteWheel serial={latest?.id} number={latest?.number} onSpinStart={setSpinning}/>
-          <div className="casino-result" aria-live="polite">
-            {latest ? <><span className={'roulette-result-number result-'+latest.color}>{latest.number}</span><div><b>{winner}</b><small>Ставка на {pickLabel(latest)} · {fmt(latest.stake)}</small><strong>{latest.payout>0?`Виплата ${fmt(latest.payout)}`:'Цього разу без виграшу'}</strong></div></> : <><span className="roulette-result-number quiet">0</span><div><b>Колесо готове</b><small>Зробіть першу ставку, щоб почати</small><strong>Нуль зелений, інші числа — червоні або чорні</strong></div></>}
-          </div>
-        </div>
-        <form className="casino-bet-panel" onSubmit={event=>{event.preventDefault();if(you)void send({type:'spin',bet:Number(bet),pick})}}>
-          <fieldset className="casino-bet-kinds"><legend>Тип ставки</legend>{choices.map(([id,label])=><button key={id} type="button" aria-pressed={kind===id} onClick={()=>selectKind(id)}>{label}</button>)}</fieldset>
-          {kind==='number' ? <div className="casino-number-picker" role="group" aria-label="Оберіть число">
-            {Array.from({length:37},(_,value)=><button key={value} type="button" className={value===0?'zero':'number-'+rouletteColor(value)} aria-pressed={selectedValue(value)} onClick={()=>choose(value)}>{value}</button>)}
-          </div> : <div className="casino-choice-picker" role="group" aria-label="Оберіть ставку">
-            {(kind==='color'?[['red','Червоний'],['black','Чорний']] as const:kind==='parity'?[['even','Парне'],['odd','Непарне']] as const:[['1','1–12'],['2','13–24'],['3','25–36']] as const).map(([value,label])=>{
-              const normalized=kind==='dozen'?Number(value):value
-              return <button key={value} type="button" aria-pressed={selectedValue(normalized)} className={'casino-choice '+(value==='red'?'red':value==='black'?'black':'')} onClick={()=>choose(normalized)}>{label}{kind==='dozen'&&<small>×3</small>}{kind!=='dozen'&&<small>×2</small>}</button>
-            })}
-          </div>}
-          <div className="casino-wager-row"><label>Ставка, фішки<input aria-label="Ставка, фішки" type="number" inputMode="numeric" min={1} max={Math.min(100000,balance)} step={1} value={bet} onChange={event=>setBet(event.target.value)} required disabled={!you||!balance||pending}/></label>
-            <button className="button primary" disabled={!you||!balance||pending||spinning||!Number.isSafeInteger(Number(bet))||Number(bet)>balance||Number(bet)<1}><CircleDot size={17}/> {spinning?'Колесо крутиться':'Крутити'}</button></div>
-          {!you ? <p className="casino-note">Увійдіть у кімнату як гравець, щоб робити ставки.</p> : !balance ? <p className="casino-note">Попросіть організатора поповнити ваш баланс.</p> : <p className="casino-note">Ставка списується одразу. Виплата враховує ставку: число ×36, дюжина ×3, інші ставки ×2.</p>}
-          {error&&<div className="inline-error" role="alert">{error}</div>}
-        </form>
-      </div>
-      <section className="casino-history" aria-label="Останні оберти"><h2>Останні оберти <span>{room.rouletteGame?.history.length??0}</span></h2>
-        {room.rouletteGame?.history.length ? <ol>{room.rouletteGame.history.slice(0,8).map(spin=><li key={spin.id}><span className={'roulette-result-number result-'+spin.color}>{spin.number}</span><div><b>{room.players.find(player=>player.id===spin.player)?.name??'Гравець'}</b><small>{pickLabel(spin)} · ставка {fmt(spin.stake)}</small></div><strong className={spin.payout>0?'paid':''}>{spin.payout>0?'+'+fmt(spin.payout):'−'+fmt(spin.stake)}</strong></li>)}</ol> : <p>Тут з’являться результати всіх гравців у кімнаті.</p>}
-      </section>
-    </div>
-  </section>
 }
 
 function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardGameView;act:CardAct;pending:boolean;you:string|null;error:string;host:boolean;grant:()=>void;defaultMines:number}) {

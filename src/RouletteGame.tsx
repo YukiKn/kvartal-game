@@ -1,0 +1,758 @@
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
+import type { CSSProperties } from 'react'
+import { CircleDot, HandCoins, Sparkles, Wallet } from 'lucide-react'
+import { rouletteColor, rouletteNames, wheelOrder, type RouletteColor } from '../shared/city.ts'
+import type { PublicRoom, RouletteSpin } from '../shared/protocol.ts'
+import type { RouletteAction, RoulettePick } from '../server/roulette.ts'
+
+const MAX_BET = 100_000
+const SEGMENT_DEG = 360 / wheelOrder.length
+const WHEEL_SIZE = 360
+const CENTER = WHEEL_SIZE / 2
+const POCKET_OUTER_R = 146
+const POCKET_INNER_R = 101
+const NUMBER_R = 125.5
+const BALL_START_R = 152
+const BALL_REST_R = 108.5
+const SPIN_MS = 2050
+const QUICK_CHIPS = [10, 25, 50, 100] as const
+
+const fmt = (n: number) => n.toLocaleString('uk-UA') + ' ◎'
+
+function polar(cx: number, cy: number, r: number, angleDeg: number) {
+  const rad = ((angleDeg - 90) * Math.PI) / 180
+  return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) }
+}
+
+function wedgePath(innerR: number, outerR: number, startDeg: number, endDeg: number) {
+  const p1 = polar(CENTER, CENTER, outerR, startDeg)
+  const p2 = polar(CENTER, CENTER, outerR, endDeg)
+  const p3 = polar(CENTER, CENTER, innerR, endDeg)
+  const p4 = polar(CENTER, CENTER, innerR, startDeg)
+  return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${outerR} ${outerR} 0 0 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)} L ${p3.x.toFixed(2)} ${p3.y.toFixed(2)} A ${innerR} ${innerR} 0 0 0 ${p4.x.toFixed(2)} ${p4.y.toFixed(2)} Z`
+}
+
+const wheelPockets = wheelOrder.map((number, index) => {
+  const start = (index - 0.5) * SEGMENT_DEG
+  const end = (index + 0.5) * SEGMENT_DEG
+  const angle = index * SEGMENT_DEG
+  const color = rouletteColor(number)
+  const dividerStart = polar(CENTER, CENTER, POCKET_INNER_R, start)
+  const dividerEnd = polar(CENTER, CENTER, POCKET_OUTER_R, start)
+  const labelPos = polar(CENTER, CENTER, NUMBER_R, angle)
+  return {
+    number,
+    index,
+    angle,
+    color,
+    path: wedgePath(POCKET_INNER_R, POCKET_OUTER_R, start, end),
+    divider: { x1: dividerStart.x, y1: dividerStart.y, x2: dividerEnd.x, y2: dividerEnd.y },
+    labelPos,
+  }
+})
+
+const deflectors = Array.from({ length: 8 }, (_, index) => index * 45 + 22.5)
+const spokes = [0, 90, 180, 270]
+
+function payoutMultiplier(pick: RoulettePick) {
+  if (pick.kind === 'number') return 36
+  if (pick.kind === 'color' && pick.value === 'green') return 36
+  if (pick.kind === 'dozen') return 3
+  return 2
+}
+
+function isSamePick(a: RoulettePick, b: RoulettePick) {
+  return a.kind === b.kind && a.value === b.value
+}
+
+function coversNumber(pick: RoulettePick, num: number) {
+  if (pick.kind === 'number') return pick.value === num
+  if (pick.kind === 'color') return rouletteColor(num) === pick.value
+  if (num === 0) return false
+  if (pick.kind === 'parity') return (num % 2 === 0 ? 'even' : 'odd') === pick.value
+  return Math.ceil(num / 12) === pick.value
+}
+
+function pickSummary(pick: RoulettePick) {
+  if (pick.kind === 'number') return pick.value === 0 ? 'Зелений 0' : `Число ${pick.value}`
+  if (pick.kind === 'color') return pick.value === 'green' ? 'Зелений 0' : rouletteNames[pick.value]
+  if (pick.kind === 'parity') return pick.value === 'even' ? 'Парне (2–36)' : 'Непарне (1–35)'
+  return pick.value === 1 ? '1-а дюжина (1–12)' : pick.value === 2 ? '2-а дюжина (13–24)' : '3-я дюжина (25–36)'
+}
+
+function spinPickLabel(spin: RouletteSpin) {
+  if (spin.kind === 'number') return spin.value === '0' ? 'зелений 0' : `число ${spin.value}`
+  if (spin.kind === 'dozen') return `${spin.value}-а дюжина`
+  if (spin.kind === 'color') {
+    const color = spin.value as RouletteColor
+    return color === 'green' ? 'зелений 0' : rouletteNames[color].toLocaleLowerCase('uk-UA')
+  }
+  return spin.value === 'even' ? 'парне' : 'непарне'
+}
+
+export function RouletteWheel({
+  serial,
+  number,
+  spinning = false,
+  onSpinState,
+}: {
+  serial?: number
+  number?: number
+  spinning?: boolean
+  onSpinState?: (active: boolean) => void
+}) {
+  const uid = useId()
+  const rotorRef = useRef<SVGGElement>(null)
+  const ballRef = useRef<SVGGElement>(null)
+  const rotationRef = useRef(0)
+  const prevSerialRef = useRef(serial)
+  const animsRef = useRef<Animation[]>([])
+  const onSpinStateRef = useRef(onSpinState)
+  onSpinStateRef.current = onSpinState
+
+  useEffect(() => {
+    if (serial === undefined || number === undefined || serial === prevSerialRef.current) return
+    prevSerialRef.current = serial
+
+    const pocketIndex = wheelOrder.indexOf(number as typeof wheelOrder[number])
+    if (pocketIndex < 0) return
+
+    for (const anim of animsRef.current) anim.cancel()
+    animsRef.current = []
+
+    const startDeg = rotationRef.current
+    const desiredMod = ((-pocketIndex * SEGMENT_DEG) % 360 + 360) % 360
+    const currentMod = ((startDeg % 360) + 360) % 360
+    const forward = (desiredMod - currentMod + 360) % 360
+    const targetDeg = startDeg + 360 * 5 + forward
+    rotationRef.current = targetDeg
+
+    const rotor = rotorRef.current
+    const ball = ballRef.current
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+    if (!rotor || reduced) {
+      if (rotor) rotor.style.transform = `rotate(${targetDeg}deg)`
+      if (ball) ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
+      onSpinStateRef.current?.(false)
+      return
+    }
+
+    onSpinStateRef.current?.(true)
+
+    const wheelAnim = rotor.animate(
+      [
+        { transform: `rotate(${startDeg}deg)` },
+        { transform: `rotate(${targetDeg}deg)` },
+      ],
+      {
+        duration: SPIN_MS,
+        easing: 'cubic-bezier(0.12, 0.74, 0.13, 1)',
+        fill: 'forwards',
+      },
+    )
+
+    const ballFrames = ball
+      ? ball.animate(
+          [
+            { transform: `rotate(0deg) translateY(-${BALL_START_R}px)` },
+            { transform: `rotate(-1080deg) translateY(-${BALL_START_R - 2}px)`, offset: 0.45 },
+            { transform: `rotate(-1860deg) translateY(-${BALL_REST_R + 12}px)`, offset: 0.76 },
+            { transform: `rotate(-2128deg) translateY(-${BALL_REST_R + 2}px)`, offset: 0.89 },
+            { transform: `rotate(-2168deg) translateY(-${BALL_REST_R}px)`, offset: 0.95 },
+            { transform: `rotate(-2160deg) translateY(-${BALL_REST_R}px)` },
+          ],
+          {
+            duration: SPIN_MS,
+            easing: 'cubic-bezier(0.18, 0.68, 0.25, 1)',
+            fill: 'forwards',
+          },
+        )
+      : null
+
+    animsRef.current = ballFrames ? [wheelAnim, ballFrames] : [wheelAnim]
+
+    let cancelled = false
+    wheelAnim.onfinish = () => {
+      if (cancelled) return
+      rotor.style.transform = `rotate(${targetDeg}deg)`
+      wheelAnim.cancel()
+      if (ball && ballFrames) {
+        ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
+        ballFrames.cancel()
+      }
+      animsRef.current = []
+      onSpinStateRef.current?.(false)
+    }
+
+    return () => {
+      cancelled = true
+      wheelAnim.cancel()
+      ballFrames?.cancel()
+      animsRef.current = []
+    }
+  }, [serial, number])
+
+  const landedColor = number !== undefined ? rouletteColor(number) : null
+
+  return (
+    <div className="roulette-wheel-wrap" aria-hidden="true">
+      <span className="casino-wheel-pointer" />
+      <svg className="casino-wheel-svg" viewBox={`0 0 ${WHEEL_SIZE} ${WHEEL_SIZE}`}>
+        <defs>
+          <radialGradient id={`${uid}-wood`} cx="50%" cy="35%" r="65%">
+            <stop offset="0%" stopColor="#6a4228" />
+            <stop offset="58%" stopColor="#3c2215" />
+            <stop offset="100%" stopColor="#21120c" />
+          </radialGradient>
+          <linearGradient id={`${uid}-brass`} x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="#f5db93" />
+            <stop offset="30%" stopColor="#c99640" />
+            <stop offset="55%" stopColor="#fff0be" />
+            <stop offset="82%" stopColor="#a67427" />
+            <stop offset="100%" stopColor="#f0cf7d" />
+          </linearGradient>
+          <radialGradient id={`${uid}-track`} cx="50%" cy="50%" r="50%">
+            <stop offset="80%" stopColor="#162d26" />
+            <stop offset="93%" stopColor="#284339" />
+            <stop offset="100%" stopColor="#0b1a16" />
+          </radialGradient>
+          <linearGradient id={`${uid}-red`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#ce3f3d" />
+            <stop offset="100%" stopColor="#8d2020" />
+          </linearGradient>
+          <linearGradient id={`${uid}-black`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#202e32" />
+            <stop offset="100%" stopColor="#0e1619" />
+          </linearGradient>
+          <linearGradient id={`${uid}-green`} x1="0%" y1="0%" x2="0%" y2="100%">
+            <stop offset="0%" stopColor="#249f66" />
+            <stop offset="100%" stopColor="#10623d" />
+          </linearGradient>
+          <radialGradient id={`${uid}-cone`} cx="40%" cy="32%" r="72%">
+            <stop offset="0%" stopColor="#2a5748" />
+            <stop offset="68%" stopColor="#102c25" />
+            <stop offset="100%" stopColor="#081814" />
+          </radialGradient>
+          <radialGradient id={`${uid}-ball`} cx="34%" cy="30%" r="68%">
+            <stop offset="0%" stopColor="#ffffff" />
+            <stop offset="55%" stopColor="#ece9dc" />
+            <stop offset="100%" stopColor="#9aa097" />
+          </radialGradient>
+        </defs>
+
+        {/* Outer mahogany bowl & brass rim */}
+        <circle cx={CENTER} cy={CENTER} r="175" fill={`url(#${uid}-wood)`} stroke={`url(#${uid}-brass)`} strokeWidth="5" />
+        <circle cx={CENTER} cy={CENTER} r="165" fill={`url(#${uid}-track)`} stroke="#f3d48555" strokeWidth="1.2" />
+
+        {/* Brass diamond deflectors on the ball track */}
+        {deflectors.map(angle => (
+          <g key={angle} transform={`rotate(${angle} ${CENTER} ${CENTER})`}>
+            <polygon
+              points={`${CENTER},14 ${CENTER + 4.5},21 ${CENTER},28 ${CENTER - 4.5},21`}
+              fill={`url(#${uid}-brass)`}
+              stroke="#3b260b"
+              strokeWidth="0.7"
+            />
+          </g>
+        ))}
+
+        {/* Rotating wheel rotor with 37 exact pockets & radial numbers */}
+        <g ref={rotorRef} className="casino-wheel-rotor">
+          <circle cx={CENTER} cy={CENTER} r={POCKET_OUTER_R + 2.5} fill="#0b1714" stroke={`url(#${uid}-brass)`} strokeWidth="2.5" />
+
+          {wheelPockets.map(pocket => {
+            const isLanded = !spinning && number === pocket.number
+            return (
+              <g key={pocket.number}>
+                <path
+                  d={pocket.path}
+                  fill={`url(#${uid}-${pocket.color})`}
+                  stroke={isLanded ? '#ffe082' : 'none'}
+                  strokeWidth={isLanded ? '2' : '0'}
+                />
+                {isLanded && (
+                  <path
+                    d={pocket.path}
+                    fill="#ffe59b"
+                    fillOpacity="0.22"
+                  />
+                )}
+              </g>
+            )
+          })}
+
+          {/* Crisp brass fret dividers between pockets */}
+          {wheelPockets.map(pocket => (
+            <line
+              key={`d-${pocket.number}`}
+              x1={pocket.divider.x1}
+              y1={pocket.divider.y1}
+              x2={pocket.divider.x2}
+              y2={pocket.divider.y2}
+              stroke="#e5c477"
+              strokeOpacity="0.62"
+              strokeWidth="1.15"
+            />
+          ))}
+
+          {/* High-contrast radial pocket numbers */}
+          {wheelPockets.map(pocket => (
+            <text
+              key={`n-${pocket.number}`}
+              x={pocket.labelPos.x}
+              y={pocket.labelPos.y}
+              className={'wheel-num' + (pocket.number === 0 ? ' is-zero' : '')}
+              textAnchor="middle"
+              dominantBaseline="central"
+              transform={`rotate(${pocket.angle} ${pocket.labelPos.x} ${pocket.labelPos.y})`}
+            >
+              {pocket.number}
+            </text>
+          ))}
+
+          {/* Inner fret ring & decorative cone */}
+          <circle cx={CENTER} cy={CENTER} r={POCKET_INNER_R} fill={`url(#${uid}-cone)`} stroke={`url(#${uid}-brass)`} strokeWidth="3" />
+          <circle cx={CENTER} cy={CENTER} r="88" fill="none" stroke="#e4c3774a" strokeWidth="1" strokeDasharray="3 4" />
+
+          {/* Four brass spinner spokes */}
+          {spokes.map(angle => (
+            <g key={angle} transform={`rotate(${angle} ${CENTER} ${CENTER})`}>
+              <line x1={CENTER} y1="108" x2={CENTER} y2="146" stroke={`url(#${uid}-brass)`} strokeWidth="7" strokeLinecap="round" />
+              <circle cx={CENTER} cy="109" r="5" fill={`url(#${uid}-brass)`} stroke="#4e3310" strokeWidth="1" />
+            </g>
+          ))}
+        </g>
+
+        {/* Stationary center medallion showing last settled number */}
+        <circle cx={CENTER} cy={CENTER} r="44" fill="#0d221e" stroke={`url(#${uid}-brass)`} strokeWidth="3.5" />
+        <circle
+          cx={CENTER}
+          cy={CENTER}
+          r="35"
+          fill={
+            spinning || landedColor === null
+              ? '#184237'
+              : landedColor === 'green'
+                ? '#1b8554'
+                : landedColor === 'red'
+                  ? '#b53130'
+                  : '#141f22'
+          }
+          stroke="#f0d38a66"
+          strokeWidth="1.2"
+        />
+        {!spinning && number !== undefined ? (
+          <text
+            x={CENTER}
+            y={CENTER}
+            className="wheel-hub-number"
+            textAnchor="middle"
+            dominantBaseline="central"
+          >
+            {number}
+          </text>
+        ) : (
+          <g className="wheel-hub-emblem">
+            <circle cx={CENTER} cy={CENTER} r="14" fill="none" stroke="#f0d284" strokeWidth="2" strokeDasharray="4 3" />
+            <circle cx={CENTER} cy={CENTER} r="4.5" fill="#f5d88e" />
+          </g>
+        )}
+
+        {/* Rolling ivory ball (positioned inside the winning pocket when idle/settled) */}
+        <g
+          ref={ballRef}
+          className="casino-wheel-ball-group"
+          style={{
+            transform: number !== undefined ? `rotate(0deg) translateY(-${BALL_REST_R}px)` : `rotate(38deg) translateY(-${BALL_START_R}px)`,
+          }}
+        >
+          <circle cx={CENTER} cy={CENTER + 1.5} r="6.8" fill="#000000" opacity="0.45" />
+          <circle cx={CENTER} cy={CENTER} r="6.4" fill={`url(#${uid}-ball)`} stroke="#d0cdbd" strokeWidth="0.8" />
+        </g>
+      </svg>
+    </div>
+  )
+}
+
+export function RouletteTable({
+  room,
+  balance,
+  you,
+  host,
+  grant,
+  pending,
+  error,
+  send,
+}: {
+  room: PublicRoom
+  balance: number
+  you: string | null
+  host: boolean
+  grant: () => void
+  pending: boolean
+  error: string
+  send: (action: RouletteAction) => Promise<boolean>
+}) {
+  const [pick, setPick] = useState<RoulettePick>({ kind: 'color', value: 'red' })
+  const [bet, setBet] = useState(() => String(Math.min(balance || 25, 25)))
+  const [spinning, setSpinning] = useState(false)
+  const history = room.rouletteGame?.history ?? []
+  const latest = history[0]
+
+  const [revealedSerial, setRevealedSerial] = useState<number | undefined>(() => latest?.id)
+
+  const handleSpinState = (active: boolean) => {
+    setSpinning(active)
+    if (!active && latest) setRevealedSerial(latest.id)
+  }
+
+  useEffect(() => {
+    if (!spinning && latest && revealedSerial !== latest.id) {
+      setRevealedSerial(latest.id)
+    }
+  }, [spinning, latest?.id, revealedSerial])
+
+  const shownHistory = useMemo(() => {
+    if (!spinning || !latest || revealedSerial === latest.id) return history
+    return history.slice(1)
+  }, [history, spinning, latest, revealedSerial])
+
+  const shownLatest = shownHistory[0]
+  const winnerName = shownLatest ? room.players.find(p => p.id === shownLatest.player)?.name ?? 'Гравець' : '—'
+
+  const maxBet = Math.min(MAX_BET, balance)
+  const parsedBet = Number(bet)
+  const validBet = bet.trim() !== '' && Number.isSafeInteger(parsedBet) && parsedBet >= 1 && parsedBet <= maxBet
+  const canSpin = Boolean(you && balance > 0 && !pending && !spinning && validBet)
+  const factor = payoutMultiplier(pick)
+  const potentialPayout = validBet ? parsedBet * factor : 0
+
+  const adjustBet = (nextValue: number) => {
+    const clamped = Math.max(1, Math.min(maxBet, Math.floor(nextValue)))
+    setBet(String(clamped))
+  }
+
+  const zeroSelected = (pick.kind === 'number' && pick.value === 0) || (pick.kind === 'color' && pick.value === 'green')
+
+  return (
+    <section className="club-play casino-roulette" aria-busy={pending}>
+      <div className="casino-table">
+        <div className="casino-topline">
+          <span><CircleDot size={17} /> Європейська рулетка · 37 секторів (зелений 0)</span>
+          {you && <strong><Wallet size={16} />{fmt(balance)}</strong>}
+        </div>
+
+        <div className="casino-layout">
+          <div className="casino-stage">
+            <RouletteWheel
+              serial={latest?.id}
+              number={latest?.number}
+              spinning={spinning}
+              onSpinState={handleSpinState}
+            />
+
+            <div
+              className={
+                'casino-result' +
+                (spinning ? ' is-spinning' : shownLatest && shownLatest.payout > 0 ? ' is-win' : '')
+              }
+              aria-live="polite"
+            >
+              {spinning ? (
+                <>
+                  <span className="roulette-result-number quiet is-spinning-badge" aria-hidden="true">•••</span>
+                  <div>
+                    <b>Кулька котиться по колесу…</b>
+                    <small>Очікуємо, у якому секторі вона зупиниться</small>
+                    <strong>Результат з’явиться після зупинки</strong>
+                  </div>
+                </>
+              ) : shownLatest ? (
+                <>
+                  <span className={'roulette-result-number result-' + shownLatest.color}>{shownLatest.number}</span>
+                  <div>
+                    <b>{winnerName} · {rouletteNames[shownLatest.color]}</b>
+                    <small>Ставка на {spinPickLabel(shownLatest)} · {fmt(shownLatest.stake)}</small>
+                    <strong className={shownLatest.payout > 0 ? 'is-paid' : ''}>
+                      {shownLatest.payout > 0 ? (
+                        <><Sparkles size={13} aria-hidden="true" /> Виплата {fmt(shownLatest.payout)}</>
+                      ) : (
+                        'Цього разу без виграшу'
+                      )}
+                    </strong>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <span className="roulette-result-number result-green">0</span>
+                  <div>
+                    <b>Колесо готове</b>
+                    <small>Оберіть число, зелений 0, колір, парність або дюжину</small>
+                    <strong>Зелений 0 виплачує ×36 разом зі ставкою</strong>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <form
+            className="casino-bet-panel"
+            onSubmit={event => {
+              event.preventDefault()
+              if (canSpin) void send({ type: 'spin', bet: parsedBet, pick })
+            }}
+          >
+            <div className="casino-cloth" role="group" aria-label="Ігрове поле рулетки">
+              <div className="casino-numbers-grid">
+                <button
+                  type="button"
+                  className={
+                    'cloth-cell cloth-zero' +
+                    (zeroSelected ? ' is-selected' : '') +
+                    (shownLatest?.number === 0 ? ' is-landed' : '')
+                  }
+                  aria-label="Число 0, зелений, виплата ×36"
+                  aria-pressed={zeroSelected}
+                  onClick={() => setPick({ kind: 'number', value: 0 })}
+                >
+                  <span className="cloth-num">0</span>
+                  <small>×36</small>
+                  {zeroSelected && <i className="cloth-chip" aria-hidden="true">◎</i>}
+                </button>
+
+                {Array.from({ length: 36 }, (_, idx) => {
+                  const num = idx + 1
+                  const color = rouletteColor(num)
+                  const selected = pick.kind === 'number' && pick.value === num
+                  const covered = pick.kind !== 'number' && coversNumber(pick, num)
+                  const landed = shownLatest?.number === num
+                  const col = Math.floor(idx / 3) + 2
+                  const row = 3 - (idx % 3)
+                  return (
+                    <button
+                      key={num}
+                      type="button"
+                      className={
+                        `cloth-cell cloth-${color}` +
+                        (selected ? ' is-selected' : '') +
+                        (covered ? ' is-covered' : '') +
+                        (landed ? ' is-landed' : '')
+                      }
+                      style={{ '--col': col, '--row': row } as CSSProperties}
+                      aria-label={`Число ${num}, ${rouletteNames[color].toLocaleLowerCase('uk-UA')}, виплата ×36`}
+                      aria-pressed={selected}
+                      onClick={() => setPick({ kind: 'number', value: num })}
+                    >
+                      <span className="cloth-num">{num}</span>
+                      {selected && <i className="cloth-chip" aria-hidden="true">◎</i>}
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="casino-outside-dozens" role="group" aria-label="Ставки на дюжини">
+                {([
+                  [1, '1–12'],
+                  [2, '13–24'],
+                  [3, '25–36'],
+                ] as const).map(([dozen, label]) => {
+                  const candidate: RoulettePick = { kind: 'dozen', value: dozen }
+                  const selected = isSamePick(pick, candidate)
+                  return (
+                    <button
+                      key={dozen}
+                      type="button"
+                      className={'outside-btn' + (selected ? ' is-selected' : '')}
+                      aria-pressed={selected}
+                      onClick={() => setPick(candidate)}
+                    >
+                      <span>{label}</span>
+                      <small>×3</small>
+                    </button>
+                  )
+                })}
+              </div>
+
+              <div className="casino-outside-even" role="group" aria-label="Ставки на колір і парність">
+                <button
+                  type="button"
+                  className={'outside-btn' + (isSamePick(pick, { kind: 'parity', value: 'even' }) ? ' is-selected' : '')}
+                  aria-pressed={isSamePick(pick, { kind: 'parity', value: 'even' })}
+                  onClick={() => setPick({ kind: 'parity', value: 'even' })}
+                >
+                  <span>Парне</span>
+                  <small>×2</small>
+                </button>
+                <button
+                  type="button"
+                  className={'outside-btn outside-red' + (isSamePick(pick, { kind: 'color', value: 'red' }) ? ' is-selected' : '')}
+                  aria-pressed={isSamePick(pick, { kind: 'color', value: 'red' })}
+                  onClick={() => setPick({ kind: 'color', value: 'red' })}
+                >
+                  <span>Червоний</span>
+                  <small>×2</small>
+                </button>
+                <button
+                  type="button"
+                  className={'outside-btn outside-green' + (zeroSelected ? ' is-selected' : '')}
+                  aria-pressed={pick.kind === 'color' && pick.value === 'green'}
+                  onClick={() => setPick({ kind: 'color', value: 'green' })}
+                >
+                  <span>Зелений 0</span>
+                  <small>×36</small>
+                </button>
+                <button
+                  type="button"
+                  className={'outside-btn outside-black' + (isSamePick(pick, { kind: 'color', value: 'black' }) ? ' is-selected' : '')}
+                  aria-pressed={isSamePick(pick, { kind: 'color', value: 'black' })}
+                  onClick={() => setPick({ kind: 'color', value: 'black' })}
+                >
+                  <span>Чорний</span>
+                  <small>×2</small>
+                </button>
+                <button
+                  type="button"
+                  className={'outside-btn' + (isSamePick(pick, { kind: 'parity', value: 'odd' }) ? ' is-selected' : '')}
+                  aria-pressed={isSamePick(pick, { kind: 'parity', value: 'odd' })}
+                  onClick={() => setPick({ kind: 'parity', value: 'odd' })}
+                >
+                  <span>Непарне</span>
+                  <small>×2</small>
+                </button>
+              </div>
+            </div>
+
+            <div className="casino-selection-bar">
+              <div>
+                <small>Ваша ставка</small>
+                <strong>{pickSummary(pick)} · ×{factor}</strong>
+              </div>
+              <div className="casino-potential">
+                <small>Можлива виплата</small>
+                <strong>{validBet ? fmt(potentialPayout) : '—'}</strong>
+              </div>
+            </div>
+
+            <div className="casino-quick-chips" role="group" aria-label="Швидкий вибір ставки">
+              {QUICK_CHIPS.map(value => (
+                <button
+                  key={value}
+                  type="button"
+                  className="casino-chip-btn"
+                  aria-pressed={validBet && parsedBet === value}
+                  disabled={!you || !balance || pending || spinning || value > maxBet}
+                  onClick={() => setBet(String(value))}
+                >
+                  {value}
+                </button>
+              ))}
+              <button
+                type="button"
+                className="casino-chip-btn"
+                disabled={!you || !balance || pending || spinning || maxBet < 1}
+                onClick={() => adjustBet((validBet ? parsedBet : 2) / 2)}
+              >
+                ½
+              </button>
+              <button
+                type="button"
+                className="casino-chip-btn"
+                disabled={!you || !balance || pending || spinning || maxBet < 1}
+                onClick={() => adjustBet((validBet ? parsedBet : 1) * 2)}
+              >
+                ×2
+              </button>
+              <button
+                type="button"
+                className="casino-chip-btn"
+                aria-pressed={validBet && maxBet > 0 && parsedBet === maxBet}
+                disabled={!you || !balance || pending || spinning || maxBet < 1}
+                onClick={() => setBet(String(maxBet))}
+              >
+                Макс.
+              </button>
+            </div>
+
+            <div className="casino-wager-row">
+              <label>
+                Ставка, фішки
+                <input
+                  aria-label="Ставка, фішки"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={Math.max(1, maxBet)}
+                  step={1}
+                  value={bet}
+                  onChange={event => setBet(event.target.value)}
+                  required
+                  disabled={!you || !balance || pending || spinning}
+                />
+              </label>
+              <button type="submit" className="button primary casino-spin-btn" disabled={!canSpin}>
+                <CircleDot size={17} className={spinning ? 'casino-spin-icon' : undefined} />
+                {spinning ? 'Колесо крутиться…' : 'Крутити колесо'}
+              </button>
+            </div>
+
+            {!you ? (
+              <p className="casino-note">Увійдіть у кімнату як гравець, щоб робити ставки.</p>
+            ) : !balance ? (
+              <div className="casino-empty-balance">
+                <p>{host ? 'На балансі немає фішок для ставки.' : 'Попросіть організатора поповнити ваш баланс.'}</p>
+                {host && (
+                  <button type="button" className="button primary" onClick={grant}>
+                    <HandCoins size={16} /> Поповнити баланс
+                  </button>
+                )}
+              </div>
+            ) : (
+              <p className="casino-note">
+                Ставка списується одразу. Виплата враховує ставку: число або зелений 0 — ×36, дюжина — ×3, колір або парність — ×2.
+              </p>
+            )}
+            {error && <div className="inline-error" role="alert">{error}</div>}
+          </form>
+        </div>
+
+        <section className="casino-history" aria-label="Останні оберти">
+          <div className="casino-history-head">
+            <h2>Останні оберти <span>{shownHistory.length}</span></h2>
+            {shownHistory.length > 0 && (
+              <div className="casino-streak" aria-label="Останні випалі числа">
+                {shownHistory.slice(0, 12).map(spin => (
+                  <span
+                    key={spin.id}
+                    className={'streak-dot result-' + spin.color}
+                    title={`${spin.number} · ${rouletteNames[spin.color]}`}
+                  >
+                    {spin.number}
+                  </span>
+                ))}
+              </div>
+            )}
+          </div>
+          {shownHistory.length > 0 ? (
+            <ol>
+              {shownHistory.slice(0, 8).map(spin => (
+                <li key={spin.id}>
+                  <span className={'roulette-result-number result-' + spin.color}>{spin.number}</span>
+                  <div>
+                    <b>{room.players.find(player => player.id === spin.player)?.name ?? 'Гравець'}</b>
+                    <small>{spinPickLabel(spin)} · ставка {fmt(spin.stake)}</small>
+                  </div>
+                  <strong className={spin.payout > 0 ? 'paid' : ''}>
+                    {spin.payout > 0 ? '+' + fmt(spin.payout) : '−' + fmt(spin.stake)}
+                  </strong>
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p>Тут з’являться результати всіх гравців у кімнаті.</p>
+          )}
+        </section>
+      </div>
+    </section>
+  )
+}

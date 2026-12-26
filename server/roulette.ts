@@ -1,13 +1,13 @@
 import { randomInt } from 'node:crypto'
 import { z } from 'zod'
-import { rouletteColor, type RouletteColor } from '../shared/city.ts'
+import { rouletteColor, rouletteColors } from '../shared/city.ts'
 import type { RouletteSpin, RoomState } from '../shared/protocol.ts'
 import { GameError } from './game.ts'
 
 const amount = z.number().int().min(1).max(100_000)
 export const roulettePickSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('number'), value: z.number().int().min(0).max(36) }).strict(),
-  z.object({ kind: z.literal('color'), value: z.enum(['red', 'black']) }).strict(),
+  z.object({ kind: z.literal('color'), value: z.enum(rouletteColors) }).strict(),
   z.object({ kind: z.literal('parity'), value: z.enum(['even', 'odd']) }).strict(),
   z.object({ kind: z.literal('dozen'), value: z.union([z.literal(1), z.literal(2), z.literal(3)]) }).strict(),
 ])
@@ -20,6 +20,7 @@ function requireGame(ok: unknown, message: string): asserts ok {
 
 export function roulettePayout(number: number, pick: RoulettePick, stake: number) {
   if (pick.kind === 'number') return number === pick.value ? stake * 36 : 0
+  if (pick.kind === 'color' && pick.value === 'green') return number === 0 ? stake * 36 : 0
   if (number === 0) return 0
   if (pick.kind === 'color') return rouletteColor(number) === pick.value ? stake * 2 : 0
   if (pick.kind === 'parity') return (number % 2 === 0 ? 'even' : 'odd') === pick.value ? stake * 2 : 0
