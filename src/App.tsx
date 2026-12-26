@@ -22,8 +22,8 @@ import type { Act, Profile } from './Panels.tsx'
 import { lastSession, roomFromUrl, savedSession, spectatorFromUrl, useConnection } from './connection.ts'
 import { useFieldScreen } from './useFieldScreen.ts'
 import { Invite } from './Invite.tsx'
-import { LobbyDirectory } from './LobbyDirectory.tsx'
-import { Arcade, ArcadeRules, ArcadeRulesForm, ModeTabs, Preview } from './Arcade.tsx'
+import { HomeScreen } from './HomeScreen.tsx'
+import { Arcade, ArcadeRules, ArcadeRulesForm, ModeTabs } from './Arcade.tsx'
 import type { Mode, CardAct } from './Arcade.tsx'
 import { AuthDialog } from './AuthDialog.tsx'
 import type { AuthUser, AuthSection } from './AuthDialog.tsx'
@@ -278,7 +278,12 @@ export default function App() {
   useEffect(() => {
     if (lastMode.current === mode) return
     lastMode.current = mode
-    entryHeading.current?.focus()
+    const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const heading = entryHeading.current ?? document.getElementById('home-title')
+    heading?.focus({ preventScroll: true })
+    if (mode !== 'browse' && matchMedia('(max-width: 1099px)').matches) {
+      (entryHeading.current?.closest('.entry-panel') ?? heading)?.scrollIntoView({ block: 'start', behavior: reduce ? 'instant' : 'smooth' })
+    }
   }, [mode])
   const [listed, setListed] = useState(true)
   const [passwordEnabled,setPasswordEnabled]=useState(false)
@@ -529,6 +534,38 @@ export default function App() {
       {gameMode !== 'blackjack' && you && bjHand?.seats[bjHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('blackjack')}>Блекджек · Ваш хід <ArrowRight size={16}/></button>}
   </div>
 
+  const entryPanel = mode === 'browse' ? undefined : <section className="panel entry-panel">
+            <button type="button" className="text-button back-lobbies" onClick={browseRooms}><ArrowLeft size={16}/>Усі лобі</button>
+            <div className="entry-title">
+      <h2 className="entry-heading" tabIndex={-1} ref={entryHeading}>{mode === 'create' ? 'Нова кімната' : 'Вхід за кодом'}</h2>
+              {gameMode !== 'miner' && <span><Users size={16}/>{gameMode==='roulette' || gameMode==='cups'?'1–6':'2–6'} гравців</span>}
+            </div>
+            <form ref={formName} onSubmit={event => { event.preventDefault(); void submit() }}>
+              {mode === 'join' && <>
+                <label className="field room-key">Код кімнати<input placeholder="K7M4Q" maxLength={5}
+                  autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} required pattern="[A-Z0-9]{5}"
+                  onChange={event => {setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));setFromList(false);setInviteId(undefined);setJoinPassword('');setError('')}} /></label>
+                <label className="check-line listing-choice"><input type="checkbox" checked={spectator}
+                  onChange={event => { setSpectator(event.target.checked); setError('') }} /><Eye size={16}/>Увійти як глядач</label>
+                {(!selectedLobby || selectedLobby.passwordProtected) && <label className="field">Пароль кімнати<input type="password" value={joinPassword} onChange={event=>setJoinPassword(event.target.value)} maxLength={72} autoComplete="current-password" required={selectedLobby?.passwordProtected && !inviteId} placeholder={selectedLobby?.passwordProtected ? 'Введіть пароль' : 'Якщо кімната захищена'}/></label>}
+              </>}
+              {mode === 'create' && <fieldset className="room-access">
+                <legend>Доступ до кімнати</legend>
+                <label className="check-line listing-choice"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />Показувати у відкритих лобі</label>
+                <label className="check-line listing-choice"><input type="checkbox" checked={registeredOnly} onChange={event => setRegisteredOnly(event.target.checked)} />Лише для зареєстрованих</label>
+                <label className="check-line listing-choice"><input type="checkbox" checked={passwordEnabled} onChange={event => setPasswordEnabled(event.target.checked)} />Захистити паролем</label>
+                {passwordEnabled && <label className="field">Пароль кімнати<input type="password" value={creationPassword} onChange={event=>setCreationPassword(event.target.value)} required minLength={4} maxLength={72} autoComplete="new-password" placeholder="Щонайменше 4 символи"/></label>}
+              </fieldset>}
+              {!needsAccount && <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || !spectator} readOnlyName={!!authUser?.username} compact/>}
+              {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
+              {needsAccount ? <button type="button" className="button primary entry-submit" onClick={()=>openAuth()}><LogIn size={17}/>{authUser?.role==='user'?'Обрати нікнейм':'Увійти в акаунт'}</button> :
+                <button className="button primary entry-submit" disabled={inactive || restoring}>
+                  {restoring ? 'Відновлюємо сесію…' : mode === 'create' ? 'Створити кімнату' : spectator ? 'Дивитися гру' : 'Увійти до кімнати'} <ArrowRight size={18}/>
+                </button>}
+    </form>
+            {previousRoom && <button type="button" className="text-button resume-link" disabled={inactive || restoring}
+              onClick={() => void resumeLobby(previousRoom, gameMode)}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button>}
+  </section>
   const modePicker = <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
         turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
   return <MapContext value={cards}>
@@ -593,65 +630,24 @@ export default function App() {
       </div>
     </div></header>
 
-    <main id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace'} ${gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
+    <main id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room ? 'play-workspace' : 'entry-workspace home-workspace'} ${room && gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
         <span>Сайт відкрився, але гра не підключилась. Перевірте, чи сервер запущений, і оновіть сторінку.</span></div>}
       {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
       {!sideReminders && reminders}
-      {room && gameMode !== 'board' ?
+      {!room ? <HomeScreen lobbies={connection.lobbies} gameMode={gameMode} entryMode={mode} canPlay={canPlay} needsNickname={authUser?.role === 'user' && !canPlay}
+        disabled={inactive || restoring} error={!panel && !cell ? error : ''} entryPanel={entryPanel}
+        chat={authUser?.username ? <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/> : undefined}
+        board={<GameBoard room={undefined} you={you} ownerFocus={undefined} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => inspect(tile)}/>}
+        onSelectMode={id => { setGameMode(id); setError('') }} onStartCreate={() => { setMode('create'); setError('') }} onStartJoin={() => { setMode('join'); setError('') }}
+        onOpenAuth={() => openAuth()} onOpenHelp={() => show('help')} onOpenMaps={() => show('maps')}
+        onJoinLobby={enterLobby} onResumeLobby={resumeLobby} onOpenProfile={openPlayerProfile}/> : gameMode !== 'board' ?
         <Arcade chat={<RoomChat room={room} {...chatProps} error={error}/>} key={room.code+gameMode} mode={gameMode} room={room} you={you} game={snapshot?.cardGame} balances={snapshot?.balances} openProfile={openPlayerProfile}
           durak={snapshot?.durak} table={gameMode==='blackjack'?snapshot?.blackjack:gameMode==='poker'?snapshot?.poker:undefined} offset={connection.clock.current} send={a=>run(()=>connection.rpc(gameMode,a))}
           pending={inactive} act={cardAct} invite={()=>show('invite')} configureRules={()=>show('rules')} error={error} clear={()=>setError('')}/> :
       <div className="layout">
-        {!room && <aside className="sidebar">
-          <section className="panel entry-panel">
-            {mode !== 'browse' && <button type="button" className="text-button back-lobbies" onClick={browseRooms}><ArrowLeft size={16}/>Усі лобі</button>}
-            <div className="entry-title">
-              <h1 tabIndex={-1} ref={entryHeading}>{mode === 'create' ? 'Нова кімната' : mode === 'browse' ? 'Гра з друзями' : 'Вхід за кодом'}</h1>
-              {gameMode !== 'miner' && <span><Users size={16}/>{gameMode==='roulette' || gameMode==='cups'?'1–6':'2–6'} гравців</span>}
-            </div>
-            {mode === 'browse' ? <>
-              {!canPlay && <p className="entry-intro">{authUser?.role === 'user' ? 'Оберіть нікнейм у профілі, щоб почати гру.' : 'Увійдіть або зареєструйтеся, щоб створити кімнату чи приєднатися до гри.'}</p>}
-              <div className="room-choices">
-                {canPlay ? <button type="button" className="button primary" onClick={() => { setMode('create'); setError('') }}><Plus size={18}/>Створити кімнату</button> :
-                  <button type="button" className="button primary" onClick={()=>openAuth()}><LogIn size={17}/>{authUser?.role === 'user' ? 'До профілю' : 'Увійти в гру'}</button>}
-                <button type="button" className="button secondary" onClick={() => { setMode('join'); setError('') }}><Link2 size={17}/>За кодом</button>
-              </div>
-              {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17}/>{error}</div>}
-              <LobbyDirectory rooms={connection.lobbies} gameMode={gameMode} disabled={inactive || restoring} join={enterLobby} resume={resumeLobby} openProfile={openPlayerProfile}/>
-            </> : <form ref={formName} onSubmit={event => { event.preventDefault(); void submit() }}>
-              {mode === 'join' && <>
-                <label className="field room-key">Код кімнати<input placeholder="K7M4Q" maxLength={5}
-                  autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} required pattern="[A-Z0-9]{5}"
-                  onChange={event => {setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));setFromList(false);setInviteId(undefined);setJoinPassword('');setError('')}} /></label>
-                <label className="check-line listing-choice"><input type="checkbox" checked={spectator}
-                  onChange={event => { setSpectator(event.target.checked); setError('') }} /><Eye size={16}/>Увійти як глядач</label>
-                {(!selectedLobby || selectedLobby.passwordProtected) && <label className="field">Пароль кімнати<input type="password" value={joinPassword} onChange={event=>setJoinPassword(event.target.value)} maxLength={72} autoComplete="current-password" required={selectedLobby?.passwordProtected && !inviteId} placeholder={selectedLobby?.passwordProtected ? 'Введіть пароль' : 'Якщо кімната захищена'}/></label>}
-              </>}
-              {mode === 'create' && <fieldset className="room-access">
-                <legend>Доступ до кімнати</legend>
-                <label className="check-line listing-choice"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />Показувати у відкритих лобі</label>
-                <label className="check-line listing-choice"><input type="checkbox" checked={registeredOnly} onChange={event => setRegisteredOnly(event.target.checked)} />Лише для зареєстрованих</label>
-                <label className="check-line listing-choice"><input type="checkbox" checked={passwordEnabled} onChange={event => setPasswordEnabled(event.target.checked)} />Захистити паролем</label>
-                {passwordEnabled && <label className="field">Пароль кімнати<input type="password" value={creationPassword} onChange={event=>setCreationPassword(event.target.value)} required minLength={4} maxLength={72} autoComplete="new-password" placeholder="Щонайменше 4 символи"/></label>}
-              </fieldset>}
-              {!needsAccount && <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || !spectator} readOnlyName={!!authUser?.username} compact/>}
-              {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
-              {needsAccount ? <button type="button" className="button primary entry-submit" onClick={()=>openAuth()}><LogIn size={17}/>{authUser?.role==='user'?'Обрати нікнейм':'Увійти в акаунт'}</button> :
-                <button className="button primary entry-submit" disabled={inactive || restoring}>
-                  {restoring ? 'Відновлюємо сесію…' : mode === 'create' ? 'Створити кімнату' : spectator ? 'Дивитися гру' : 'Увійти до кімнати'} <ArrowRight size={18}/>
-                </button>}
-            </form>}
-            {previousRoom && mode !== 'browse' && <button type="button" className="text-button resume-link" disabled={inactive || restoring}
-              onClick={() => void resumeLobby(previousRoom, gameMode)}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button>}
-          </section>
-          {gameMode === 'board' && <button className="guide-link" type="button" onClick={() => show('help')}>
-            <CircleHelp size={18} /> Як грати в «Квартал» <ArrowUpRight size={16} />
-          </button>}
-        </aside>}
-        {!room && authUser?.username && <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/>}
-        <div className={`table-column${room ? ' in-room' : ''}`}>
-          {gameMode !== 'board' ? <Preview mode={gameMode} help={()=>show('help')}/> : <GameBoard key={room?.code} room={room} you={you} ownerFocus={ownerFocus} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => {
+        <div className="table-column in-room">
+          <GameBoard key={room?.code} room={room} you={you} ownerFocus={ownerFocus} clearOwnerFocus={() => setOwnerSelection(undefined)} select={tile => {
             const deck = tile.kind === 'chance' ? 0 : tile.kind === 'civic' ? 1 : null
             if (!inactive && deck !== null && room?.phase === 'draw' && room.pendingDeck === deck && room.players[room.turn]?.id === you) {
               void act({ type: 'draw', deck })
@@ -673,7 +669,7 @@ export default function App() {
               <ActionBar room={room} you={you} act={act} pending={inactive} open={show} offset={connection.clock.current} />
               <Activity room={room} {...chatProps}/>
             </>}
-          </GameBoard>}
+          </GameBoard>
         </div>
         {room && <aside className="sidebar">
           {sideReminders && reminders}
