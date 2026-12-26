@@ -1,5 +1,12 @@
 /* Головний екран «Кварталу»: вибір режиму, відкриті лобі та вітрина столу. */
 .workspace.home-workspace { padding-block: 22px 40px; }
+@media (min-width: 1051px) {
+  .topbar:not(.play-topbar):has(+ .home-workspace) .topbar-inner,
+  .workspace.home-workspace {
+    max-width: min(1480px, 100dvh + 560px);
+    padding-inline: clamp(14px, 1.8vw, 26px);
+  }
+}
 .home-screen { display: grid; gap: clamp(14px, 1.8vw, 22px); min-width: 0; width: 100%; }
 .home-screen > * { min-width: 0; }
 .home-screen h1, .home-screen h2 { margin: 0; }
@@ -96,7 +103,8 @@
 .home-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 390px); gap: clamp(16px, 2vw, 24px); align-items: start; }
 .home-main {
   display: grid; gap: 12px; min-width: 0; padding: clamp(14px, 1.8vw, 22px);
-  background: var(--surface); border: 1px solid var(--edge); border-radius: 14px;
+  background: color-mix(in srgb, var(--surface) 78%, var(--surface-2));
+  border: 1px solid var(--edge); border-radius: 14px;
 }
 .home-main > .inline-error { margin: 0; }
 .home-side { display: flex; flex-direction: column; gap: 14px; min-width: 0; }

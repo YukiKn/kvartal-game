@@ -45,6 +45,15 @@ function playersWord(count: number) {
   return 'гравців'
 }
 
+function lobbiesWord(count: number) {
+  const last = count % 10
+  const tens = count % 100
+  if (tens >= 11 && tens <= 14) return 'відкритих лобі'
+  if (last === 1) return 'відкрите лобі'
+  if (last >= 2 && last <= 4) return 'відкриті лобі'
+  return 'відкритих лобі'
+}
+
 export function HomeScreen({
   lobbies, gameMode, entryMode, canPlay, needsNickname, disabled, error, entryPanel, chat, board,
   onSelectMode, onStartCreate, onStartJoin, onOpenAuth, onOpenHelp, onOpenMaps, onJoinLobby, onResumeLobby, onOpenProfile,
@@ -74,7 +83,7 @@ export function HomeScreen({
         <ul className="home-stats" aria-label="Активність у лобі" aria-live="polite">
           {lobbies
             ? <>
-              <li><b>{lobbies.length}</b> {lobbies.length === 1 ? 'відкрите лобі' : 'відкритих лобі'}</li>
+              <li><b>{lobbies.length}</b> {lobbiesWord(lobbies.length)}</li>
               <li><b>{totalSeats}</b> {playersWord(totalSeats)} за столами</li>
             </>
             : <li className="is-pending">З’єднання…</li>}
