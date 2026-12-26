@@ -102,7 +102,7 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
 
   router.post('/players/:id/invite',async (req,res)=>{
     const viewer:AuthUser=res.locals.user
-    const parsed=z.object({code:z.string().regex(/^[A-Z0-9]{5}$/),game:z.enum(['board','durak','poker','blackjack','miner'])}).strict().safeParse(req.body)
+    const parsed=z.object({code:z.string().regex(/^[A-Z0-9]{5}$/),game:z.enum(['board','durak','poker','blackjack','miner','roulette','cups'])}).strict().safeParse(req.body)
     if(!parsed.success||viewer.role!=='user'||req.params.id===viewer.id||!canInviteToRoom?.(viewer.id,parsed.success?parsed.data.code:'')){
       res.status(403).json({error:'Запрошувати можна лише з власної активної кімнати.'});return
     }
