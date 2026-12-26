@@ -12,6 +12,8 @@ export function LobbyDirectory({ rooms, gameMode, disabled, join, resume, openPr
   join: (room: LobbyInfo, mode: GameMode, watch: boolean) => void
   resume: (session: Session, mode: GameMode) => void
   openProfile?:(id:string)=>void
+  onSelectMode?: (mode: GameMode) => void
+  onCreateRoom?: (mode: GameMode) => void
 }) {
   const [query, setQuery] = useState('')
   const saved = savedRooms()

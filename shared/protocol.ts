@@ -4,6 +4,7 @@ import type { z } from 'zod'
 import type { rulesSchema, actionSchema } from './validation.ts'
 import type { CupsGameState, CupsRoundState, CupsRoundView } from './cups.ts'
 export type { CupIndex, CupSwap, CupsAction, CupsGameState, CupsRoundState, CupsRoundView, CupsTurn } from './cups.ts'
+export type { LobbyPlayerInfo } from './lobby.ts'
 
 export type Rules = z.infer<typeof rulesSchema>
 export type Action = z.infer<typeof actionSchema>
@@ -74,6 +75,9 @@ export type LobbyInfo = {
   playing: boolean
   passwordProtected?: boolean
   registeredOnly?: boolean
+  players?: import('./lobby.ts').LobbyPlayerInfo[]
+  rules?: Rules
+  arcadeRules?: ArcadeRules
 }
 export type DurakSeat = {id:string; name:string; hand:PlayingCard[]; payout:number; won?:boolean}
 export type DurakHand = {
