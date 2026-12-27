@@ -241,7 +241,7 @@ body { color: var(--ink); background: var(--page); }
 }
 .top-actions .network { margin-right: 15px; }
 .workspace.entry-workspace { padding-block: 22px; }
-.entry-workspace .layout { grid-template-columns: minmax(0,1fr) 362px; gap: 32px; align-items: center; }
+.entry-workspace .layout { grid-template-columns: minmax(0,1fr) 362px; gap: 24px; align-items: start; }
 .entry-workspace .sidebar { gap: 13px; }
 .primary { color: #133536; border-color: #df9f25; background: var(--gold); box-shadow: none; }
 .primary:hover:not(:disabled) { color: #152b30; background: #f6ca51; }

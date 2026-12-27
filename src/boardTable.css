@@ -12,9 +12,9 @@
   overflow: hidden;
 }
 [data-theme=dark] .board .tile.tile-property:not(.owned) {
-  --tile-bg: color-mix(in srgb, var(--category) 15%, #192240);
+  --tile-bg: color-mix(in srgb, var(--category) 12%, #1d222a);
 }
-.board .tile-utility { --accent: #8251ab; }
+.board .tile-utility { --accent: #7a5c9e; }
 .board .tile.tile-property.owned {
   --owner-band: 2.05cqw;
   --inner: calc(var(--owner-band) + .4cqw);
@@ -27,10 +27,10 @@
   place-items: center;
   overflow: hidden;
 }
-.board .north .tile-logo { inset: calc(var(--band) + .35cqw) .36cqw var(--inner); }
-.board .south .tile-logo { inset: var(--inner) .36cqw calc(var(--band) + .35cqw); }
-.board .east .tile-logo { inset: .46cqw calc(var(--band) + .52cqw) .46cqw var(--inner); }
-.board .west .tile-logo { inset: .46cqw var(--inner) .46cqw calc(var(--band) + .52cqw); }
+.board .north .tile-logo { inset: calc(var(--band) + .55cqw) .55cqw calc(var(--inner) + .18cqw); }
+.board .south .tile-logo { inset: calc(var(--inner) + .18cqw) .55cqw calc(var(--band) + .55cqw); }
+.board .east .tile-logo { inset: .62cqw calc(var(--band) + .68cqw) .62cqw calc(var(--inner) + .18cqw); }
+.board .west .tile-logo { inset: .62cqw calc(var(--inner) + .18cqw) .62cqw calc(var(--band) + .68cqw); }
 /* Use the long axis for horizontal wordmarks, keeping square emblems upright. */
 .board :is(.north,.south) :is(.wide-mark,.tile-logo:has(.mark-1,.mark-brand-28)) {
   container-type: size;
@@ -87,9 +87,10 @@
   background: color-mix(in srgb, var(--special) 12%, transparent);
 }
 .board .tile:not(.tile-property) .tile-icon svg { width: 3cqw; height: 3cqw; }
-.board .tile.corner .tile-icon { width: 6.4cqw; height: 6.4cqw; }
-.board .tile.corner .tile-icon svg { width: 4.5cqw; height: 4.5cqw; }
-.board .tile.corner .tile-name { font-size: 1.94cqw; }
+.board .tile.corner { gap: .45cqw; padding: .6cqw .4cqw .75cqw; }
+.board .tile.corner .tile-icon { width: 5.9cqw; height: 5.9cqw; }
+.board .tile.corner .tile-icon svg { width: 4.1cqw; height: 4.1cqw; }
+.board .tile.corner .tile-name { font-size: 1.82cqw; line-height: 1.15; }
 .board .tile.tile-tax .tile-value { font-size: 1.45cqw; line-height: 1.22; }
 .board .tile:is(.east,.west):not(.tile-property) {
   display: grid; grid-template-columns: auto auto; justify-content: center; align-content: center;
@@ -97,18 +98,18 @@
 }
 .board .tile:is(.east,.west) .tile-icon { grid-row: 1 / span 2; align-self: center; }
 .board .tile:is(.east,.west):not(.tile-tax) .tile-name { grid-row: 1 / span 2; align-self: center; max-width: 8cqw; }
-[data-theme=dark] .board .tile.corner.tile-start { --tile-bg: #56e3bf; --special: #09263b; color: var(--special); }
-[data-theme=dark] .board .tile.tile-jail { --tile-bg: #304474; --special: #b8d5ff; color: #ecf4ff; }
-[data-theme=dark] .board .tile.tile-casino { --tile-bg: #462254; --special: #ffade8; color: #ffe4fa; }
-[data-theme=dark] .board .tile.tile-arrest { --tile-bg: #54253a; --special: #ff9a94; color: #ffe1da; }
-[data-theme=dark] .board .tile.tile-tax { --tile-bg: #432536; --special: #ffa78f; color: #ffe2db; }
-[data-theme=dark] .board .tile.tile-civic { --tile-bg: #113d44; --special: #68efcd; color: #d3fff2; }
-[data-theme=dark] .board .tile.tile-chance { --tile-bg: #432e26; --special: #ffbe5e; color: #ffdf9c; }
+[data-theme=dark] .board .tile.corner.tile-start { --tile-bg: #d49b42; --special: #14110b; color: #14110b; }
+[data-theme=dark] .board .tile.tile-jail { --tile-bg: #2a3441; --special: #bcc8d6; color: #e4eaf2; }
+[data-theme=dark] .board .tile.tile-casino { --tile-bg: #402431; --special: #e8a7be; color: #f5dce5; }
+[data-theme=dark] .board .tile.tile-arrest { --tile-bg: #4a2528; --special: #ef9c9c; color: #f6dddd; }
+[data-theme=dark] .board .tile.tile-tax { --tile-bg: #3b2429; --special: #e8a89a; color: #f2ded9; }
+[data-theme=dark] .board .tile.tile-civic { --tile-bg: #1a3b31; --special: #7ad1a9; color: #d6f0e3; }
+[data-theme=dark] .board .tile.tile-chance { --tile-bg: #3d301e; --special: #e4be73; color: #f2e2be; }
 
 /* Shared palette for the board and the two draw piles. */
-.board-console .deck-0 { --deck-ink: #ffce86; --deck-fill: #402d2f; --deck-edge: #805443; }
-.board-console .deck-1 { --deck-ink: #7eedda; --deck-fill: #143747; --deck-edge: #336a7b; }
-.board-console .deck-active { background: color-mix(in srgb,var(--deck-ink) 15%,var(--deck-fill)); }
+.board-console .deck-0 { --deck-ink: #e8be73; --deck-fill: #33271a; --deck-edge: #6b5332; }
+.board-console .deck-1 { --deck-ink: #72cfa4; --deck-fill: #162e25; --deck-edge: #2f5e4d; }
+.board-console .deck-active { background: color-mix(in srgb,var(--deck-ink) 14%,var(--deck-fill)); }
 .board-console .deck-art { box-shadow: none; }
 .workspace[data-game=board] .player-properties:disabled { opacity: 1; background: transparent; }
 .workspace[data-game=board] .player-properties:not(:disabled) { color: var(--ink); }
@@ -118,18 +119,18 @@
 .board-shell .board .tile-property .tile-mortgage-value { font-size: 1.5cqw; }
 .board-shell .board .tile-property.owned .tile-ownership { z-index: 1; }
 .board-shell .board .tile-property:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
-.board-shell .board-console { background: var(--duel-900, #070b23); gap: 8px; padding: 8px; }
-.board-console .console-brand svg, .board-console .balance-link { color: var(--club-mint); }
+.board-shell .board-console { background: var(--bg-topbar); gap: 8px; padding: 8px; }
+.board-console .console-brand svg, .board-console .balance-link { color: var(--mint); }
 .board-shell .board-console .room-chip, .board-shell .board-zoom-toggle {
-  background: #1f2546; border-color: #343c64; color: #f6f8ff;
+  background: var(--surface-2); border-color: var(--edge); color: var(--ink);
 }
-.board-shell .board-console .room-chip:hover, .board-shell .board-zoom-toggle:hover { background: #343c64; }
-.board-shell .board-console :is(.control-actions,.activity-tabs,.chat-form) { border-color: #252d52; }
-.board-shell .board-console .activity { background: #121731; border-color: #252d52; }
-.board-shell .board-console .activity-tabs button { color: #9aa3cb; }
-.board-shell .board-console .activity-tabs button.selected { background: #181e3c; color: #6de8bf; border-color: #20d095; }
-.board-shell .board-console .button.secondary { background: #343c64; border-color: transparent; color: #f6f8ff; }
-.board-shell .board-console .button.secondary:hover:enabled { background: #47507c; }
+.board-shell .board-console .room-chip:hover, .board-shell .board-zoom-toggle:hover { background: var(--highlight); }
+.board-shell .board-console :is(.control-actions,.activity-tabs,.chat-form) { border-color: var(--edge); }
+.board-shell .board-console .activity { background: var(--surface); border-color: var(--edge); }
+.board-shell .board-console .activity-tabs button { color: var(--muted); }
+.board-shell .board-console .activity-tabs button.selected { background: var(--surface-2); color: var(--accent); border-color: var(--accent); }
+.board-shell .board-console .button.secondary { background: var(--surface-2); border-color: var(--edge); color: var(--ink); }
+.board-shell .board-console .button.secondary:hover:enabled { background: var(--highlight); }
 @media (min-width: 691px) {
   .board-play:not(.board-lobby) .board-console::before { display: none; }
   .board-lobby .board-console::before { flex-basis: clamp(72px,12vh,135px); }

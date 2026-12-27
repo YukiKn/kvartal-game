@@ -1,29 +1,27 @@
-.felt-durak { --sky: #22c5db; --horizon: #075a9e; }
-.felt-poker { --sky: #21d3a1; --horizon: #036254; }
-.felt-blackjack { --sky: #ffbb34; --horizon: #b54119; }
-.felt-cups { --sky: #eb5ebe; --horizon: #6a1d80; }
-.felt-roulette { --sky: #f34333; --horizon: #9c0823; }
-.felt-miner { --sky: #18b6cd; --horizon: #13447d; }
+.felt-durak { --sky: #2c4a63; --horizon: #182736; }
+.felt-poker { --sky: #1e5244; --horizon: #102b24; }
+.felt-blackjack { --sky: #274a3e; --horizon: #13251f; }
+.felt-cups { --sky: #4a3345; --horizon: #221720; }
+.felt-roulette { --sky: #59262e; --horizon: #291216; }
+.felt-miner { --sky: #283647; --horizon: #141b24; }
 
 .preview-art {
   position: relative;
   align-self: stretch;
   flex: 1;
-  min-height: 180px;
-  margin-bottom: -22px;
+  min-height: 220px;
+  margin-bottom: 0;
   overflow: hidden;
   pointer-events: none;
   background:
-    repeating-conic-gradient(from 8deg at 50% 53%, #ffffff0d 0deg, transparent 6deg 18deg),
-    radial-gradient(ellipse at 50% 42%, var(--sky) 2%, var(--horizon) 54%, var(--table-deep, #070b23) 96%);
+    radial-gradient(ellipse at 50% 42%, var(--sky) 0%, var(--horizon) 58%, var(--table-deep, #111316) 98%);
 }
 .preview-art::after {
   content: "";
   position: absolute;
   inset: 0;
   background:
-    linear-gradient(0deg, var(--table-deep, #070b23) 4%, transparent 42%),
-    linear-gradient(17deg, #070b23b3, transparent 42%);
+    linear-gradient(0deg, rgba(13, 15, 18, 0.72) 0%, transparent 38%);
 }
 .preview-art .cover-scene { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .preview-art .cups-showcase { margin: 0; }

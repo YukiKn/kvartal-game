@@ -1,0 +1,172 @@
+/* Kvartal Game — Unified Design System Tokens ("Вечірній та Денний Квартал") */
+
+:root {
+  color-scheme: dark;
+  font-family: "Manrope Variable", system-ui, sans-serif;
+  font-synthesis: none;
+
+  /* Typography */
+  --display: "Geologica Variable", system-ui, sans-serif;
+  --font-body: "Manrope Variable", system-ui, sans-serif;
+
+  /* Spacing scale */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+
+  /* Border radius scale (restrained, functional) */
+  --r-xs: 4px;
+  --r-sm: 6px;
+  --r-md: 8px;
+  --r-lg: 12px;
+
+  /* Motion */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-fast: 120ms;
+  --dur-base: 160ms;
+}
+
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces & Elevation */
+  --bg-page: #111316;
+  --bg-topbar: #0d0f12;
+  --bg-surface: #181b20;
+  --bg-surface-2: #20242b;
+  --bg-field: #13161a;
+  --bg-highlight: #2a303a;
+
+  /* Borders */
+  --border: #2c323c;
+  --border-strong: #3d4552;
+
+  /* Text */
+  --ink: #edeae2;
+  --muted: #949ca8;
+
+  /* Brand & Semantic Accents */
+  --accent: #d49b42;
+  --accent-hover: #e2ac54;
+  --accent-ink: #14110b;
+  --accent-soft: #2e2518;
+
+  --mint: #3aa675;
+  --mint-soft: #162b22;
+  --mint-ink: #72cfa4;
+
+  --link: #7cb5c7;
+  --danger: #d45058;
+  --danger-soft: #311a1d;
+  --danger-ink: #f29ca2;
+
+  /* Legacy / Component Aliases */
+  --page: var(--bg-page);
+  --surface: var(--bg-surface);
+  --surface-2: var(--bg-surface-2);
+  --field: var(--bg-field);
+  --highlight: var(--bg-highlight);
+  --edge: var(--border);
+  --field-edge: var(--border-strong);
+  --gold: var(--accent);
+  --petrol: var(--bg-topbar);
+
+  --duel-900: var(--bg-topbar);
+  --duel-800: var(--bg-page);
+  --duel-700: var(--bg-surface);
+  --duel-600: var(--bg-surface-2);
+  --duel-500: var(--bg-highlight);
+  --duel-400: var(--border-strong);
+  --duel-300: #4c5666;
+
+  --club-action: var(--accent);
+  --club-hover: var(--accent-hover);
+  --club-action-glow: transparent;
+  --club-mint: var(--mint);
+  --club-mint-bright: var(--mint-ink);
+  --club-danger: var(--danger);
+  --club-danger-deep: #9c2b33;
+
+  --scrim: rgba(8, 10, 13, 0.72);
+  --shadow-popover: 0 12px 32px rgba(0, 0, 0, 0.48);
+  --shadow-modal: 0 20px 56px rgba(0, 0, 0, 0.62);
+
+  /* Scrollbars */
+  scrollbar-color: #3a424f transparent;
+  scrollbar-width: thin;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  /* Surfaces & Elevation */
+  --bg-page: #f3f1eb;
+  --bg-topbar: #fbfaf7;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #eae7de;
+  --bg-field: #f7f5f0;
+  --bg-highlight: #e0dcd1;
+
+  /* Borders */
+  --border: #d6d1c5;
+  --border-strong: #bdb7a8;
+
+  /* Text */
+  --ink: #171a1e;
+  --muted: #59616c;
+
+  /* Brand & Semantic Accents */
+  --accent: #b57a1e;
+  --accent-hover: #9c6715;
+  --accent-ink: #ffffff;
+  --accent-soft: #f5ebd7;
+
+  --mint: #1f7a52;
+  --mint-soft: #e4f2eb;
+  --mint-ink: #186141;
+
+  --link: #236175;
+  --danger: #b8323a;
+  --danger-soft: #faeaea;
+  --danger-ink: #8f2229;
+
+  /* Legacy / Component Aliases */
+  --page: var(--bg-page);
+  --surface: var(--bg-surface);
+  --surface-2: var(--bg-surface-2);
+  --field: var(--bg-field);
+  --highlight: var(--bg-highlight);
+  --edge: var(--border);
+  --field-edge: var(--border-strong);
+  --gold: var(--accent);
+  --petrol: var(--bg-topbar);
+
+  --duel-900: var(--bg-topbar);
+  --duel-800: var(--bg-page);
+  --duel-700: var(--bg-surface);
+  --duel-600: var(--bg-surface-2);
+  --duel-500: var(--bg-highlight);
+  --duel-400: var(--border-strong);
+  --duel-300: #9f9888;
+
+  --club-action: var(--accent);
+  --club-hover: var(--accent-hover);
+  --club-action-glow: transparent;
+  --club-mint: var(--mint);
+  --club-mint-bright: var(--mint-ink);
+  --club-danger: var(--danger);
+  --club-danger-deep: #851f26;
+
+  --scrim: rgba(15, 18, 22, 0.56);
+  --shadow-popover: 0 10px 28px rgba(23, 26, 30, 0.14);
+  --shadow-modal: 0 20px 52px rgba(23, 26, 30, 0.2);
+
+  /* Scrollbars */
+  scrollbar-color: #bdb7a8 transparent;
+  scrollbar-width: thin;
+}

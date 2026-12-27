@@ -42,6 +42,7 @@ p { line-height: 1.55; }
 .workspace { max-width: 1248px; margin: 0 auto; padding: 29px 28px 0; }
 .layout { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 22px; align-items: start; }
 .table-column, .sidebar { min-width: 0; }
+.workspace.entry-workspace .layout { align-items: start; }
 .sidebar { display: flex; flex-direction: column; gap: 15px; }
 .board-shell { background: #111820; border: 1px solid #3c4655; border-radius: 15px; padding: 7px; box-shadow: 0 13px 36px #080c1268; }
 .board { position: relative; display: grid; grid-template: var(--board-corner) repeat(9, minmax(0,1fr)) var(--board-corner) / var(--board-corner) repeat(9, minmax(0,1fr)) var(--board-corner); aspect-ratio: 1; isolation: isolate; container-type: inline-size;
@@ -195,8 +196,8 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
   position: fixed; z-index: 50; top: 72px; left: 50%; transform: translateX(-50%);
   margin: 0; width: max-content; max-width: min(480px, 92vw); pointer-events: none;
 }
-.modal { width: min(520px, calc(100% - 28px)); max-height: calc(100% - 28px); border: 1px solid #45556c; background: #1c2431; border-radius: 13px; padding: 0; box-shadow: 0 14px 70px #05080da0; }
-.modal::backdrop { background: #080d19bb; backdrop-filter: blur(4px); }
+.modal { width: min(520px, calc(100% - 28px)); max-height: calc(100% - 28px); border: 1px solid var(--border-strong); background: var(--surface); border-radius: var(--r-lg); padding: 0; box-shadow: var(--shadow-modal); }
+.modal::backdrop { background: var(--scrim); }
 .modal-body { padding: 18px; }
 .modal-body > header { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
 .modal h2 { font: 730 19px/1.22 var(--display); letter-spacing: -.025em; }

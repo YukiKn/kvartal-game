@@ -15,128 +15,123 @@
 .player-hub small,.member-settings>span,.member-stats p,.club-empty,.member-hint {font-size:13px;color:var(--muted);line-height:1.5}
 .member-hint {margin:0}
 .member-banner {
-  display:flex;align-items:center;gap:18px;min-height:132px;color:#fff;padding:22px 20px;border-radius:14px;
-  border:1px solid rgba(255,255,255,0.12);
-  background:radial-gradient(ellipse at 18% 20%, color-mix(in srgb,var(--tone) 78%, #1d2654) 0%, #0c102b 92%);
+  display:flex;align-items:center;gap:16px;min-height:118px;color:#f4f1ea;padding:20px;border-radius:var(--r-md);
+  border:1px solid var(--edge);
+  border-left:4px solid var(--tone);
+  background:linear-gradient(105deg, color-mix(in srgb,var(--tone) 24%, #181b20) 0%, #14171c 78%);
   position:relative;isolation:isolate;overflow:hidden;
-  box-shadow:0 12px 28px rgba(4,7,24,0.28);
+  box-shadow:none;
 }
-.member-banner::before {content:"";position:absolute;inset:0;background:url('/city-map.svg') right center / cover;opacity:.1;z-index:-1}
+.member-banner::before {content:"";position:absolute;inset:0;background:url('/city-map.svg') right center / cover;opacity:.08;z-index:-1}
 .member-banner-copy {display:grid;gap:7px;min-width:0}
 .member-banner-title {display:grid;justify-items:start;gap:6px;min-width:0}
 .member-banner-meta {display:flex;flex-wrap:wrap;align-items:center;gap:6px}
 .banner-achievement-pill {
-  display:inline-flex;align-items:center;gap:5px;padding:3px 9px;border-radius:999px;
-  background:rgba(7,11,35,0.62);border:1px solid rgba(245,187,61,0.45);color:#ffd97d;
-  font:700 11.5px/1.2 var(--display);font-variant-numeric:tabular-nums;
+  display:inline-flex;align-items:center;gap:5px;padding:3px 8px;border-radius:var(--r-xs);
+  background:rgba(13,15,18,0.78);border:1px solid rgba(212,155,66,0.45);color:#e8c47a;
+  font:680 11.5px/1.2 var(--display);font-variant-numeric:tabular-nums;
 }
 .member-icon.is-portrait {padding:0;background:var(--tone)}
 .avatar-portrait-svg {width:100%;height:100%;display:block}
-.member-banner .member-icon {width:72px;height:72px;border:2.5px solid rgba(255,255,255,0.75);box-shadow:0 8px 20px rgba(4,7,24,0.42)}
+.member-banner .member-icon {width:68px;height:68px;border:2px solid rgba(255,255,255,0.55);box-shadow:none}
 .portrait-palette {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
 .portrait-option {
-  position:relative;aspect-ratio:1;padding:0;border:2px solid var(--edge);border-radius:14px;
+  position:relative;aspect-ratio:1;padding:0;border:2px solid var(--edge);border-radius:var(--r-md);
   overflow:hidden;background:var(--surface-2);cursor:pointer;
-  transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease;
+  transition:border-color var(--dur-fast) ease;
 }
-.portrait-option:hover {border-color:var(--club-action,#4558ff);transform:translateY(-2px)}
-.portrait-option[aria-pressed=true] {border-color:#20d095;box-shadow:0 0 0 2px rgba(32,208,149,0.38)}
-.portrait-option:focus-visible {outline:2px solid var(--link);outline-offset:2px}
+.portrait-option:hover {border-color:var(--border-strong)}
+.portrait-option[aria-pressed=true] {border-color:var(--accent);box-shadow:none}
+.portrait-option:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
 .portrait-check {
   position:absolute;right:4px;bottom:4px;width:20px;height:20px;border-radius:50%;
-  display:grid;place-items:center;background:#20d095;color:#052119;border:2px solid #0c102b;
+  display:grid;place-items:center;background:var(--accent);color:var(--accent-ink);border:2px solid var(--surface);
 }
 
 .stats-showcase,.achievements-section {width:100%;display:grid;gap:11px;padding-top:12px;border-top:1px solid var(--edge)}
 .stats-kpi-row {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .stats-kpi-row>div {
-  display:grid;gap:2px;padding:12px 13px;border-radius:12px;
+  display:grid;gap:2px;padding:11px 12px;border-radius:var(--r-md);
   background:var(--surface-2);border:1px solid var(--edge);
 }
-.stats-kpi-row strong {font:800 22px/1.1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
-.stats-kpi-row span {font-size:12px;font-weight:650;color:var(--muted)}
-.stats-kpi-row .is-rate strong {color:var(--mint)}
+.stats-kpi-row strong {font:760 21px/1.1 var(--display);font-variant-numeric:tabular-nums;color:var(--ink)}
+.stats-kpi-row span {font-size:12px;font-weight:620;color:var(--muted)}
+.stats-kpi-row .is-rate strong {color:var(--mint-ink)}
 .stats-game-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .stats-game-card {
   display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px 10px;
-  padding:11px 12px;border-radius:11px;background:var(--surface-2);border:1px solid var(--edge);
+  padding:10px 12px;border-radius:var(--r-md);background:var(--surface-2);border:1px solid var(--edge);
 }
-.stats-game-card b {display:block;font:700 13.5px/1.25 var(--display);color:var(--ink)}
+.stats-game-card b {display:block;font:680 13.5px/1.25 var(--display);color:var(--ink)}
 .stats-game-card small {display:block;font-size:11.5px;color:var(--muted);margin-top:2px;font-variant-numeric:tabular-nums}
-.stats-game-card>strong {font:780 15px/1 var(--display);color:var(--mint);font-variant-numeric:tabular-nums}
-.stats-bar {grid-column:1/-1;height:5px;border-radius:999px;background:color-mix(in srgb,var(--edge) 60%,transparent);overflow:hidden}
-.stats-bar i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4558ff,#20d095)}
+.stats-game-card>strong {font:740 14.5px/1 var(--display);color:var(--mint-ink);font-variant-numeric:tabular-nums}
+.stats-bar {grid-column:1/-1;height:4px;border-radius:2px;background:var(--edge);overflow:hidden}
+.stats-bar i {display:block;height:100%;border-radius:inherit;background:var(--mint)}
 
 .achievements-head {display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:8px 12px}
-.achievements-head h3 {display:flex;align-items:center;gap:7px;margin:0;font:740 16.5px/1.25 var(--display);color:var(--ink)}
-.achievements-head h3 svg {color:var(--gold)}
+.achievements-head h3 {display:flex;align-items:center;gap:7px;margin:0;font:720 16px/1.25 var(--display);color:var(--ink)}
+.achievements-head h3 svg {color:var(--accent)}
 .achievements-head p {margin:3px 0 0;font-size:12px;color:var(--muted)}
 .achievements-counter {
-  display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;
+  display:inline-flex;align-items:center;padding:3px 8px;border-radius:var(--r-xs);
   background:var(--surface-2);border:1px solid var(--edge);color:var(--ink);
-  font:740 12px/1.2 var(--display);font-variant-numeric:tabular-nums;
+  font:700 12px/1.2 var(--display);font-variant-numeric:tabular-nums;
 }
-.achievements-progress {height:7px;border-radius:999px;background:var(--field);border:1px solid var(--edge);overflow:hidden}
-.achievements-progress i {display:block;height:100%;border-radius:inherit;background:linear-gradient(90deg,#4558ff 0%,#20d095 65%,#f5bb3d 100%);transition:width .35s cubic-bezier(.2,.8,.2,1)}
+.achievements-progress {height:6px;border-radius:3px;background:var(--field);border:1px solid var(--edge);overflow:hidden}
+.achievements-progress i {display:block;height:100%;border-radius:inherit;background:var(--accent);transition:width .3s var(--ease-out)}
 .achievements-filters {display:flex;flex-wrap:wrap;gap:6px}
 .achievements-filters button {
-  min-height:32px;padding:4px 11px;border-radius:999px;border:1px solid var(--edge);
-  background:var(--surface-2);color:var(--muted);font:660 12px/1.2 var(--display);
+  min-height:30px;padding:4px 10px;border-radius:var(--r-sm);border:1px solid var(--edge);
+  background:var(--surface-2);color:var(--muted);font:620 12px/1.2 var(--display);
 }
-.achievements-filters button:hover:not([aria-pressed=true]) {color:var(--ink);border-color:var(--club-action,#4558ff)}
-.achievements-filters button[aria-pressed=true] {background:var(--club-action,#4558ff);border-color:transparent;color:#fff}
+.achievements-filters button:hover:not([aria-pressed=true]) {color:var(--ink);border-color:var(--border-strong)}
+.achievements-filters button[aria-pressed=true] {background:var(--accent);border-color:transparent;color:var(--accent-ink)}
 .achievements-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .achievement-card {
-  display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:start;
-  padding:11px;border-radius:12px;border:1px solid var(--edge);background:var(--surface-2);
-  transition:border-color .16s ease,transform .16s ease;
+  display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:start;
+  padding:10px 11px;border-radius:var(--r-md);border:1px solid var(--edge);background:var(--surface-2);
+  transition:border-color var(--dur-fast) ease;
 }
-.achievement-card.is-locked {opacity:.72}
-.achievement-card.is-unlocked.rarity-common {border-color:rgba(32,208,149,0.45);background:color-mix(in srgb,#20d095 9%,var(--surface-2))}
-.achievement-card.is-unlocked.rarity-rare {border-color:rgba(69,88,255,0.52);background:color-mix(in srgb,#4558ff 11%,var(--surface-2))}
-.achievement-card.is-unlocked.rarity-epic {border-color:rgba(245,187,61,0.58);background:color-mix(in srgb,#f5bb3d 11%,var(--surface-2))}
+.achievement-card.is-locked {opacity:.68}
+.achievement-card.is-unlocked.rarity-common {border-left:3px solid var(--mint)}
+.achievement-card.is-unlocked.rarity-rare {border-left:3px solid var(--link)}
+.achievement-card.is-unlocked.rarity-epic {border-left:3px solid var(--accent)}
 .achievement-icon {
-  width:40px;height:40px;border-radius:11px;display:grid;place-items:center;
+  width:36px;height:36px;border-radius:var(--r-sm);display:grid;place-items:center;
   background:var(--field);color:var(--muted);border:1px solid var(--edge);
 }
-.achievement-card.is-unlocked.rarity-common .achievement-icon {background:rgba(32,208,149,0.16);border-color:rgba(32,208,149,0.45);color:#20d095}
-.achievement-card.is-unlocked.rarity-rare .achievement-icon {background:rgba(69,88,255,0.2);border-color:rgba(69,88,255,0.55);color:#8fa0ff}
-.achievement-card.is-unlocked.rarity-epic .achievement-icon {background:rgba(245,187,61,0.18);border-color:rgba(245,187,61,0.58);color:#f5bb3d}
-[data-theme=light] .achievement-card.is-unlocked.rarity-common .achievement-icon {color:#0d7a55}
-[data-theme=light] .achievement-card.is-unlocked.rarity-rare .achievement-icon {color:#3245d6}
-[data-theme=light] .achievement-card.is-unlocked.rarity-epic .achievement-icon {color:#9d6708}
+.achievement-card.is-unlocked.rarity-common .achievement-icon {background:var(--mint-soft);border-color:color-mix(in srgb,var(--mint) 38%,var(--edge));color:var(--mint-ink)}
+.achievement-card.is-unlocked.rarity-rare .achievement-icon {background:color-mix(in srgb,var(--link) 14%,var(--field));border-color:color-mix(in srgb,var(--link) 40%,var(--edge));color:var(--link)}
+.achievement-card.is-unlocked.rarity-epic .achievement-icon {background:var(--accent-soft);border-color:color-mix(in srgb,var(--accent) 45%,var(--edge));color:var(--accent)}
 .achievement-copy {display:grid;gap:4px;min-width:0}
 .achievement-top {display:flex;align-items:baseline;justify-content:space-between;gap:6px}
-.achievement-top strong {font:720 13px/1.25 var(--display);color:var(--ink)}
+.achievement-top strong {font:700 13px/1.25 var(--display);color:var(--ink)}
 .achievement-copy p {margin:0;font-size:11.5px;line-height:1.4;color:var(--muted)}
 .achievement-rarity {
-  flex:none;font:700 10px/1.2 var(--display);padding:2px 6px;border-radius:999px;
+  flex:none;font:680 10px/1.2 var(--display);padding:2px 5px;border-radius:var(--r-xs);
   border:1px solid var(--edge);color:var(--muted);background:var(--field);
 }
-.achievement-rarity.rarity-common {color:#20d095;border-color:rgba(32,208,149,0.35)}
-.achievement-rarity.rarity-rare {color:#7a8eff;border-color:rgba(69,88,255,0.42)}
-.achievement-rarity.rarity-epic {color:#f5bb3d;border-color:rgba(245,187,61,0.45)}
-[data-theme=light] .achievement-rarity.rarity-common {color:#0d7a55}
-[data-theme=light] .achievement-rarity.rarity-rare {color:#3245d6}
-[data-theme=light] .achievement-rarity.rarity-epic {color:#9d6708}
-.achievement-foot {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;font-size:10.5px;font-weight:660;color:var(--muted)}
-.achievement-game {padding:1px 6px;border-radius:5px;background:var(--field);border:1px solid var(--edge)}
+.achievement-rarity.rarity-common {color:var(--mint-ink);border-color:color-mix(in srgb,var(--mint) 35%,var(--edge))}
+.achievement-rarity.rarity-rare {color:var(--link);border-color:color-mix(in srgb,var(--link) 35%,var(--edge))}
+.achievement-rarity.rarity-epic {color:var(--accent);border-color:color-mix(in srgb,var(--accent) 40%,var(--edge))}
+.achievement-foot {display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;font-size:10.5px;font-weight:620;color:var(--muted)}
+.achievement-game {padding:1px 5px;border-radius:var(--r-xs);background:var(--field);border:1px solid var(--edge)}
 .achievement-state {display:inline-flex;align-items:center;gap:4px}
-.achievement-card.is-unlocked .achievement-state {color:var(--mint)}
+.achievement-card.is-unlocked .achievement-state {color:var(--mint-ink)}
 
 .achievement-toast {
-  position:fixed;right:18px;bottom:76px;z-index:70;width:min(350px,calc(100vw - 28px));
-  display:grid;grid-template-columns:minmax(0,1fr) 36px;align-items:center;gap:6px;padding:7px;
-  border:1px solid rgba(245,187,61,0.68);border-radius:14px;
-  background:linear-gradient(135deg,#181e3c,#10142e);color:#fff;
-  box-shadow:0 16px 38px rgba(3,6,22,0.55),0 0 22px rgba(245,187,61,0.18);
-  animation:notification-arrive .24s ease-out;
+  position:fixed;right:18px;bottom:76px;z-index:70;width:min(340px,calc(100vw - 28px));
+  display:grid;grid-template-columns:minmax(0,1fr) 34px;align-items:center;gap:6px;padding:6px;
+  border:1px solid var(--border-strong);border-left:3px solid var(--accent);border-radius:var(--r-md);
+  background:var(--surface);color:var(--ink);
+  box-shadow:var(--shadow-popover);
+  animation:notification-arrive .2s ease-out;
 }
-.achievement-toast button {display:flex;align-items:center;gap:10px;border:0;border-radius:9px;background:transparent;color:inherit;padding:8px;text-align:left}
-.achievement-toast button:first-child svg {color:#f5bb3d;flex:none}
-.achievement-toast span {display:grid;gap:2px;font-size:12.5px;font-weight:720;line-height:1.35}
-.achievement-toast small {font-size:11px;font-weight:560;color:#b8c3ea}
-.achievement-toast button:last-child:hover {background:rgba(255,255,255,0.12)}
+.achievement-toast button {display:flex;align-items:center;gap:10px;border:0;border-radius:var(--r-sm);background:transparent;color:inherit;padding:8px;text-align:left}
+.achievement-toast button:first-child svg {color:var(--accent);flex:none}
+.achievement-toast span {display:grid;gap:2px;font-size:12.5px;font-weight:700;line-height:1.35}
+.achievement-toast small {font-size:11px;font-weight:540;color:var(--muted)}
+.achievement-toast button:last-child:hover {background:var(--surface-2)}
 
 @media(max-width:560px) {
   .portrait-palette {grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -305,13 +300,13 @@ button.member-tag {min-height:38px;font-size:13px;padding-inline:12px}
 .home-chat .panel-head {border-bottom:1px solid var(--edge);padding:0 0 11px}
 .home-chat .panel-head h2 {font-size:15.5px;letter-spacing:-.015em}
 .home-chat .panel-head h2 svg {color:var(--mint)}
-[data-theme=dark] .home-chat .panel-head {border-bottom-color:#202749}
-[data-theme=dark] .home-chat .chat-post {border-radius:8px;padding:6px 6px 8px 45px;transition:background-color 140ms ease}
-[data-theme=dark] .home-chat .chat-post:hover {background:rgba(24,30,60,0.68)}
+[data-theme=dark] .home-chat .panel-head {border-bottom-color:var(--edge)}
+[data-theme=dark] .home-chat .chat-post {border-radius:var(--r-sm);padding:6px 6px 8px 45px;transition:background-color var(--dur-fast) ease}
+[data-theme=dark] .home-chat .chat-post:hover {background:var(--surface-2)}
 [data-theme=dark] .home-chat .chat-author .member-icon {left:6px;top:8px}
-[data-theme=dark] .home-chat .chat-composer input {background:#121731;border-color:#2d365c;border-radius:8px;outline:2px solid transparent;outline-offset:-2px;transition:outline-color 150ms ease,border-color 150ms ease}
-[data-theme=dark] .home-chat .chat-composer input:focus {border-color:#4558ff;outline-color:#4558ff;box-shadow:none}
-[data-theme=dark] .room-rail.panel {background:var(--duel-900);border-color:#232b4d;border-radius:16px}
+[data-theme=dark] .home-chat .chat-composer input {background:var(--field);border-color:var(--border-strong);border-radius:var(--r-sm);outline:2px solid transparent;outline-offset:-2px;transition:outline-color var(--dur-fast) ease,border-color var(--dur-fast) ease}
+[data-theme=dark] .home-chat .chat-composer input:focus {border-color:var(--accent);outline-color:color-mix(in srgb,var(--accent) 30%,transparent);box-shadow:none}
+[data-theme=dark] .room-rail.panel {background:var(--surface);border-color:var(--edge);border-radius:var(--r-md)}
 .home-chat .panel-head {display:flex;align-items:center;justify-content:space-between}
 .chat-collapse-trigger {display:grid;place-items:center;width:38px;height:38px;flex:none;padding:0;border:1px solid var(--edge);border-radius:9px;background:var(--surface-2);color:var(--ink);cursor:pointer}
 .chat-collapse-trigger:hover {border-color:var(--link);background:var(--highlight)}

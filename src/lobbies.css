@@ -14,21 +14,21 @@
 .lobby-heading { justify-content: space-between; flex-wrap: wrap; gap: 6px 10px; }
 .lobby-directory h2 { font: 700 16px/1.3 var(--display); letter-spacing: -.02em; }
 .lobby-summary {
-  display: inline-flex; align-items: center; padding: 3px 9px;
-  border: 1px solid var(--edge); border-radius: 999px;
+  display: inline-flex; align-items: center; padding: 3px 8px;
+  border: 1px solid var(--edge); border-radius: var(--r-xs);
   background: var(--surface-2); color: var(--muted);
-  font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums;
+  font-size: 12px; font-weight: 660; font-variant-numeric: tabular-nums;
 }
 .lobby-search {
-  display: flex; align-items: center; gap: 9px; min-height: 46px; margin: 0;
+  display: flex; align-items: center; gap: 9px; min-height: 40px; margin: 0;
   padding: 0 12px; color: var(--muted); background: var(--field);
-  border: 1px solid var(--field-edge); border-radius: 8px;
+  border: 1px solid var(--field-edge); border-radius: var(--r-sm);
   outline: 2px solid transparent; outline-offset: -2px;
-  transition: border-color .15s ease, outline-color .15s ease, background-color .15s ease;
+  transition: border-color var(--dur-fast) ease, outline-color var(--dur-fast) ease;
 }
 .lobby-search:focus-within {
-  border-color: var(--club-action, #4558ff);
-  outline-color: var(--club-action, #4558ff);
+  border-color: var(--accent);
+  outline-color: color-mix(in srgb, var(--accent) 30%, transparent);
 }
 .lobby-directory .lobby-search input[type="search"] {
   flex: 1; min-width: 0; width: 100%; height: auto; padding: 9px 0; color: var(--ink);
@@ -52,28 +52,28 @@
   display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0;
 }
 .lobby-mode-pill {
-  display: inline-flex; align-items: center; gap: 6px; min-height: 34px;
-  padding: 5px 10px; border: 1px solid var(--edge); border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 6px; min-height: 32px;
+  padding: 4px 10px; border: 1px solid var(--edge); border-radius: var(--r-sm);
   background: var(--surface); color: var(--ink);
-  font: 660 12.5px/1.2 var(--display); white-space: nowrap;
-  transition: background-color .15s ease, border-color .15s ease, color .15s ease;
+  font: 620 12.5px/1.2 var(--display); white-space: nowrap;
+  transition: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease;
 }
 .lobby-mode-pill:hover:not([aria-pressed="true"]) {
-  border-color: color-mix(in srgb, var(--action) 55%, var(--edge));
+  border-color: var(--border-strong);
   background: var(--surface-2);
 }
 .lobby-mode-pill[aria-pressed="true"] {
-  background: var(--petrol, #103e40); border-color: var(--petrol, #103e40); color: #f6f8f4;
+  background: var(--accent); border-color: transparent; color: var(--accent-ink);
 }
-.lobby-mode-pill:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
+.lobby-mode-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .lobby-pill-count {
-  display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 19px;
-  padding: 0 5px; border-radius: 999px; font-size: 11px; font-weight: 760;
+  display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px;
+  padding: 0 5px; border-radius: var(--r-xs); font-size: 11px; font-weight: 700;
   font-variant-numeric: tabular-nums;
   background: var(--surface-2); color: var(--muted);
 }
 .lobby-mode-pill[aria-pressed="true"] .lobby-pill-count {
-  background: #ffffff24; color: #fffdf6;
+  background: rgba(0, 0, 0, 0.22); color: var(--accent-ink);
 }
 
 .lobby-groups { display: grid; gap: 18px; min-width: 0; }
@@ -131,14 +131,13 @@
 }
 .lobby-card {
   display: flex; flex-direction: column; gap: 11px; min-width: 0;
-  padding: 13px 14px; border: 1px solid var(--edge); border-radius: 12px;
+  padding: 13px 14px; border: 1px solid var(--edge); border-radius: var(--r-md);
   background: var(--surface); color: var(--ink);
-  box-shadow: 0 2px 8px #1436340c;
-  transition: border-color .16s ease, box-shadow .16s ease, transform .16s ease;
+  box-shadow: none;
+  transition: border-color var(--dur-fast) ease, background-color var(--dur-fast) ease;
 }
 .lobby-card:hover {
-  border-color: color-mix(in srgb, var(--action) 42%, var(--edge));
-  box-shadow: 0 6px 16px #14363414;
+  border-color: var(--border-strong);
 }
 .lobby-card[data-status="playing"], .lobby-card[data-status="full"] {
   background: color-mix(in srgb, var(--surface) 92%, var(--surface-2));
@@ -159,36 +158,36 @@
   display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
 }
 .lobby-code {
-  display: inline-flex; align-items: center; padding: 3px 7px;
-  border: 1px solid color-mix(in srgb, var(--gold) 58%, var(--edge)); border-radius: 6px;
-  background: color-mix(in srgb, var(--gold) 16%, var(--surface));
-  color: color-mix(in srgb, var(--gold) 52%, var(--ink));
-  font: 800 11.5px/1.2 var(--display); letter-spacing: .06em; font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; padding: 2px 6px;
+  border: 1px solid var(--edge); border-radius: var(--r-xs);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 760 11.5px/1.2 var(--display); letter-spacing: .06em; font-variant-numeric: tabular-nums;
 }
 .lobby-seats {
-  display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px;
-  border: 1px solid var(--edge); border-radius: 999px;
+  display: inline-flex; align-items: center; gap: 4px; padding: 2px 7px;
+  border: 1px solid var(--edge); border-radius: var(--r-xs);
   background: var(--surface-2); color: var(--muted);
-  font-size: 12px; font-weight: 720; font-variant-numeric: tabular-nums; white-space: nowrap;
+  font-size: 11.5px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .lobby-card-meta {
   display: flex; align-items: center; flex-wrap: wrap; gap: 5px 6px; min-width: 0;
 }
 .lobby-status {
-  display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px;
-  border-radius: 999px; border: 1px solid transparent;
-  font-size: 11px; font-weight: 740; line-height: 1.3;
+  display: inline-flex; align-items: center; gap: 5px; padding: 2px 7px;
+  border-radius: var(--r-xs); border: 1px solid transparent;
+  font-size: 11px; font-weight: 680; line-height: 1.3;
 }
 .lobby-status i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
 .lobby-status.is-open {
-  background: color-mix(in srgb, var(--mint) 16%, var(--surface));
-  border-color: color-mix(in srgb, var(--mint) 42%, var(--edge));
-  color: #125846;
+  background: var(--mint-soft);
+  border-color: color-mix(in srgb, var(--mint) 40%, var(--edge));
+  color: var(--mint-ink);
 }
 .lobby-status.is-playing {
-  background: color-mix(in srgb, var(--gold) 20%, var(--surface));
-  border-color: color-mix(in srgb, var(--gold) 55%, var(--edge));
-  color: #6d4806;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--edge));
+  color: var(--accent);
 }
 .lobby-status.is-full {
   background: var(--surface-2); border-color: var(--edge); color: var(--muted);
@@ -310,58 +309,55 @@
 .saved-lobbies button:focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 
 [data-theme="dark"] .lobby-mode-pill {
-  background: #181e3c; color: var(--ink); border-color: #2f3861;
+  background: var(--surface); color: var(--ink); border-color: var(--edge);
 }
 [data-theme="dark"] .lobby-mode-pill:hover:not([aria-pressed="true"]) {
-  background: #343c64; border-color: #47507c;
+  background: var(--surface-2); border-color: var(--border-strong);
 }
 [data-theme="dark"] .lobby-mode-pill[aria-pressed="true"] {
-  background: var(--club-action, #4558ff); border-color: transparent; color: #ffffff;
+  background: var(--accent); border-color: transparent; color: var(--accent-ink);
 }
 [data-theme="dark"] .lobby-mode-pill .lobby-pill-count {
-  background: #0c102b; color: var(--muted);
+  background: var(--surface-2); color: var(--muted);
 }
 [data-theme="dark"] .lobby-mode-pill[aria-pressed="true"] .lobby-pill-count {
-  background: rgba(7, 11, 35, 0.42); color: #ffffff;
+  background: rgba(0, 0, 0, 0.22); color: var(--accent-ink);
 }
 [data-theme="dark"] .lobby-card {
-  background: #181e3c;
-  border-color: #2b345c;
-  box-shadow: 0 4px 16px rgba(4, 7, 24, 0.28);
+  background: var(--surface);
+  border-color: var(--edge);
+  box-shadow: none;
 }
 [data-theme="dark"] .lobby-card:hover {
-  border-color: #47507c;
-  box-shadow: 0 10px 26px rgba(4, 7, 24, 0.42);
-}
-@media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .lobby-card:hover { translate: 0 -2px; }
+  border-color: var(--border-strong);
+  box-shadow: none;
 }
 [data-theme="dark"] .lobby-code {
-  background: color-mix(in srgb, var(--gold) 15%, #121731);
-  border-color: color-mix(in srgb, var(--gold) 44%, #343c64);
-  color: #ffe29e;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 42%, var(--edge));
+  color: var(--accent);
 }
 [data-theme="dark"] .lobby-status.is-open {
-  background: rgba(32, 208, 149, 0.14); border-color: rgba(32, 208, 149, 0.42); color: #6de8bf;
+  background: var(--mint-soft); border-color: color-mix(in srgb, var(--mint) 40%, var(--edge)); color: var(--mint-ink);
 }
 [data-theme="dark"] .lobby-status.is-playing {
-  background: rgba(245, 187, 61, 0.15); border-color: rgba(245, 187, 61, 0.45); color: #ffd985;
+  background: var(--accent-soft); border-color: color-mix(in srgb, var(--accent) 45%, var(--edge)); color: var(--accent);
 }
 [data-theme="dark"] .lobby-rule-pill.is-notable {
-  background: color-mix(in srgb, var(--gold) 16%, var(--surface-2));
-  border-color: color-mix(in srgb, var(--gold) 50%, var(--edge));
-  color: #ffe19e;
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--edge));
+  color: var(--accent);
 }
 [data-theme="dark"] .lobby-player-token {
   background: color-mix(in srgb, var(--pawn) 26%, var(--surface-2));
   color: color-mix(in srgb, var(--pawn) 45%, white);
 }
-[data-theme="dark"] .lobby-player-crown { color: var(--gold); }
+[data-theme="dark"] .lobby-player-crown { color: var(--accent); }
 [data-theme="dark"] .lobby-card-cta.is-join {
-  background: var(--club-action, #4558ff); border-color: transparent; color: #ffffff;
+  background: var(--accent); border-color: transparent; color: var(--accent-ink);
 }
 [data-theme="dark"] .lobby-card-cta.is-join:hover:not(:disabled) {
-  background: var(--club-hover, #5e6eff); border-color: transparent;
+  background: var(--accent-hover); border-color: transparent;
 }
 [data-theme="dark"] .saved-lobbies button { box-shadow: none; }
 

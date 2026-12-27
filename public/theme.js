@@ -6,5 +6,8 @@
     theme = 'dark'
   }
   document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name="color-scheme"]').content = theme
+  const scheme = document.querySelector('meta[name="color-scheme"]')
+  if (scheme) scheme.content = theme
+  const themeColor = document.querySelector('meta[name="theme-color"]')
+  if (themeColor) themeColor.content = theme === 'light' ? '#fbfaf7' : '#0d0f12'
 }

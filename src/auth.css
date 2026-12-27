@@ -29,7 +29,7 @@
   border-radius: 19px;
   box-shadow: 0 26px 80px #0007;
 }
-.auth-dialog::backdrop { background: #06100ec4; backdrop-filter: blur(4px); }
+.auth-dialog::backdrop { background: var(--scrim); }
 .auth-card { padding: 22px; }
 .auth-header { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--edge); }
 .auth-title-mark { width: 38px; height: 38px; flex: 0 0 38px; display: grid; place-items: center; border-radius: 11px; background: #d8b06d; color: #26251c; }

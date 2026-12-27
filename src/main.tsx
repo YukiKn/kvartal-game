@@ -1,6 +1,7 @@
 import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/manrope'
 import '@fontsource-variable/geologica'
+import './tokens.css'
 import './styles.css'
 import './auth.css'
 import './stage.css'
