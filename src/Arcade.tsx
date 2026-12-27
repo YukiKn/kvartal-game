@@ -701,6 +701,7 @@ export function SoloArcade({
   rpc: <T>(event: string, payload: unknown) => Promise<T>
 }) {
   const [soloKey] = useState(getSoloKey)
+  const soloVersion = useRef(0)
   const [data, setData] = useState<SoloView>({ game: { balance: 0 } })
   const [pending, setPending] = useState(false)
   const [loaded, setLoaded] = useState(false)
@@ -710,7 +711,8 @@ export function SoloArcade({
     setError('')
     setPending(true)
     try {
-      const next = await rpc<SoloView>('solo', { key: soloKey, action })
+      const next = await rpc<SoloView>('solo', { key: soloKey, action, version: soloVersion.current })
+      soloVersion.current = next.commandVersion ?? 0
       setData(next)
       setLoaded(true)
       if (next.unlockedAchievements?.length) onUnlock?.(next.unlockedAchievements)

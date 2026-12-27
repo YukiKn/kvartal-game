@@ -14,7 +14,12 @@ import { io } from 'socket.io-client'
 import type { Socket } from 'socket.io-client'
 import { defaultArcadeRules, defaultRules, type LobbyInfo, type Result, type Session, type Snapshot, type SoloView } from '../shared/protocol.ts'
 import { rouletteColor } from '../shared/city.ts'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
+
+// Child servers always use disposable stores, even in a shell configured for Render.
+const testEnvironment = {
+  ...process.env, RENDER:'false', AUTH_DATABASE_URL:'', KVARTAL_GAME_STORAGE:'sqlite', KVARTAL_IMPORT_SQLITE:'',
+}
 
 async function registerPort() {
   const listener = createServer().listen(0, '127.0.0.1')
@@ -57,8 +62,8 @@ for (const host of ['0.0.0.0', '127.0.0.1']) test(`запуск оновлено
   const address = previous.address()
   assert(address && typeof address !== 'string')
   await assert.rejects(promisify(execFile)(process.execPath, ['server/index.ts'], {
-    env: { ...process.env, PORT: String(address.port), KVARTAL_DB: join(dir, 'game.sqlite') },
-    timeout: 8000,
+    env: { ...testEnvironment, PORT: String(address.port), KVARTAL_DB: join(dir, 'game.sqlite') },
+    timeout: 16000,
   }), { code: 1, stderr: /працює інша версія «Кварталу»/ })
 })
 
@@ -66,7 +71,7 @@ test('меню показує активні лобі, зберігає прив
   const dir = await mkdtemp(join(tmpdir(), 'kvartal-lobbies-'))
   const port = await registerPort()
   const server = spawn(process.execPath, ['server/index.ts'], {
-    env: { ...process.env, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'test.sqlite') },
+    env: { ...testEnvironment, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'test.sqlite') },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const clients: Client[] = []
@@ -202,7 +207,7 @@ test('меню показує активні лобі, зберігає прив
   assertLobbyPrivacy(updatedLobby)
 })
 
-test('шість гравців і глядач синхронізують партію та відновлюють її після рестарту', { timeout: 35000 }, async t => {
+test('шість гравців і глядач синхронізують партію та відновлюють її після рестарту', { timeout: 60000 }, async t => {
   const dir = await mkdtemp(join(tmpdir(), 'kvartal-test-'))
   const server = resolve('server/index.ts')
   const page = join(dir, 'dist', 'index.html')
@@ -226,7 +231,7 @@ test('шість гравців і глядач синхронізують па�
     let output = ''
     child = spawn(process.execPath, [server], {
       cwd: dir,
-      env: { ...process.env, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
+      env: { ...testEnvironment, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     child.stdout!.on('data', (chunk: Buffer) => { output += chunk.toString() })
@@ -253,7 +258,14 @@ test('шість гравців і глядач синхронізують па�
   assert.equal(startPage.status, 200)
   assert.match(await startPage.text(), /Квартал/)
   const host = await connect()
-  const first = await value<Session>(host, 'create', { name: 'Організатор', color: 0 })
+  const recoveryToken = randomBytes(32).toString('base64url')
+  // Ignore the acknowledgement, like a tab closed just after the server commits the seat.
+  host.socket.emit('create', {name:'Організатор',color:0,recoveryToken}, () => {})
+  const originalSeat = await until(() => host.state?.you)
+  const first = await value<Session>(host, 'resume', recoveryToken)
+  assert.equal(first.playerId, originalSeat)
+  assert.equal(host.state?.room.players.length,1)
+  assert.equal(first.token,recoveryToken)
   // A new client build on disk must not cause a false port conflict.
   const build = async () => (await (await fetch(url + '/api/info')).json()).build
   const before = await build()
@@ -261,8 +273,8 @@ test('шість гравців і глядач синхронізують па�
   assert.notEqual(await build(), before)
   const duplicate = await promisify(execFile)(process.execPath, [server], {
     cwd: dir,
-    env: { ...process.env, PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
-    timeout: 8000,
+    env: { ...testEnvironment, PORT: String(port), KVARTAL_DB: join(dir, 'game.sqlite') },
+    timeout: 16000,
   })
   assert.match(duplicate.stdout, /КВАРТАЛ уже працює/)
   assert.equal(duplicate.stderr, '')
@@ -363,7 +375,15 @@ test('шість гравців і глядач синхронізують па�
   assert.equal((await request(observer, 'action', { type: 'roll' })).ok, false)
   assert.equal((await request(observer, 'action', { type: 'roulette', color: 'red', stake: 10 })).ok, false)
   assert.equal((await request(active, 'action', { type: 'roulette', color: 'red', stake: 10 })).ok, false)
-  await value(active, 'action', { type: 'roll' })
+  const trading = seats.find(session => session.playerId !== activeId)!
+  const trade = {type:'trade',to:trading.playerId,offer:{cash:10,cells:[],passes:0},want:{cash:0,cells:[],passes:0}}
+  await value(active,'action',trade)
+  const version = active.state!.commandVersion!
+  const roll = {code, player:activeId, version, payload:{type:'roll'}}
+  const parallel = await connect()
+  await value(parallel,'resume',seats.find(session=>session.playerId===activeId)!.token)
+  const attempts = await Promise.all([request(active,'action',roll),request(parallel,'action',roll)])
+  assert.equal(attempts.filter(result=>result.ok).length,1)
   assert.equal((await request(offTurn,'chat',{sticker:'unknown'})).ok,false)
   await value(active,'chat',{sticker:'clover'})
   await value(observer, 'chat', 'Гарної гри!')
@@ -377,6 +397,7 @@ test('шість гравців і глядач синхронізують па�
     assert.equal(view.chat.at(-2)?.text,'Наліпка · Удачі!')
     assert.equal(view.chat.at(-1)?.text, 'Гарної гри!')
   }
+  parallel.socket.disconnect()
   const original = clients[1]
   original.socket.disconnect()
   await until(() => host.state?.room.players.find(member => member.id === seats[1].playerId)?.online === false)
@@ -397,6 +418,13 @@ test('шість гравців і глядач синхронізують па�
   assert.deepEqual(restoredGuest.state?.durak?.hand?.seats[1].hand,myCards)
   assert.equal(restoredGuest.state?.cardGame?.balance, savedBalance)
   const restored = await until(() => restoredHost.state?.room)
+  assert.deepEqual(restored.trades,played.trades)
+  assert.equal(restored.trades.length,1)
+  assert.equal(restored.turn,played.turn)
+  assert.equal(restored.turnNumber,played.turnNumber)
+  assert.equal(restored.deadline,played.deadline)
+  assert.equal(restored.phase,played.phase)
+  assert.equal('commandVersions' in restored,false)
   assert.equal(restored.status, 'playing')
   assert.equal(restored.rollNumber, 1)
   assert.deepEqual(restored.dice, played.dice)
@@ -406,6 +434,16 @@ test('шість гравців і глядач синхронізують па�
   assert.deepEqual(restored.logs, played.logs)
   assert.deepEqual(restored.chat, played.chat)
   assert.equal(await until(() => restoredObserver.state?.room.spectators), 1)
+  const repeat = await connect()
+  await value(repeat,'resume',seats.find(session=>session.playerId===activeId)!.token)
+  assert.equal((await request(repeat,'action',roll)).ok,false)
+  assert.equal(repeat.state!.room.rollNumber,1)
+  const message = {code,player:activeId,version:repeat.state!.commandVersion!,payload:'Один раз'}
+  await value(repeat,'chat',message)
+  await pause(360)
+  assert.equal((await request(repeat,'chat',message)).ok,false)
+  assert.equal(repeat.state!.room.chat.filter(entry=>entry.text==='Один раз').length,1)
+  repeat.socket.disconnect()
   await value(restoredHost, 'leave', null)
   const remaining = await until(() => restoredGuest.state?.room.host === seats[1].playerId && restoredGuest.state)
   assert.equal(remaining.room.players.find(p => p.id === first.playerId)?.withdrawn, true)
@@ -424,7 +462,7 @@ test('соло-режим Мінера та Стаканчиків працює 
   const dir = await mkdtemp(join(tmpdir(), 'kvartal-solo-'))
   const port = await registerPort()
   const server = spawn(process.execPath, ['server/index.ts'], {
-    env: { ...process.env, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'solo.sqlite') },
+    env: { ...testEnvironment, NODE_ENV:'test', KVARTAL_TEST_GUEST_PLAYERS:'1', PORT: String(port), KVARTAL_DB: join(dir, 'solo.sqlite') },
     stdio: ['ignore', 'pipe', 'pipe'],
   })
   const clients: Client[] = []
@@ -457,6 +495,11 @@ test('соло-режим Мінера та Стаканчиків працює 
   assert.equal(cupStarted.game.cups?.status, 'playing')
   const cupDone = await value<SoloView>(client, 'solo', { key, action: { type: 'pick', cup: 0, revision: cupStarted.game.cups!.revision } })
   assert.equal(cupDone.cupsGame?.history.length, 1)
+  assert.equal(cupDone.commandVersion,3)
+  assert.equal((await request(client,'solo',{key,version:1,action:{type:'start',bet:10}})).ok,false)
+  const reloaded = await value<SoloView>(client,'solo',{key,action:{type:'load'}})
+  assert.equal(reloaded.commandVersion,3)
+  assert.equal(reloaded.game.balance,cupDone.game.balance)
   assert.equal(client.list?.length, 0)
 })
 

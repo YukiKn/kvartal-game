@@ -39,7 +39,7 @@ type AuthOptions = {
   notifyCommunity?: (kind:'chat'|'profiles',id?:string)=>void
   onlineIds?: ()=>string[]
   notifyDirect?: (userId:string,kind?:'direct'|'direct-new'|'direct-read')=>void
-  canInviteToRoom?: (userId: string, code: string) => boolean
+  canInviteToRoom?: (userId: string, code: string) => boolean | Promise<boolean>
 }
 
 const hashToken = (value: string) => createHash('sha256').update(value).digest('hex')
@@ -616,7 +616,7 @@ export function createAuthRouter(options: AuthOptions) {
     const user = await signedIn(request)
     if (!user || user.role !== 'user') { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
     const parsed = inviteSchema.safeParse(request.body)
-    if (!parsed.success || !options.canInviteToRoom?.(user.id, parsed.success ? parsed.data.code : '')) {
+    if (!parsed.success || !await options.canInviteToRoom?.(user.id, parsed.success ? parsed.data.code : '')) {
       response.status(403).json({ error: 'Запрошувати друзів можна з власного активного лобі.' }); return
     }
     try {

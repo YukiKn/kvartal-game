@@ -45,6 +45,8 @@ export type Trade = { id: string; from: string; to: string; offer: Bundle; want:
 export type Entry = { id: number; at: number; text: string; kind: 'game' | 'money' | 'roll' | 'room' }
 export type Message = { sticker?: StickerId; id: number; at: number; name: string; color: number | null; text: string }
 export type RoomState = {
+  version?: number
+  commandVersions?: Record<string, number>
   grantRevision?: number
   code: string; host: string; rules: Rules; status: 'lobby' | 'playing' | 'finished'
   listed?: boolean; registeredOnly?: boolean; passwordHash?: string; arcadeRules?: ArcadeRules
@@ -115,6 +117,7 @@ export type CardGameState = {
   cups?: CupsRoundState
 }
 export type SoloView = {
+  commandVersion?: number
   game: CardGameView
   cupsGame?: CupsGameState
   unlockedAchievements?: string[]
@@ -133,13 +136,14 @@ export type CardGameView = Omit<CardGameState, 'miner' | 'cups'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}
   cups?: CupsRoundView
 }
-export type PublicRoom = Omit<RoomState, 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak' | 'passwordHash'> & {
+export type PublicRoom = Omit<RoomState, 'commandVersions' | 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak' | 'passwordHash'> & {
   players: (Omit<Player, 'passes'|'accountId'> & { badge?:import('./community.ts').Badge; passes: number; online: boolean; modes: GameMode[] })[]
   deckCounts: [number, number]
   spectators: number; viewers:{name:string; mode:GameMode}[]
   passwordProtected: boolean
 }
+export const roomCommands = new Set(['action','listing','arcadeRules','cardAction','poker','blackjack','durak','roulette','cups','chat','leave'])
 export type Session = { code: string; token: string; playerId: string | null }
-export type Snapshot = { durak?:DurakView; blackjack?: PokerView; poker?: PokerView; room: PublicRoom; you: string | null; serverTime: number; cardGame?: CardGameView; balances?: Record<string, number> }
+export type Snapshot = { commandVersion?: number; durak?:DurakView; blackjack?: PokerView; poker?: PokerView; room: PublicRoom; you: string | null; serverTime: number; cardGame?: CardGameView; balances?: Record<string, number> }
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; error: string }
 

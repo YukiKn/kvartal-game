@@ -69,7 +69,7 @@ const authorized = `EXISTS (SELECT 1 FROM kvartal_auth_users a WHERE a.id=$1 AND
 
 export function communityRouter(db: AuthDatabase, signedIn: (request: Request) => Promise<AuthUser | null>,
   notify?: (kind: 'chat'|'profiles',id?:string) => void, onlineIds:()=>string[]=()=>[],
-  direct?:(id:string,kind?:'direct'|'direct-new'|'direct-read')=>void, canInviteToRoom?:(userId:string,code:string)=>boolean) {
+  direct?:(id:string,kind?:'direct'|'direct-new'|'direct-read')=>void, canInviteToRoom?:(userId:string,code:string)=>boolean | Promise<boolean>) {
   const router = express.Router()
   router.use(async (req, res, next) => {
     res.set('Cache-Control','no-store')
@@ -111,7 +111,7 @@ export function communityRouter(db: AuthDatabase, signedIn: (request: Request) =
   router.post('/players/:id/invite',async (req,res)=>{
     const viewer:AuthUser=res.locals.user
     const parsed=z.object({code:z.string().regex(/^[A-Z0-9]{5}$/),game:z.enum(['board','durak','poker','blackjack','miner','roulette','cups'])}).strict().safeParse(req.body)
-    if(!parsed.success||viewer.role!=='user'||req.params.id===viewer.id||!canInviteToRoom?.(viewer.id,parsed.success?parsed.data.code:'')){
+    if(!parsed.success||viewer.role!=='user'||req.params.id===viewer.id||!await canInviteToRoom?.(viewer.id,parsed.success?parsed.data.code:'')){
       res.status(403).json({error:'Запрошувати можна лише з власної активної кімнати.'});return
     }
     try {

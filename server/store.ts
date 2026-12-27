@@ -4,6 +4,60 @@ import { tokenIds } from '../shared/city.ts'
 import { defaultArcadeRules } from '../shared/protocol.ts'
 import type { CardGameState, CupsGameState, Entry, Message, RoomState, RoulettePayment } from '../shared/protocol.ts'
 
+export type SoloState = { version?: number; game: CardGameState; cupsGame?: CupsGameState; achievements?: string[] }
+
+export function decodeRoom(serialized: string) {
+  const room = JSON.parse(serialized) as RoomState
+  // Return the committed stake once when migrating an unfinished solo game.
+  for (const wallet of Object.values(room.cardGames ?? {})) {
+    const previous = wallet as typeof wallet & Partial<Record<'poker'|'blackjack'|'durak',{status:string;bet:number}>>
+    if (previous.durak?.status === 'playing') wallet.balance += previous.durak.bet
+    delete previous.durak
+    if (previous.blackjack?.status === 'playing') wallet.balance += previous.blackjack.bet
+    delete previous.blackjack
+    if (previous.poker?.status === 'playing') wallet.balance += previous.poker.bet
+    delete previous.poker
+  }
+  // Legacy roulette history stored a single payment per spin.
+  for (const spin of room.rouletteGame?.history ?? []) {
+    if (Array.isArray(spin.results)) continue
+    const { player, kind, value, stake, payout } = spin as unknown as RoulettePayment
+    spin.results = [{ player, kind, value, stake, payout }]
+  }
+  room.turnNumber ??= room.status === 'playing' ? 1 : 0
+  room.arcadeRules ??= { ...defaultArcadeRules }
+  room.registeredOnly ??= false
+  room.rules.roulette ??= true
+  room.roulette ??= null
+  room.rouletteUsed ??= false
+  room.pendingDeck ??= null
+  if (typeof room.card?.deck !== 'number') room.card = null
+  room.roller ??= null
+  room.rentCharge ??= null
+  room.builtThisTurn ??= false
+  for (const player of room.players) {
+    player.token ??= tokenIds[player.color] ?? tokenIds[0]
+    player.lapsCompleted ??= 0
+    if ('rentBonus' in player) delete player.rentBonus
+  }
+  for (const asset of Object.values(room.assets)) {
+    if (!asset.mortgaged) continue
+    asset.mortgagedAtTurn ??= room.turnNumber
+    asset.mortgageReleaseTurn = asset.mortgagedAtTurn + mortgageDurationTurns + 1
+  }
+  return room
+}
+
+export function roomDeadline(state: RoomState) {
+  const deadlines = [state.deadline, state.poker?.hand?.deadline, state.blackjack?.hand?.deadline, state.durak?.hand?.deadline, state.rouletteGame?.pending?.deadline].filter((d): d is number => d != null)
+  return deadlines.length ? Math.min(...deadlines) : null
+}
+
+export function encodeRoom(room: RoomState) {
+  const { logs: _logs, chat: _chat, ...state } = room
+  return { state: JSON.stringify({ ...state, logs: [], chat: [] }), deadline: roomDeadline(room) }
+}
+
 export function openStore(path: string) {
   const db = new DatabaseSync(path)
   db.exec(`
@@ -40,7 +94,6 @@ export function openStore(path: string) {
   if (!sessionColumns.some(column => column.name === 'account_id')) db.exec('ALTER TABLE sessions ADD COLUMN account_id TEXT')
   const getSolo = db.prepare('SELECT state FROM solo_games WHERE owner = ?')
   const setSolo = db.prepare('INSERT INTO solo_games VALUES (?, ?) ON CONFLICT(owner) DO UPDATE SET state = excluded.state')
-  type SoloState = { game: CardGameState; cupsGame?: CupsGameState; achievements?: string[] }
   const getRoom = db.prepare('SELECT state FROM rooms WHERE code = ?')
   const setRoom = db.prepare(`INSERT INTO rooms VALUES (?, ?, ?)
     ON CONFLICT(code) DO UPDATE SET state = excluded.state, deadline = excluded.deadline`)
@@ -51,7 +104,7 @@ export function openStore(path: string) {
   const sessionDelete = db.prepare('DELETE FROM sessions WHERE hash = ?')
   const removePlayer = db.prepare('DELETE FROM sessions WHERE code = ? AND player = ?')
   const due = db.prepare('SELECT code FROM rooms WHERE deadline <= ?')
-  return {
+  const local = {
     close: () => db.close(),
     solo(owner: string): SoloState {
       const row = getSolo.get(owner)
@@ -74,52 +127,15 @@ export function openStore(path: string) {
     get(code: string): RoomState | undefined {
       const row = getRoom.get(code)
       if (!row) return undefined
-      const room = JSON.parse(String(row.state)) as RoomState
-      // Return the committed stake once when migrating an unfinished solo game.
-      for (const wallet of Object.values(room.cardGames ?? {})) {
-        const previous = wallet as typeof wallet & Partial<Record<'poker'|'blackjack'|'durak',{status:string;bet:number}>>
-        if (previous.durak?.status === 'playing') wallet.balance += previous.durak.bet
-        delete previous.durak
-        if (previous.blackjack?.status === 'playing') wallet.balance += previous.blackjack.bet
-        delete previous.blackjack
-        if (previous.poker?.status === 'playing') wallet.balance += previous.poker.bet
-        delete previous.poker
-      }
-      // Legacy roulette history stored a single payment per spin.
-      for (const spin of room.rouletteGame?.history ?? []) {
-        if (Array.isArray(spin.results)) continue
-        const { player, kind, value, stake, payout } = spin as unknown as RoulettePayment
-        spin.results = [{ player, kind, value, stake, payout }]
-      }
-      room.turnNumber ??= room.status === 'playing' ? 1 : 0
-      room.arcadeRules ??= { ...defaultArcadeRules }
-      room.registeredOnly ??= false
-      room.rules.roulette ??= true
-      room.roulette ??= null
-      room.rouletteUsed ??= false
-      room.pendingDeck ??= null
-      if (typeof room.card?.deck !== 'number') room.card = null
-      room.roller ??= null
-      room.rentCharge ??= null
-      room.builtThisTurn ??= false
-      for (const player of room.players) {
-        player.token ??= tokenIds[player.color] ?? tokenIds[0]
-        player.lapsCompleted ??= 0
-        if ('rentBonus' in player) delete player.rentBonus
-      }
-      for (const asset of Object.values(room.assets)) {
-        if (!asset.mortgaged) continue
-        asset.mortgagedAtTurn ??= room.turnNumber
-        asset.mortgageReleaseTurn = asset.mortgagedAtTurn + mortgageDurationTurns + 1
-      }
-      return room
+      return decodeRoom(String(row.state))
     },
     save(room: RoomState) {
-      const { logs, chat, ...state } = room
-      const deadlines = [state.deadline, state.poker?.hand?.deadline, state.blackjack?.hand?.deadline, state.durak?.hand?.deadline, state.rouletteGame?.pending?.deadline].filter((d): d is number => d != null)
-      setRoom.run(state.code, JSON.stringify({ ...state, logs: [], chat: [] }), deadlines.length ? Math.min(...deadlines) : null)
-      for (const entry of logs) append.run(state.code, entry.id, 'log', JSON.stringify(entry))
-      for (const entry of chat) append.run(state.code, entry.id, 'chat', JSON.stringify(entry))
+      room.version = (room.version ?? 0) + 1
+      const { logs, chat } = room
+      const { state, deadline } = encodeRoom(room)
+      setRoom.run(room.code, state, deadline)
+      for (const entry of logs) append.run(room.code, entry.id, 'log', JSON.stringify(entry))
+      for (const entry of chat) append.run(room.code, entry.id, 'chat', JSON.stringify(entry))
     },
     history<C extends 'log' | 'chat'>(code: string, channel: C, before: number, limit: number) {
       return read.all(code, channel, before, limit).reverse()
@@ -134,4 +150,22 @@ export function openStore(path: string) {
     removeSession: (hash: string) => sessionDelete.run(hash),
     due: (now: number) => due.all(now).map(row => String(row.code)),
   }
+  // All SQL work in a local write runs in microtasks, without network I/O.
+  let tail = Promise.resolve()
+  function write<T>(work: (tx: typeof local) => Promise<T>) {
+    const result = tail.then(async () => {
+      db.exec('BEGIN IMMEDIATE')
+      try {
+        const value = await work(local)
+        db.exec('COMMIT')
+        return value
+      } catch (error) {
+        db.exec('ROLLBACK')
+        throw error
+      }
+    })
+    tail = result.then(() => {}, () => {})
+    return result
+  }
+  return { ...local, write }
 }

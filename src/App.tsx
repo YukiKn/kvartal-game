@@ -453,8 +453,8 @@ export default function App() {
   const joining = !room && mode === 'join' && !spectator && !restoring && connected && /^[A-Z0-9]{5}$/.test(code)
   const { rpc } = connection
   useEffect(()=>{
-    if (connected && room?.code) void rpc('mode',gameMode).catch(()=>{})
-  },[rpc,connected,room?.code,gameMode,you])
+    if (connected && !restoring && room?.code) void rpc('mode',gameMode).catch(()=>{})
+  },[rpc,connected,restoring,room?.code,gameMode,you])
   useEffect(() => {
     setTaken([])
     if (!joining) return
@@ -643,7 +643,7 @@ export default function App() {
   const lobby = room?.status === 'lobby'
   const statusText = !room ? 'Локальна гра' : lobby ? 'Кімната очікування' : room.status === 'finished' ? 'Партію завершено' : `Раунд ${room.round}`
   const viewedOffer = room?.trades.find(trade => trade.id === tradeView)
-  const inactive = busy || !connected
+  const inactive = busy || !connected || restoring
   const sideReminders = screen.expanded && gameMode === 'board'
   const reminders = <div className="turn-reminders">
       {gameMode !== 'board' && room?.status === 'playing' && <button className="board-reminder" onClick={()=>setGameMode('board')}>
@@ -763,7 +763,7 @@ export default function App() {
           </button>
           {(room || entryView === 'mode') && <button type="button" onClick={() => { settings.current?.hidePopover(); show('help') }}><CircleHelp size={19}/>Правила гри</button>}
           <div className={`network ${connected ? '' : 'offline'}`} role="status">
-            {connected ? <i /> : <WifiOff size={15} />} {connected ? 'У мережі' : 'З’єднання…'}
+            {connected ? <i /> : <WifiOff size={15} />} {connected ? (restoring ? 'Синхронізація…' : 'У мережі') : 'Без зв’язку'}
           </div>
         </div>
         <button type="button" className={`account-trigger${authUser?.role === 'admin' ? ' is-admin' : ''}`} onClick={() => openAuth()}
@@ -776,9 +776,18 @@ export default function App() {
     </div></header>
 
     <main data-game={gameMode} id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room || soloMode ? 'play-workspace' : 'entry-workspace'}${!room && entryView === 'home' ? ' home-workspace' : ''} ${(room || entryView === 'mode') && gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
-      {connection.delayed && !room && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
-        <span>Сайт відкрився, але гра не підключилась. Перевірте, чи сервер запущений, і оновіть сторінку.</span></div>}
-      {!connected && room && <div className="inline-error connection-warning" role="status"><WifiOff size={17} /> Зв’язок втрачено. Відновлюємо підключення до кімнати.</div>}
+      {connection.delayed && !room && !soloMode && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
+        <span>Сервер поки не відповідає. Повторюємо підключення автоматично.</span></div>}
+      {soloMode && canPlay && (!connected || connection.restored) && <div
+        className={`inline-error connection-warning${connected ? ' recovered' : ''}`} role="status">
+        {connected ? <><Check size={17}/> Зв’язок відновлено.</> : <><WifiOff size={17}/> Зв’язок втрачено. Підключаємося…</>}
+      </div>}
+      {room && (!connected || restoring || connection.restored) && <div
+        className={`inline-error connection-warning${connected && !restoring ? ' recovered' : ''}`} role="status">
+        {!connected ? <><WifiOff size={17}/> Зв’язок втрачено. Інші гравці можуть продовжувати гру. Підключаємося…</>
+          : restoring ? 'Отримуємо останній стан кімнати…'
+          : <><Check size={17}/> {room.status === 'finished' ? 'Зв’язок відновлено. Партію завершено.' : 'Зв’язок відновлено. Дані гри актуальні.'}</>}
+      </div>}
       {!sideReminders && reminders}
       {soloMode ? (canPlay ? <SoloArcade key={authUser?.id ?? 'solo'} mode={soloMode} connected={connected} rpc={rpc}
         onSelectMode={next => openMode(next)} onHelp={() => show('help')} onUnlock={notifyAchievements}/> :

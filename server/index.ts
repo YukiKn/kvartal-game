@@ -22,7 +22,8 @@ import { cardHandAchievements, cupsRoundAchievements, minerRoundAchievements, ro
 import type { AchievementId } from '../shared/achievements.ts'
 import { blackjackAction, blackjackSchema, blackjackTick, blackjackView, pokerAction, pokerSchema, pokerView, pokerTick, removePokerPlayer } from './poker.ts'
 import { durakAction, durakSchema, durakTick, durakView, finishAbandonedDurak } from './durak.ts'
-import { modeLabels, type GameMode } from '../shared/protocol.ts'
+import { roomCommands, modeLabels, type GameMode } from '../shared/protocol.ts'
+import { postgresStore, type gameQueries } from './postgresStore.ts'
 import { openStore } from './store.ts'
 import { activeSocketAccount, authTokenFromCookie, claimRoomInvite, createAuthRouter, initializeAuthDatabase, isPlayableAccount, userForSessionToken, releaseRoomInvite, verifyFirebaseIdToken } from './auth.ts'
 import type { AuthDatabase } from './auth.ts'
@@ -47,7 +48,7 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', '../shared/board.ts',
+for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
   '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
@@ -120,8 +121,10 @@ web.use('/api/auth', createAuthRouter({
   },
   onlineIds: () => [...presence.keys()],
   notifyDirect: (id, kind='direct') => io.to('account:'+id).emit('communityChanged',kind),
-  canInviteToRoom: (userId, code) => Boolean(store.get(code)?.players.some(player => player.accountId === userId && !player.withdrawn)
-    && store.get(code)?.status !== 'finished'),
+  canInviteToRoom: async (userId, code) => {
+    const room = await store.get(code)
+    return Boolean(room && room.status !== 'finished' && room.players.some(p => p.accountId === userId && !p.withdrawn))
+  },
 }))
 web.get('/api/avatars/:key', async (req,res)=>{
   if (!authPool || !z.string().uuid().safeParse(req.params.key).success) {res.sendStatus(404);return}
@@ -145,7 +148,23 @@ if (production) {
 }
 const dbPath = resolve(process.env.KVARTAL_DB ?? 'data/kvartal.sqlite')
 mkdirSync(dirname(dbPath), { recursive: true })
-const store = openStore(dbPath)
+const usePostgres = process.env.RENDER === 'true' || process.env.KVARTAL_GAME_STORAGE === 'postgres'
+async function openGameStore() {
+  if (!usePostgres) return openStore(dbPath)
+  if (!authPool || !await ensureAuthDatabase()) throw new Error('Для збереження ігор потрібне підключення до PostgreSQL.')
+  const source = process.env.KVARTAL_IMPORT_SQLITE || (process.env.RENDER === 'true' && existsSync(dbPath) ? dbPath : undefined)
+  return postgresStore(authPool, source)
+}
+const store = await openGameStore()
+type GameTx = (ReturnType<typeof gameQueries> | Omit<ReturnType<typeof openStore>, 'write'>) & {
+  afterCommit(callback: () => void): void
+}
+async function write<T>(work: (tx: GameTx) => Promise<T>) {
+  const callbacks: Array<() => void> = []
+  const result = await store.write(tx => work({...tx, afterCommit: callback => callbacks.push(callback)}))
+  for (const callback of callbacks) callback()
+  return result
+}
 const http = createServer(web)
 const io = new Server(http, {
   maxHttpBufferSize: 8_192,
@@ -185,13 +204,17 @@ async function loadBadges(ids:string[]) {
     const codes=new Set<string>()
     for(const socket of io.sockets.sockets.values())if(socket.data.identity)codes.add(socket.data.identity.code)
     for(const code of codes){
-      const room=store.get(code)
-      if(room?.players.some(p=>p.accountId && changed.has(p.accountId)))broadcast(room)
+      const room=await store.get(code)
+      if(room?.players.some(p=>p.accountId && changed.has(p.accountId)))await broadcast(room)
     }
   } catch { console.warn('Не вдалося оновити аватари гравців.') }
 }
-function publicRoom(room: RoomState): PublicRoom {
-  const { decks: _decks, sequence: _sequence, players, cardGames: _cardGames, poker: _poker, blackjack: _blackjack, durak: _durak, passwordHash: _passwordHash, ...state } = room
+async function publicRoom(room: RoomState): Promise<PublicRoom> {
+  const [logs, chat] = await Promise.all([
+    publicHistory(room.code, room.sequence + 1),
+    store.history(room.code, 'chat', room.sequence + 1, 80),
+  ])
+  const { commandVersions: _versions, decks: _decks, sequence: _sequence, players, cardGames: _cardGames, poker: _poker, blackjack: _blackjack, durak: _durak, passwordHash: _passwordHash, ...state } = room
   const modes = new Map<string,Set<GameMode>>()
   const viewers = new Map<string,PublicRoom['viewers'][number]>()
   for (const socket of roomSockets(room.code)) {
@@ -207,16 +230,16 @@ function publicRoom(room: RoomState): PublicRoom {
     passwordProtected: Boolean(room.passwordHash),
     card: state.card && { ...state.card, detail: displayMoneyInText(state.card.detail) },
     deckCounts: [_decks[0].length, _decks[1].length],
-    logs: publicHistory(room.code, Number.MAX_SAFE_INTEGER),
-    chat: store.history(room.code, 'chat', Number.MAX_SAFE_INTEGER, 80),
+    logs, chat,
     players: players.map(({ passes, accountId:_accountId, ...player }) => ({ ...player, badge:_accountId?badges.get(_accountId):undefined, passes: passes.length, online:modes.has(player.id), modes:Array.from(modes.get(player.id) ?? []) })),
     spectators:viewers.size, viewers:[...viewers.values()],
   }
 }
-function publicHistory(code: string, before: number) {
-  return store.history(code, 'log', before, 80).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
+async function publicHistory(code: string, before: number) {
+  return (await store.history(code, 'log', before, 80)).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
 }
-function recordGameStats(
+async function recordGameStats(
+  tx: GameTx,
   room: Pick<RoomState, 'players' | 'winner' | 'cardGames' | 'blackjack' | 'poker' | 'durak'>,
   game: GameMode,
   onlyPlayerId?: string,
@@ -224,8 +247,7 @@ function recordGameStats(
   extraAchievementsByAccount?: Map<string, AchievementId[]>,
 ) {
   if (!authPool) return
-  void ensureAuthDatabase().then(async ready => {
-    if (!ready) return
+  async function persist(db: AuthDatabase, notify: (callback: () => void) => void) {
     const eventId = randomUUID()
     const winners = new Set(game === 'board' && room.winner ? [room.winner] : [])
     const participantsIds = game === 'board' ? room.players.map(player => player.id)
@@ -239,7 +261,7 @@ function recordGameStats(
         : game === 'roulette' ? completedWon ?? false
         : game === 'cups' ? completedWon ?? room.cardGames?.[player.id]?.cups?.status === 'won'
         : hasWonCardHand(room[game]?.hand?.seats ?? [], player.id, game)
-      await authPool!.query(`WITH inserted AS (
+      await db.query(`WITH inserted AS (
         INSERT INTO kvartal_auth_stat_events(event_id,user_id,game,won) VALUES($1,$2,$3,$4)
         ON CONFLICT(event_id,user_id) DO NOTHING RETURNING user_id,game,won
       ) INSERT INTO kvartal_auth_game_stats(user_id,game,played,wins)
@@ -251,14 +273,23 @@ function recordGameStats(
           : game === 'cups' ? cupsRoundAchievements(won)
           : game === 'poker' || game === 'blackjack' || game === 'durak' ? cardHandAchievements(room, game, player.id)
           : [])
-      const newlyUnlocked = await syncUserAchievements(authPool as unknown as AuthDatabase, player.accountId!, extras)
+      const newlyUnlocked = await syncUserAchievements(db, player.accountId!, extras)
       if (newlyUnlocked.length > 0) {
         profileUpdated = true
-        io.to('account:' + player.accountId!).emit('achievementUnlocked', newlyUnlocked)
+        notify(() => io.to('account:' + player.accountId!).emit('achievementUnlocked', newlyUnlocked))
       }
     }
-    if (profileUpdated) io.emit('communityChanged', 'profiles')
-  }).catch(error => console.warn('Статистика партій не збережена:', error instanceof Error ? error.message : 'помилка бази'))
+    if (profileUpdated) notify(() => io.emit('communityChanged', 'profiles'))
+  }
+  if ('db' in tx) {
+    await persist(tx.db, tx.afterCommit)
+  } else {
+    // Local SQLite can be used with a separate profile database.
+    const profiles = authPool
+    tx.afterCommit(() => {
+      void persist(profiles, callback => callback()).catch(() => console.warn('Статистика партій не збережена.'))
+    })
+  }
 }
 function refreshSeats(state: RoomState) {
   for (const t of [state.poker,state.blackjack,state.durak]) if (t) t.waiting = t.waiting.filter(p=>(state.cardGames?.[p.id]?.balance ?? 0)>=p.buy)
@@ -319,71 +350,83 @@ function updateDirectory(room: PublicRoom) {
   }
   io.to(menuChannel).emit('lobbies', [...lobbies.values()])
 }
-function broadcast(room: RoomState) {
-  const view = publicRoom(room)
+const lastBroadcast = new Map<string, number>()
+async function broadcast(room: RoomState) {
+  const view = await publicRoom(room)
+  if ((room.version ?? 0) < (lastBroadcast.get(room.code) ?? 0)) return
+  lastBroadcast.set(room.code, room.version ?? 0)
   updateDirectory(view)
   for (const socket of roomSockets(room.code)) {
     const you = socket.data.identity?.player ?? null
-    const snapshot: Snapshot = { room: view, you, durak:durakView(room,you), poker: pokerView(room,you), blackjack: blackjackView(room,you), serverTime: Date.now(), cardGame: you ? cardView(room.cardGames?.[you]) : undefined,
+    const snapshot: Snapshot = { commandVersion: room.commandVersions?.[you ?? socket.data.hash] ?? 0, room: view, you, durak:durakView(room,you), poker: pokerView(room,you), blackjack: blackjackView(room,you), serverTime: Date.now(), cardGame: you ? cardView(room.cardGames?.[you]) : undefined,
       balances: you === room.host ? Object.fromEntries(room.players.map(p => [p.id, room.cardGames?.[p.id]?.balance ?? 0])) : undefined }
     socket.emit('room', snapshot)
   }
 }
-function detach(socket: Socket) {
+async function detach(socket: Socket) {
   const previous = socket.data.identity as Identity | undefined
   if (!previous) return
   void socket.leave(previous.code)
   delete socket.data.mode
   delete socket.data.identity
   delete socket.data.hash
-  const room = store.get(previous.code)
-  if (room) broadcast(room)
+  const room = await store.get(previous.code)
+  if (room) await broadcast(room)
   if (socket.connected) showDirectory(socket)
 }
 const hasRouletteViewers = (code: string) =>
   roomSockets(code).some(s => (s.data.mode ?? 'board') === 'roulette')
-function startRouletteIfActive(code: string): RoomState | undefined {
+async function startRouletteIfActive(code: string): Promise<RoomState | undefined> {
   if (!hasRouletteViewers(code)) return undefined
-  return store.transaction(() => {
-    const state = store.get(code)
+  return await write(async tx => {
+    const state = await tx.get(code)
     if (!state || !ensureRouletteRound(state, Date.now())) return undefined
-    store.save(state)
+    await tx.save(state)
     return state
   })
 }
-function bind(socket: Socket, hash: string, identity: Identity, room: RoomState, mode?: GameMode) {
-  if (socket.data.identity?.code !== identity.code) detach(socket)
+async function bind(socket: Socket, hash: string, identity: Identity, room: RoomState, mode?: GameMode) {
+  if (socket.data.identity?.code !== identity.code) await detach(socket)
+  if (!socket.connected) return
   void socket.leave(menuChannel)
   if (mode) socket.data.mode = mode
   socket.data.hash = hash
   socket.data.identity = identity
   void socket.join(identity.code)
   void loadBadges(room.players.flatMap(p=>p.accountId?[p.accountId]:[]))
-  const activeRoom = startRouletteIfActive(identity.code) ?? room
-  broadcast(activeRoom)
+  let activeRoom = await startRouletteIfActive(identity.code) ?? room
+  // A commit may have been broadcast between reading the session and joining its channel.
+  if ((lastBroadcast.get(identity.code) ?? 0) > (activeRoom.version ?? 0)) {
+    activeRoom = requireValue(await store.get(identity.code), 'Кімнату не знайдено.')
+  }
+  await broadcast(activeRoom)
 }
 function requireValue<T>(value: T | undefined | null, error: string): T {
   if (value === undefined || value === null) throw new GameError(error)
   return value
 }
-function mint(room: RoomState, player: string | null, name: string, viewerAccountId: string | null = null) {
-  const token = randomBytes(32).toString('base64url')
+async function mint(tx: GameTx, room: RoomState, player: string | null, name: string, viewerAccountId: string | null = null, recoveryToken?: string) {
+  const token = recoveryToken ?? randomBytes(32).toString('base64url')
   const hash = digest(token)
-  store.save(room)
+  await tx.save(room)
   const accountId = player ? room.players.find(item => item.id === player)?.accountId ?? null : viewerAccountId
-  store.addSession(hash, room.code, player, name, accountId)
+  await tx.addSession(hash, room.code, player, name, accountId)
   return { session: { code: room.code, token, playerId: player } satisfies Session, hash, identity: { code: room.code, player, name }, room }
 }
 const modeSchema = z.enum(Object.keys(modeLabels) as GameMode[])
+const resumeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+const commandSchema = z.object({
+  code: codeSchema, player: z.uuid().nullable(), version: z.number().int().nonnegative(), payload: z.unknown(),
+}).strict()
 const createSchema = profileSchema.extend({
-  listed: z.boolean().optional(), registeredOnly: z.boolean().optional(), password: z.string().trim().min(4).max(72).optional(),
+  recoveryToken: resumeSchema.optional(), listed: z.boolean().optional(), registeredOnly: z.boolean().optional(), password: z.string().trim().min(4).max(72).optional(),
   mode: modeSchema.optional(), rules: rulesSchema.optional(), arcadeRules: arcadeRulesSchema.optional(),
 })
 const joinSchema = z.object({
-  code: codeSchema, profile: profileSchema, mode: modeSchema.optional(), spectator: z.boolean(), fromList: z.boolean().optional(),
+  recoveryToken: resumeSchema.optional(), code: codeSchema, profile: profileSchema, mode: modeSchema.optional(), spectator: z.boolean(), fromList: z.boolean().optional(),
   password: z.string().trim().max(72).optional(), inviteId: z.uuid().optional(),
 }).strict()
-const resumeSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
+
 const chatSchema = z.union([
   z.string().trim().min(1).max(280).regex(/^[^\p{C}]+$/u),
   z.object({sticker:z.enum(stickerIds)}).strict()
@@ -403,7 +446,7 @@ function verifyRoomPassword(password: string, encoded: string) {
   } catch { return false }
 }
 async function nicknameTaken(name:string,accountId:string|null=null,code?:string) {
-  if(store.nameTaken(name,accountId,code)) return true
+  if(await store.nameTaken(name,accountId,code)) return true
   if(!authPool) return false
   if(!await ensureAuthDatabase()) throw new GameError('Не вдалося перевірити нікнейм. Спробуйте ще раз.')
   try {
@@ -452,6 +495,21 @@ io.on('connection', socket => {
   let previous: Promise<void> = Promise.resolve()
   showDirectory(socket)
   const limitKey = accountId ? 'account:'+accountId : 'guest:'+socket.id
+  // One command runs at a time on this socket. Verify the version under the room lock
+  // as well, since another tab may hold the same session.
+  let command: z.infer<typeof commandSchema> | undefined
+  async function lockedRoom(tx: GameTx, member: Identity) {
+    const room = requireValue(await tx.get(member.code), 'Кімнату не знайдено.')
+    const hash = socket.data.hash
+    if (!socket.connected || !hash || !(await tx.session(hash))) throw new GameError('Сесію не знайдено.')
+    const actor = member.player ?? hash
+    const versions = room.commandVersions ??= {}
+    const current = versions[actor] ?? 0
+    if (command && (command.code !== member.code || command.player !== member.player || command.version !== current))
+      throw new GameError('Стан гри змінився. Оновлюємо дані.')
+    versions[actor] = current + 1
+    return room
+  }
   function handle<I, O>(event: string, schema: z.ZodType<I>, fn: (value: I) => O | Promise<O>, cooldown = 0) {
     socket.on(event, (raw: unknown, respond?: (result: Result<O>) => void) => {
       if (typeof respond !== 'function') return
@@ -459,13 +517,20 @@ io.on('connection', socket => {
         respond({ ok: false, error: 'Забагато запитів. Спробуйте за мить.' })
         return
       }
-      const parsed = schema.safeParse(raw)
+      const mutatesRoom = roomCommands.has(event)
+      const envelope = mutatesRoom ? commandSchema.safeParse(raw) : undefined
+      if (mutatesRoom && requirePlayerAccount && !envelope?.success) {
+        respond({ok:false, error:'Оновіть сторінку, щоб продовжити гру.'})
+        return
+      }
+      const parsed = schema.safeParse(envelope?.success ? envelope.data.payload : raw)
       if (!parsed.success) { respond({ ok: false, error: 'Перевірте введені дані та спробуйте ще раз.' }); return }
       queued++
       previous = previous.then(async () => {
         if (!socket.connected) return
         await refreshAccount()
         if (!socket.connected) return
+        command = envelope?.success ? envelope.data : undefined
         const data = await fn(parsed.data)
         respond({ ok: true, data })
       }).catch(error => {
@@ -474,9 +539,9 @@ io.on('connection', socket => {
       }).finally(() => { queued-- })
     })
   }
-  function identity() {
-    const member=requireValue(store.session(socket.data.hash ?? ''), 'Увійдіть до кімнати.')
-    const room=store.get(member.code)
+  async function identity() {
+    const member=requireValue(await store.session(socket.data.hash ?? ''), 'Увійдіть до кімнати.')
+    const room = member.player ? undefined : await store.get(member.code)
     const account=socket.data.authUser as {id?:string;role?:string}|undefined
     if(member.player && !isPlayableAccount(account,requirePlayerAccount,member.accountId))
       throw new GameError('Увійдіть у свій зареєстрований акаунт, щоб грати.')
@@ -485,15 +550,21 @@ io.on('connection', socket => {
     return member
   }
   handle('solo', z.object({
-    key: z.uuid(),
+    key: z.uuid(), version: z.number().int().nonnegative().optional(),
     action: z.union([cardActionSchema, cupsSchema, z.object({ type: z.enum(['load', 'refill']) }).strict()]),
-  }).strict(), ({ key, action }) => {
+  }).strict(), async ({ key, action, version }) => {
     const account = socket.data.authUser as { id: string; username: string | null; role: string } | undefined
     if (!isPlayableAccount(account, requirePlayerAccount) || (requirePlayerAccount && !account?.username))
       throw new GameError('Увійдіть і виберіть нікнейм, щоб грати.')
     const owner = account?.id ?? 'dev:' + key
-    const { state, game, completed, won, localUnlocked } = store.transaction(() => {
-      const saved = store.solo(owner)
+    const { state, game, localUnlocked, commandVersion } = await write(async tx => {
+      const saved = await tx.solo(owner)
+      let commandVersion = saved.version ?? 0
+      if (action.type !== 'load') {
+        if ((requirePlayerAccount || version !== undefined) && version !== commandVersion)
+          throw new GameError('Стан гри змінився. Оновлюємо дані.')
+        commandVersion++
+      }
       const { game, cupsGame } = saved
       const player = playerFor('solo', { name: account?.username ?? 'Гравець', color: 0 })
       player.accountId = account?.id
@@ -537,34 +608,28 @@ io.on('connection', socket => {
         }
       }
       if (action.type !== 'load') {
-        store.saveSolo(owner, { game, cupsGame: state.cupsGame, achievements: [...localSet] })
+        await tx.saveSolo(owner, { version: commandVersion, game, cupsGame: state.cupsGame, achievements: [...localSet] })
       }
-      return { state, game, completed, won, localUnlocked }
+      if (completed) await recordGameStats(tx, state, completed, 'solo', won)
+      return { state, game, localUnlocked, commandVersion }
     })
-    if (completed) {
-      const extras = new Map<string, AchievementId[]>()
-      if (account?.id) {
-        extras.set(account.id, completed === 'miner' ? minerRoundAchievements(game.miner) : cupsRoundAchievements(won))
-      }
-      recordGameStats(state, completed, 'solo', won, extras)
-    }
     return {
-      game: cardView(game),
+      commandVersion, game: cardView(game),
       cupsGame: state.cupsGame,
       ...(localUnlocked.length ? { unlockedAchievements: localUnlocked } : {}),
     }
   })
-  handle('create', createSchema, async ({ listed, registeredOnly, password, mode, rules, arcadeRules, ...profile }) => {
+  handle('create', createSchema, async ({ recoveryToken, listed, registeredOnly, password, mode, rules, arcadeRules, ...profile }) => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     if (!isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб створити кімнату й грати.')
     if (requirePlayerAccount && !account?.username) throw new GameError('Спершу збережіть у профілі унікальний нікнейм.')
     if(account?.role==='user' && account.username) profile.name=account.username
     if(!account?.username && await nicknameTaken(profile.name,account?.id ?? null)) throw new GameError('Цей нікнейм уже використовує інший гравець. Виберіть інший.')
-    const member = store.transaction(() => {
+    const member = await write(async tx => {
       let code: string
       do {
         code = Array.from({ length: 5 }, () => alphabet[randomInt(alphabet.length)]).join('')
-      } while (store.get(code))
+      } while (await tx.get(code))
       const player = playerFor(randomUUID(), profile)
       if (account) player.accountId=account.id
       const room = createRoom(code, player, Date.now())
@@ -573,44 +638,44 @@ io.on('connection', socket => {
       room.listed = listed === true
       room.registeredOnly = registeredOnly === true
       if (password) room.passwordHash=hashRoomPassword(password)
-      return mint(room, player.id, player.name)
+      return mint(tx, room, player.id, player.name, null, recoveryToken)
     })
-    bind(socket, member.hash, member.identity, member.room, mode)
+    await bind(socket, member.hash, member.identity, member.room, mode)
     return member.session
   }, 500)
-  handle('usedColors', codeSchema, code => {
-    const room = store.get(code)
+  handle('usedColors', codeSchema, async code => {
+    const room = await store.get(code)
     if (!room || room.passwordHash || (room.registeredOnly && !isPlayableAccount(socket.data.authUser))) return []
     return room.players.map(player => player.color)
   }, 150)
-  handle('listing', z.boolean(), listed => {
-    const member = identity()
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+  handle('listing', z.boolean(), async listed => {
+    const member = await identity()
+    const room = await write(async tx => {
+      const state = await lockedRoom(tx, member)
       if (state.host !== member.player) throw new GameError('Видимість лобі змінює організатор.')
       if (state.status === 'finished') throw new GameError('Партію завершено.')
       state.listed = listed
-      store.save(state)
+      await tx.save(state)
       return state
     })
-    broadcast(room)
+    await broadcast(room)
   })
-  handle('arcadeRules', arcadeRulesSchema, rules => {
-    const member=identity()
-    const room=store.transaction(()=>{
-      const state=requireValue(store.get(member.code),'Кімнату не знайдено.')
+  handle('arcadeRules', arcadeRulesSchema, async rules => {
+    const member=await identity()
+    const room=await write(async tx => {
+      const state = await lockedRoom(tx, member)
       if(state.host!==member.player) throw new GameError('Додаткові правила змінює організатор.')
       if(state.status!=='lobby' || [state.durak?.hand?.deadline,state.poker?.hand?.deadline,state.blackjack?.hand?.deadline].some(Boolean))
         throw new GameError('Додаткові правила можна змінювати лише до початку роздач.')
       if (rules.durakDeck===24 && (state.durak?.waiting.length ?? 0)>4)
         throw new GameError('За столом понад чотири гравці. Оберіть колоду на 36 або 52 карти.')
       state.arcadeRules={...defaultArcadeRules,...rules}
-      store.save(state)
+      await tx.save(state)
       return state
     })
-    broadcast(room)
+    await broadcast(room)
   })
-  handle('join', joinSchema, async ({ code, profile, mode, spectator, fromList, password, inviteId }) => {
+  handle('join', joinSchema, async ({ recoveryToken, code, profile, mode, spectator, fromList, password, inviteId }) => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     if(!spectator && !isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб приєднатися й грати.')
     if(account?.role==='user' && !account.username && !spectator) throw new GameError('Спершу збережіть у профілі унікальний нікнейм.')
@@ -618,20 +683,23 @@ io.on('connection', socket => {
     if(!spectator && !account?.username && await nicknameTaken(profile.name,null,code)) throw new GameError('Цей нікнейм уже використовує інший гравець. Виберіть інший.')
     const inviteDb = authPool as unknown as AuthDatabase | null
     const inviteUser = account?.role === 'user' ? account.id : null
-    const stamp = inviteId && inviteDb && inviteUser ? await claimRoomInvite(inviteDb, inviteUser, inviteId, code) : null
-    if (inviteId && !stamp) throw new GameError('Запрошення більше недоступне.')
-    let member: ReturnType<typeof mint>
+    const reservation = !usePostgres && inviteId && inviteDb && inviteUser
+      ? await claimRoomInvite(inviteDb, inviteUser, inviteId, code) : null
+    let member: Awaited<ReturnType<typeof mint>>
     try {
       if (!socket.connected) throw new GameError('З’єднання перервано.')
-      member = store.transaction(() => {
-        const room = requireValue(store.get(code), 'Кімнату не знайдено. Перевірте код.')
-        if (room.passwordHash && !stamp && !verifyRoomPassword(password ?? '',room.passwordHash)) throw new GameError('Пароль кімнати неправильний.')
+      member = await write(async tx => {
+        const room = requireValue(await tx.get(code), 'Кімнату не знайдено. Перевірте код.')
+        const invited = 'db' in tx && inviteId && inviteUser
+          ? await claimRoomInvite(tx.db,inviteUser,inviteId,code) : reservation
+        if (inviteId && !invited) throw new GameError('Запрошення більше недоступне.')
+        if (room.passwordHash && !invited && !verifyRoomPassword(password ?? '',room.passwordHash)) throw new GameError('Пароль кімнати неправильний.')
         if (room.registeredOnly && !isPlayableAccount(account)) throw new GameError('До цієї кімнати можуть приєднатися лише зареєстровані гравці з нікнеймом.')
         if (fromList && (!room.listed || room.status === 'finished' || !onlinePlayers(code).size))
           throw new GameError('Лобі вже недоступне. Виберіть інше зі списку.')
         if (spectator) {
           if (roomSockets(code).filter(item => !item.data.identity?.player).length >= maxSpectators) throw new GameError('Досягнуто ліміту глядачів.')
-          return mint(room, null, profile.name, room.registeredOnly ? account?.id : null)
+          return mint(tx, room, null, profile.name, room.registeredOnly ? account?.id : null, recoveryToken)
         }
         if (room.status !== 'lobby') throw new GameError('Партія вже почалася. Підключіться як глядач.')
         if (room.players.length >= 6) throw new GameError('Усі місця зайняті. Підключіться як глядач.')
@@ -646,77 +714,82 @@ io.on('connection', socket => {
         room.players.push(player)
         if (room.players.length === 1) room.host = player.id
         log(room, `${player.name} приєднується до кімнати.`, 'room', Date.now())
-        return mint(room, player.id, player.name)
+        return mint(tx, room, player.id, player.name, null, recoveryToken)
       })
     } catch (error) {
-      if (stamp && inviteId && inviteDb && inviteUser) await releaseRoomInvite(inviteDb, inviteUser, inviteId, code, stamp)
+      if (!usePostgres && reservation && inviteId && inviteDb && inviteUser) await releaseRoomInvite(inviteDb, inviteUser, inviteId, code, reservation)
       throw error
     }
-    bind(socket, member.hash, member.identity, member.room, mode)
+    await bind(socket, member.hash, member.identity, member.room, mode)
     return member.session
   }, 500)
-  handle('resume', resumeSchema, token => {
+  handle('resume', resumeSchema, async token => {
     const hash = digest(token)
-    const member = requireValue(store.session(hash), 'Сесію не знайдено.')
-    const savedRoom=store.get(member.code)
+    const member = requireValue(await store.session(hash), 'Сесію не знайдено.')
+    const savedRoom=await store.get(member.code)
     const account=socket.data.authUser as {id?:string;role?:string}|undefined
     if(member.player && !isPlayableAccount(account,requirePlayerAccount,member.accountId))
       throw new GameError('Увійдіть у свій зареєстрований акаунт, щоб повернутися до гри.')
     if(savedRoom?.registeredOnly && !isPlayableAccount(account,true,member.accountId))
       throw new GameError('Ця кімната доступна лише після входу в зареєстрований акаунт.')
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+    const room = await write(async tx => {
+      const state = requireValue(await tx.get(member.code), 'Кімнату не знайдено.')
+      requireValue(await tx.session(hash), 'Сесію не знайдено.')
       const now = Date.now()
+      let adjusted = false
       if (member.player && !onlinePlayers(member.code).size) {
         for (const table of [state.poker,state.blackjack,state.durak]) {
-          if (table?.hand?.deadline && table.hand.deadline<=now) {
-            table.hand.deadline = now+60000
-            store.save(state)
+          if (table?.hand?.deadline && table.hand.deadline<=now && !('pendingCheat' in table.hand && table.hand.pendingCheat)) {
+            table.hand.deadline = now + 60000
+            adjusted = true
           }
         }
       }
       if (member.player && onlinePlayers(member.code).size === 0 && state.deadline !== null && state.deadline <= now) {
         state.deadline = now + 1000 * (state.phase === 'auction' ? state.rules.auctionSeconds : state.rules.turnSeconds)
-        store.save(state)
+        adjusted = true
       }
+      if (adjusted) await tx.save(state)
       return state
     })
-    bind(socket, hash, member, room)
+    await bind(socket, hash, member, room)
     return { code: member.code, token, playerId: member.player } satisfies Session
   })
-  handle('mode', modeSchema, mode => {
-    const member = identity()
-    if (socket.data.mode === mode && (mode !== 'roulette' || store.get(member.code)?.rouletteGame?.pending)) return
+  handle('mode', modeSchema, async mode => {
+    const member = await identity()
+    if (socket.data.mode === mode && (mode !== 'roulette' || (await store.get(member.code))?.rouletteGame?.pending)) return
     socket.data.mode = mode
-    const room = (mode === 'roulette' ? startRouletteIfActive(member.code) : undefined) ?? store.get(member.code)
-    if (room) broadcast(room)
+    const room = (mode === 'roulette' ? await startRouletteIfActive(member.code) : undefined) ?? await store.get(member.code)
+    if (room) await broadcast(room)
   })
-  handle('detach', z.null(), () => { detach(socket) })
-  handle('leave', z.null(), () => {
-    const member = identity()
+  handle('detach', z.null(), () => detach(socket))
+  handle('leave', z.null(), async () => {
+    const member = await identity()
     const hash = socket.data.hash as string
-    store.transaction(() => {
-      const room = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+    await write(async tx => {
+      const room = await lockedRoom(tx, member)
       if (member.player) {
         const now = Date.now()
         if (room.rouletteGame?.pending?.bets.some(bet => bet.player === member.player))
           throw new GameError('Дочекайтеся результату рулетки перед виходом.')
+        const wasFinished = room.status === 'finished'
         withdrawPlayer(room, member.player, onlinePlayers(room.code), now)
         resolveDepartures(room, now)
-        store.save(room)
+        await tx.save(room)
+        if (!wasFinished && room.status === 'finished') await recordGameStats(tx,room,'board')
       }
-      store.removeSession(hash)
+      await tx.removeSession(hash)
     })
     for (const connection of roomSockets(member.code)) if (connection.data.hash === hash) {
       if (connection !== socket) connection.emit('left', member.code)
-      detach(connection)
+      await detach(connection)
     }
   })
   handle('action', actionSchema, async action => {
-    const member = identity()
+    const member = await identity()
     const player = requireValue(member.player, 'Глядачі можуть лише спостерігати й спілкуватися.')
     if(action.type==='profile') {
-      const current=store.get(member.code)?.players.find(item=>item.id===player)
+      const current=(await store.get(member.code))?.players.find(item=>item.id===player)
       if(current?.accountId) {
         const auth=socket.data.authUser as {id:string;username:string|null}|undefined
         if(!auth || auth.id!==current.accountId || !auth.username || action.profile.name!==auth.username)
@@ -724,108 +797,106 @@ io.on('connection', socket => {
       } else if(current?.name.toLocaleLowerCase('uk-UA')!==action.profile.name.toLocaleLowerCase('uk-UA') && await nicknameTaken(action.profile.name,null,member.code))
         throw new GameError('Цей нікнейм уже використовує інший гравець.')
     }
-    let completed=false
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+    const room = await write(async tx => {
+      const state = await lockedRoom(tx, member)
       const wasFinished=state.status==='finished'
       applyAction(state, player, action, Date.now(), onlinePlayers(member.code))
-      completed=!wasFinished && state.status==='finished'
+      const completed=!wasFinished && state.status==='finished'
       if (action.type === 'removeOffline') {
         if (state.rouletteGame?.pending?.bets.some(bet => bet.player === action.id))
           throw new GameError('Дочекайтеся результату рулетки.')
         removePokerPlayer(state,action.id)
         removePokerPlayer(state,action.id,'blackjack')
         removePokerPlayer(state,action.id,'durak')
-        store.removePlayerSession(state.code, action.id)
+        await tx.removePlayerSession(state.code, action.id)
         if (state.cardGames) delete state.cardGames[action.id]
       }
-      store.save(state)
+      await tx.save(state)
+      if (completed) await recordGameStats(tx,state,'board')
       return state
     })
-    if(completed) recordGameStats(room,'board')
-    broadcast(room)
+    await broadcast(room)
   })
-  function tableMove<T>(game:'durak'|'poker'|'blackjack',action:T, play:(state:RoomState,player:string,action:T,online:Set<string>,now:number)=>void) {
-    const member = identity()
+  async function tableMove<T>(game:'durak'|'poker'|'blackjack',action:T, play:(state:RoomState,player:string,action:T,online:Set<string>,now:number)=>void) {
+    const member = await identity()
     const player = requireValue(member.player, 'Глядачі не беруть участі у роздачі.')
-    let completed=false
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+    const room = await write(async tx => {
+      const state = await lockedRoom(tx, member)
       const now = Date.now()
-      const beforeDeadline=state[game]?.hand?.deadline
+      const previousHand = state[game]?.hand
+      const beforeDeadline = previousHand?.deadline
       play(state,player,action,onlinePlayers(state.code),now)
       resolveDepartures(state, now)
       refreshSeats(state)
-      completed=handFinished(beforeDeadline,state[game]?.hand)
-      store.save(state)
+      const hand = state[game]?.hand
+      const completed = handFinished(beforeDeadline,hand) || (hand !== previousHand && hand?.deadline === null && hand.turn === -1)
+      await tx.save(state)
+      if (completed) await recordGameStats(tx,state,game)
       return state
     })
-    if(completed) recordGameStats(room,game)
-    broadcast(room)
+    await broadcast(room)
   }
   handle('durak', durakSchema, action => tableMove('durak',action,durakAction))
   handle('blackjack', blackjackSchema, action => tableMove('blackjack',action,blackjackAction))
   handle('poker', pokerSchema, action => tableMove('poker',action,pokerAction))
-  handle('roulette', rouletteSchema, action => {
-    const member = identity()
+  handle('roulette', rouletteSchema, async action => {
+    const member = await identity()
     const player = requireValue(member.player, 'Глядачі не беруть участі у грі.')
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+    const room = await write(async tx => {
+      const state = await lockedRoom(tx, member)
       confirmRouletteBet(state, player, action)
       refreshSeats(state)
-      store.save(state)
+      await tx.save(state)
       return state
     })
-    broadcast(room)
+    await broadcast(room)
   })
-  handle('cups', cupsSchema, action => {
-    const member = identity()
+  handle('cups', cupsSchema, async action => {
+    const member = await identity()
     const player = requireValue(member.player, 'Глядачі не беруть участі у грі.')
-    let outcome: ReturnType<typeof applyCupsAction>
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
-      outcome = applyCupsAction(state, player, action)
+    const room = await write(async tx => {
+      const state = await lockedRoom(tx, member)
+      const outcome = applyCupsAction(state, player, action)
       refreshSeats(state)
-      store.save(state)
+      await tx.save(state)
+      if (outcome.type === 'pick') await recordGameStats(tx,state,'cups',player,outcome.won)
       return state
     })
-    if (outcome!.type === 'pick') recordGameStats(room, 'cups', player, outcome!.won)
-    broadcast(room)
+    await broadcast(room)
   })
-  handle('cardAction', cardActionSchema, action => {
-    const member = identity()
+  handle('cardAction', cardActionSchema, async action => {
+    const member = await identity()
     const player = requireValue(member.player, 'Глядачі не можуть грати в карти.')
-    let completed=false
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+    const room = await write(async tx => {
+      const state = await lockedRoom(tx, member)
       const before=state.cardGames?.[player]?.miner?.status
       applyCardAction(state, player, action)
       const after=state.cardGames?.[player]?.miner?.status
-      completed=before==='playing' && (after==='won' || after==='lost')
+      const completed=before==='playing' && (after==='won' || after==='lost')
       refreshSeats(state)
-      store.save(state)
+      await tx.save(state)
+      if (completed) await recordGameStats(tx,state,'miner',player)
       return state
     })
-    if(completed) recordGameStats(room,'miner',player)
-    broadcast(room)
+    await broadcast(room)
   })
-  handle('chat', chatSchema, message => {
-    const member = identity()
-    const room = store.transaction(() => {
-      const state = requireValue(store.get(member.code), 'Кімнату не знайдено.')
+  handle('chat', chatSchema, async message => {
+    const member = await identity()
+    const room = await write(async tx => {
+      const state = await lockedRoom(tx, member)
       const player = state.players.find(item => item.id === member.player)
       const content = typeof message==='string' ? {text:message} : {sticker:message.sticker,text:stickerCaption(message.sticker)}
       state.chat.push({ id: ++state.sequence, at: Date.now(), name: player?.name ?? member.name, color: player?.color ?? null, ...content })
-      store.save(state)
+      await tx.save(state)
       return state
     })
-    broadcast(room)
+    await broadcast(room)
   }, 350)
-  handle('history', historySchema, ({ channel, before }) => {
-    const member = identity()
+  handle('history', historySchema, async ({ channel, before }) => {
+    const member = await identity()
     return channel === 'log' ? publicHistory(member.code, before) : store.history(member.code, channel, before, 80)
   }, 180)
-  socket.on('disconnect', () => detach(socket))
+  socket.on('disconnect', () => { void detach(socket).catch(() => console.warn('Не вдалося оновити присутність.')) })
 })
 
 function loopbackBusy(candidate: number, host: string) {
@@ -899,7 +970,7 @@ function announce(reused: boolean) {
   const address = `http://localhost:${port}`
   console.log(reused ? `\nКВАРТАЛ уже працює  ·  ${address}` : `\nКВАРТАЛ  ·  ${address}`)
   for (const local of localAddresses(port)) console.log(`Локальна мережа  ·  ${local}`)
-  if (!reused) console.log('Збереження  ·  ' + dbPath)
+  if (!reused) console.log('Збереження  ·  ' + (usePostgres ? 'PostgreSQL' : dbPath))
   console.log('')
   if (process.platform === 'win32' && process.argv.includes('--open')) {
     const open = spawn('rundll32.exe', ['url.dll,FileProtocolHandler', address], {
@@ -960,24 +1031,28 @@ async function start() {
 }
 
 if (await start()) {
-  const timer = setInterval(() => {
+  async function processTimers() {
     const now = Date.now()
-    for (const code of store.due(now)) {
+    for (const code of store.due(now, code => onlinePlayers(code).size > 0)) {
       const hasSockets = roomSockets(code).length > 0
       const online = onlinePlayers(code).size > 0
       const rouletteActive = hasRouletteViewers(code)
-      let spin: ReturnType<typeof settleRoulette>
       try {
-        let completedGames: GameMode[] = []
-        const updated = store.transaction(() => {
-          const state = store.get(code)
+        const updated = await write(async tx => {
+          const state = await tx.get(code)
           if (!state) return undefined
           const hadPending = Boolean(state.rouletteGame?.pending)
-          spin = settleRoulette(state, now, undefined, rouletteActive)
+          const spin = settleRoulette(state, now, undefined, rouletteActive)
+          for (const pay of spin?.results ?? []) {
+            const seat = state.players.find(item => item.id === pay.player)
+            const extras = new Map<string, AchievementId[]>()
+            if (seat?.accountId) extras.set(seat.accountId, roulettePaymentAchievements(pay))
+            await recordGameStats(tx,state, 'roulette', pay.player, pay.payout > pay.stake, extras)
+          }
           const clearedIdleRoulette = hadPending && !state.rouletteGame?.pending && !spin
           if (!online) {
             if (!spin && !clearedIdleRoulette) return undefined
-            store.save(state)
+            await tx.save(state)
             return state
           }
           const before = { poker: state.poker?.hand?.deadline, blackjack: state.blackjack?.hand?.deadline, durak: state.durak?.hand?.deadline }
@@ -988,35 +1063,35 @@ if (await start()) {
           const boardChanged = tick(state, now)
           if (!boardChanged && !changed && !spin && !clearedIdleRoulette) return undefined
           if (changed) resolveDepartures(state, now)
-          completedGames = []
+          const completedGames: GameMode[] = []
           if (handFinished(before.poker, state.poker?.hand)) completedGames.push('poker')
           if (handFinished(before.blackjack, state.blackjack?.hand)) completedGames.push('blackjack')
           if (handFinished(before.durak, state.durak?.hand)) completedGames.push('durak')
           if (!wasFinished && state.status === 'finished') completedGames.push('board')
-          store.save(state)
+          for (const game of completedGames) await recordGameStats(tx,state,game)
+          await tx.save(state)
           return state
         })
         if (updated) {
-          for (const pay of spin?.results ?? []) {
-            const seat = updated.players.find(item => item.id === pay.player)
-            const extras = new Map<string, AchievementId[]>()
-            if (seat?.accountId) extras.set(seat.accountId, roulettePaymentAchievements(pay))
-            recordGameStats(updated, 'roulette', pay.player, pay.payout > pay.stake, extras)
-          }
-          for (const game of completedGames) recordGameStats(updated, game)
-          if (hasSockets) broadcast(updated)
+          if (hasSockets) await broadcast(updated)
         }
       } catch (error) {
         console.error('Таймер кімнати', code, error)
       }
     }
+  }
+  let ticking = false
+  const timer = setInterval(() => {
+    if (ticking) return
+    ticking = true
+    void processTimers().catch(() => console.warn('Таймери тимчасово недоступні.')).finally(() => { ticking = false })
   }, 300)
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       clearInterval(timer)
-      void io.close(() => { store.close(); process.exit(0) })
+      void io.close(async () => { await store.close(); process.exit(0) })
     })
   }
 } else {
-  store.close()
+  await store.close()
 }

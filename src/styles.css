@@ -186,6 +186,11 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
 .inline-error { display: flex; align-items: flex-start; gap: 7px; background: #3a232b; color: #ffc5c4; padding: 8px 9px; border: 1px solid #71424c;
   border-radius: 7px; font-size: 12px; font-weight: 670; margin-bottom: 10px; overflow-wrap: anywhere; }
 .inline-error svg { margin-top: 1px; }
+.workspace .connection-warning.recovered {
+  background: var(--surface); color: var(--ink); border-color: var(--mint);
+  box-shadow: 0 4px 16px #070b2326;
+}
+.workspace .connection-warning.recovered svg { color: var(--mint); }
 .workspace .connection-warning {
   position: fixed; z-index: 50; top: 72px; left: 50%; transform: translateX(-50%);
   margin: 0; width: max-content; max-width: min(480px, 92vw); pointer-events: none;
