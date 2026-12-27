@@ -11,10 +11,12 @@ import { Pool } from 'pg'
 import { Server } from 'socket.io'
 import type { Socket } from 'socket.io'
 import { z } from 'zod'
-import { actionSchema, arcadeRulesSchema, codeSchema, profileSchema, rulesSchema } from '../shared/validation.ts'
+import { actionSchema, arcadeRulesSchema, botSpecSchema, codeSchema, profileSchema, rulesSchema } from '../shared/validation.ts'
 import { defaultArcadeRules, type LobbyInfo, type PublicRoom, type Result, type RoomState, type Session, type Snapshot } from '../shared/protocol.ts'
+import { isBot } from '../shared/bots.ts'
 import { displayMoneyInText } from '../shared/money.ts'
-import { applyAction, createRoom, GameError, log, playerFor, tick, withdrawPlayer } from './game.ts'
+import { addBotToRoom, applyAction, createRoom, GameError, log, playerFor, tick, withdrawPlayer } from './game.ts'
+import { createBotMemory, findNextBotAction, stepBot, type BotRoomMemory } from './bots.ts'
 import { applyCardAction, cardActionSchema, cardView } from './cardGames.ts'
 import { confirmRouletteBet, ensureRouletteRound, settleRoulette, rouletteSchema } from './roulette.ts'
 import { applyCupsAction, cupsSchema } from './cups.ts'
@@ -48,8 +50,8 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
-  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/roomSettings.ts', '../shared/validation.ts']) {
+for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'bots.ts', '../shared/bots.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
+  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/roomSettings.ts', '../shared/trade.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
 function currentBuild() {
@@ -187,6 +189,44 @@ const roomSockets = (code: string) => {
 }
 const onlinePlayers = (code: string) => new Set<string>(roomSockets(code).flatMap(socket =>
   socket.data.identity?.player ? [socket.data.identity.player] : []))
+const onlineForRoom = (room: RoomState) => new Set<string>([
+  ...onlinePlayers(room.code),
+  ...room.players.filter(isBot).map(player => player.id),
+])
+const botMemory = new Map<string, BotRoomMemory>()
+const botSchedule = new Map<string, number>()
+function getBotMemory(code: string) {
+  let memory = botMemory.get(code)
+  if (!memory) {
+    memory = createBotMemory()
+    botMemory.set(code, memory)
+  }
+  return memory
+}
+function botDelayMs(phase: RoomState['phase']) {
+  const override = Number(process.env.KVARTAL_BOT_DELAY_MS)
+  if (Number.isFinite(override) && override >= 0) return override
+  return phase === 'auction' || phase === 'draw' || phase === 'roulette' ? 550 : 750
+}
+function scheduleBots(room: RoomState, now = Date.now()) {
+  if (room.status === 'finished') {
+    botSchedule.delete(room.code)
+    botMemory.delete(room.code)
+    return
+  }
+  if (room.status !== 'playing' || !room.players.some(isBot) || !onlinePlayers(room.code).size) {
+    botSchedule.delete(room.code)
+    return
+  }
+  const memory = getBotMemory(room.code)
+  if (findNextBotAction(room, now, memory)) {
+    const target = now + botDelayMs(room.phase)
+    const existing = botSchedule.get(room.code)
+    if (existing === undefined || existing > target) botSchedule.set(room.code, target)
+  } else {
+    botSchedule.delete(room.code)
+  }
+}
 const badges = new Map<string,Badge>()
 const presence = new Map<string,number>()
 async function loadBadges(ids:string[]) {
@@ -231,7 +271,13 @@ async function publicRoom(room: RoomState): Promise<PublicRoom> {
     card: state.card && { ...state.card, detail: displayMoneyInText(state.card.detail) },
     deckCounts: [_decks[0].length, _decks[1].length],
     logs, chat,
-    players: players.map(({ passes, accountId:_accountId, ...player }) => ({ ...player, badge:_accountId?badges.get(_accountId):undefined, passes: passes.length, online:modes.has(player.id), modes:Array.from(modes.get(player.id) ?? []) })),
+    players: players.map(({ passes, accountId:_accountId, ...player }) => ({
+      ...player,
+      badge:_accountId?badges.get(_accountId):undefined,
+      passes: passes.length,
+      online: isBot(player) ? true : modes.has(player.id),
+      modes: isBot(player) ? ['board' as GameMode] : Array.from(modes.get(player.id) ?? []),
+    })),
     spectators:viewers.size, viewers:[...viewers.values()],
   }
 }
@@ -330,15 +376,15 @@ function showDirectory(socket: Socket) {
 function updateDirectory(room: PublicRoom) {
   const host = room.players.find(p => p.id === room.host)
   const members = room.players.filter(p => !p.withdrawn)
-  const online = members.filter(p => p.online)
-  if (!room.listed || !host || room.status === 'finished' || !online.length) {
+  const onlineHumans = members.filter(p => !isBot(p) && p.online)
+  if (!room.listed || !host || room.status === 'finished' || !onlineHumans.length) {
     if (!lobbies.delete(room.code)) return
   } else {
-    const modes = [...new Set([...host.modes, ...online.flatMap(p => p.modes)])]
+    const modes = [...new Set([...host.modes, ...onlineHumans.flatMap(p => p.modes)])]
     if (modes.length === 0) modes.push('board')
     const players = [...members].sort((a, b) => Number(b.id === room.host) - Number(a.id === room.host)).map(p => ({
       name: p.name, color: p.color, token: p.token, online: p.online, host: p.id === room.host,
-      ready: p.ready, modes: p.modes, ...(p.badge ? { badge: p.badge } : {}),
+      ready: p.ready, modes: p.modes, ...(p.badge ? { badge: p.badge } : {}), ...(p.bot ? { bot: p.bot } : {}),
     }))
     const entry: LobbyInfo = {
       code: room.code, host: host.name, badge:host.badge, modes, seats: members.length, playing: room.status === 'playing',
@@ -355,6 +401,7 @@ async function broadcast(room: RoomState) {
   const view = await publicRoom(room)
   if ((room.version ?? 0) < (lastBroadcast.get(room.code) ?? 0)) return
   lastBroadcast.set(room.code, room.version ?? 0)
+  scheduleBots(room)
   updateDirectory(view)
   for (const socket of roomSockets(room.code)) {
     if (!room.rules.miniGames) socket.data.mode = 'board'
@@ -433,6 +480,7 @@ const commandSchema = z.object({
 const createSchema = profileSchema.extend({
   recoveryToken: resumeSchema.optional(), listed: z.boolean().optional(), registeredOnly: z.boolean().optional(), password: z.string().trim().min(4).max(72).optional(),
   mode: modeSchema.optional(), rules: rulesSchema.optional(), arcadeRules: arcadeRulesSchema.optional(),
+  bots: z.array(botSpecSchema).max(5).optional(), autoStart: z.boolean().optional(),
 })
 const joinSchema = z.object({
   recoveryToken: resumeSchema.optional(), code: codeSchema, profile: profileSchema, mode: modeSchema.optional(), spectator: z.boolean(), fromList: z.boolean().optional(),
@@ -635,7 +683,7 @@ io.on('connection', socket => {
       ...(localUnlocked.length ? { unlockedAchievements: localUnlocked } : {}),
     }
   })
-  handle('create', createSchema, async ({ recoveryToken, listed, registeredOnly, password, mode, rules, arcadeRules, ...profile }) => {
+  handle('create', createSchema, async ({ recoveryToken, listed, registeredOnly, password, mode, rules, arcadeRules, bots, autoStart, ...profile }) => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     if (!isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб створити кімнату й грати.')
     if (requirePlayerAccount && !account?.username) throw new GameError('Спершу збережіть у профілі унікальний нікнейм.')
@@ -650,12 +698,20 @@ io.on('connection', socket => {
       } while (await tx.get(code))
       const player = playerFor(randomUUID(), profile)
       if (account) player.accountId=account.id
-      const room = createRoom(code, player, Date.now())
+      const now = Date.now()
+      const room = createRoom(code, player, now)
       if (rules) room.rules = rules
       if (arcadeRules) room.arcadeRules = arcadeRules
       room.listed = listed === true
       room.registeredOnly = registeredOnly === true
       if (password) room.passwordHash=hashRoomPassword(password)
+      if (bots?.length) {
+        for (const spec of bots) addBotToRoom(room, spec.difficulty, spec.profile, now)
+        if (autoStart && room.players.length >= 2) {
+          player.ready = true
+          applyAction(room, player.id, { type: 'start' }, now, new Set([...onlineForRoom(room), player.id]))
+        }
+      }
       return mint(tx, room, player.id, player.name, null, recoveryToken)
     })
     await bind(socket, member.hash, member.identity, member.room, mode)
@@ -795,7 +851,7 @@ io.on('connection', socket => {
         if (room.rouletteGame?.pending?.bets.some(bet => bet.player === member.player))
           throw new GameError('Дочекайтеся результату рулетки перед виходом.')
         const wasFinished = room.status === 'finished'
-        withdrawPlayer(room, member.player, onlinePlayers(room.code), now)
+        withdrawPlayer(room, member.player, onlineForRoom(room), now)
         resolveDepartures(room, now)
         await tx.save(room)
         if (!wasFinished && room.status === 'finished') await recordGameStats(tx,room,'board')
@@ -827,12 +883,12 @@ io.on('connection', socket => {
         const hasViewers = roomSockets(state.code).some(s => !s.data.identity?.player)
         if (!action.rules.allowSpectators && hasViewers)
           throw new GameError('Спочатку дочекайтеся виходу глядачів.')
-        if (action.access?.registeredOnly && !state.registeredOnly && (hasViewers || state.players.some(p => !p.accountId)))
+        if (action.access?.registeredOnly && !state.registeredOnly && (hasViewers || state.players.some(p => !isBot(p) && !p.accountId)))
           throw new GameError('Для обмеження доступу потрібні акаунти всіх гравців і вихід глядачів.')
       }
       if ((action.type === 'ready' || action.type === 'rules') && command && state.settingsRevision && action.revision === undefined)
         throw new GameError('Правила змінилися. Оновіть сторінку та перевірте налаштування.')
-      applyAction(state, player, action, Date.now(), onlinePlayers(member.code))
+      applyAction(state, player, action, Date.now(), onlineForRoom(state))
       if (action.type === 'rules' && action.access?.password !== undefined) {
         if (action.access.password === null) delete state.passwordHash
         else state.passwordHash = hashRoomPassword(action.access.password)
@@ -1119,13 +1175,40 @@ if (await start()) {
         console.error('Таймер кімнати', code, error)
       }
     }
+    const dueBots: string[] = []
+    for (const [code, at] of botSchedule) {
+      if (at <= now) dueBots.push(code)
+    }
+    for (const code of dueBots) {
+      botSchedule.delete(code)
+      if (!onlinePlayers(code).size) continue
+      try {
+        const updated = await write(async tx => {
+          const state = await tx.get(code)
+          if (!state || state.status !== 'playing' || !state.players.some(isBot)) return undefined
+          const stepped = stepBot(state, Date.now(), onlineForRoom(state), getBotMemory(code))
+          if (!stepped) return undefined
+          await tx.save(state)
+          if ((state as RoomState).status === 'finished') await recordGameStats(tx, state, 'board')
+          return state
+        })
+        if (updated) await broadcast(updated)
+      } catch (error) {
+        console.error('Хід бота', code, error)
+      }
+    }
   }
+  const tickIntervalMs = (() => {
+    const botOverride = Number(process.env.KVARTAL_BOT_DELAY_MS)
+    if (Number.isFinite(botOverride) && botOverride > 0 && botOverride < 300) return Math.max(20, botOverride)
+    return 300
+  })()
   let ticking = false
   const timer = setInterval(() => {
     if (ticking) return
     ticking = true
     void processTimers().catch(() => console.warn('Таймери тимчасово недоступні.')).finally(() => { ticking = false })
-  }, 300)
+  }, tickIntervalMs)
   for (const signal of ['SIGINT', 'SIGTERM'] as const) {
     process.once(signal, () => {
       clearInterval(timer)

@@ -1,10 +1,11 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
-import { ArrowLeft, Mail, Map as MapIcon, MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
+import { ArrowLeft, Bot, Mail, Map as MapIcon, MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
   Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
 import { colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
+import { botDifficulties, botDifficultyLabels, type BotDifficulty, type BotSpec } from '../shared/bots.ts'
 import { defaultArcadeRules, defaultRules } from '../shared/protocol.ts'
 import type { Action, Entry, LobbyInfo, Message, PublicRoom, Session, Trade } from '../shared/protocol.ts'
 import { VictorySummary } from './BoardEffects.tsx'
@@ -310,7 +311,9 @@ export default function App() {
   const [tradeDraft, setTradeDraft] = useState<Trade>()
   const [tradeView, setTradeView] = useState<string>()
   const [initialRoute] = useState(() => parseEntryRoute(location.search))
-  const [mode, setMode] = useState<'create' | 'join' | 'browse'>(initialRoute.hasRoomCode ? 'join' : 'browse')
+  const [mode, setMode] = useState<'create' | 'join' | 'browse' | 'soloBoard'>(initialRoute.hasRoomCode ? 'join' : 'browse')
+  const [soloBotCount, setSoloBotCount] = useState(3)
+  const [soloBotDifficulty, setSoloBotDifficulty] = useState<BotDifficulty | 'mixed'>('medium')
   const canPlay = authUser?.role === 'user' && !!authUser.username
   const settings = useRef<HTMLDivElement>(null)
   const entryHeading = useRef<HTMLHeadingElement>(null)
@@ -422,7 +425,7 @@ export default function App() {
   const [code, setCode] = useState(roomFromUrl)
   const [spectator, setSpectator] = useState(spectatorFromUrl)
   const selectedLobby = connection.lobbies?.find(item => item.code === code)
-  const needsAccount = !canPlay && (mode === 'create' || !spectator || selectedLobby?.registeredOnly)
+  const needsAccount = !canPlay && (mode === 'create' || mode === 'soloBoard' || !spectator || selectedLobby?.registeredOnly)
   function browseRooms() {
     setMode('browse')
     setFromList(false)
@@ -631,13 +634,21 @@ export default function App() {
       return false
     }
     const data = { ...entryProfile, name: (authUser?.username ?? profile.name).trim() }
-    const joined = await run(() => mode === 'create' ? connection.attach('create', { ...data, listed: access.listed, registeredOnly: access.registeredOnly, mode: target,
-      rules: boardDraft, arcadeRules: arcadeDraft, password: access.passwordEnabled ? access.password : undefined })
+    const soloBots: BotSpec[] | undefined = mode === 'soloBoard'
+      ? Array.from({ length: soloBotCount }, (_, index) => ({
+          difficulty: soloBotDifficulty === 'mixed' ? botDifficulties[index % botDifficulties.length] : soloBotDifficulty,
+        }))
+      : undefined
+    const joined = await run(() => mode === 'soloBoard'
+      ? connection.attach('create', { ...data, listed: false, registeredOnly: false, mode: 'board',
+          rules: { ...boardDraft, maxPlayers: Math.max(boardDraft.maxPlayers, 1 + soloBotCount) }, bots: soloBots, autoStart: true })
+      : mode === 'create' ? connection.attach('create', { ...data, listed: access.listed, registeredOnly: access.registeredOnly, mode: target,
+          rules: boardDraft, arcadeRules: arcadeDraft, password: access.passwordEnabled ? access.password : undefined })
       : connection.attach('join', { code, mode: target, profile: data, spectator, fromList, password: joinPassword || undefined, inviteId }))
     if (joined) {
       setAccess(initialAccess)
       setJoinPassword('')
-      setGameMode(target)
+      setGameMode(mode === 'soloBoard' ? 'board' : target)
       setEntryView('mode')
     }
     return joined
@@ -685,11 +696,31 @@ export default function App() {
                 ? <BoardRuleFields draft={boardDraft} setDraft={setBoardDraft}/>
                 : <ArcadeRuleFields mode={gameMode} rules={arcadeDraft} setRules={setArcadeDraft}/>)}
               {mode === 'create' && <AccessFields rules={boardDraft} change={setBoardDraft} access={access} setAccess={setAccess} board={gameMode === 'board'}/>}
-              {!needsAccount && <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || !spectator} readOnlyName={!!authUser?.username} compact/>}
+              {mode === 'soloBoard' && <>
+                <div className="solo-bot-grid">
+                  <label className="field">Суперників
+                    <select value={soloBotCount} onChange={event => setSoloBotCount(Number(event.target.value))}>
+                      {[1, 2, 3, 4, 5].map(count => <option key={count} value={count}>{count}</option>)}
+                    </select>
+                  </label>
+                  <label className="field">Складність
+                    <select value={soloBotDifficulty} onChange={event => setSoloBotDifficulty(event.target.value as BotDifficulty | 'mixed')}>
+                      {botDifficulties.map(level => <option key={level} value={level}>{botDifficultyLabels[level]}</option>)}
+                      <option value="mixed">Змішана</option>
+                    </select>
+                  </label>
+                </div>
+                <p className="solo-bot-hint">Боти автоматично отримають різні стратегічні профілі (агресивний, обережний, торговець, збалансований) і гратимуть за тими самими правилами.</p>
+                <details className="token-options solo-rules-details">
+                  <summary><Settings2 size={16} /> Правила поля</summary>
+                  <BoardRuleFields draft={boardDraft} setDraft={setBoardDraft} />
+                </details>
+              </>}
+              {!needsAccount && <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || mode === 'soloBoard' || !spectator} readOnlyName={!!authUser?.username} compact/>}
               {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
               {needsAccount ? <button type="button" className="button primary entry-submit" onClick={()=>openAuth()}><LogIn size={17}/>{authUser?.role==='user'?'Обрати нікнейм':'Увійти в акаунт'}</button> :
                 <button className="button primary entry-submit" disabled={inactive || restoring}>
-                  {restoring ? 'Відновлюємо сесію…' : mode === 'create' ? 'Створити кімнату' : spectator ? 'Дивитися гру' : 'Увійти до кімнати'} <ArrowRight size={18}/>
+                  {restoring ? 'Відновлюємо сесію…' : mode === 'soloBoard' ? 'Почати гру з ботами' : mode === 'create' ? 'Створити кімнату' : spectator ? 'Дивитися гру' : 'Увійти до кімнати'} <ArrowRight size={18}/>
                 </button>}
     </form>
   const resumeLink = previousRoom && mode !== 'browse' ? <button type="button" className="text-button resume-link" disabled={inactive || restoring}
@@ -819,7 +850,7 @@ export default function App() {
             </div>
           </div>
           <Preview mode={soloMode} help={() => show('help')}/>
-        </section>) : !room && entryView === 'home' ? <HomeScreen lobbies={connection.lobbies} gameMode={gameMode} entryMode={mode} canPlay={canPlay} needsNickname={authUser?.role === 'user' && !canPlay}
+        </section>) : !room && entryView === 'home' ? <HomeScreen lobbies={connection.lobbies} gameMode={gameMode} entryMode={mode === 'soloBoard' ? 'browse' : mode} canPlay={canPlay} needsNickname={authUser?.role === 'user' && !canPlay}
         disabled={inactive || restoring} error={!panel && !cell ? error : ''} entryPanel={entryPanel}
         chat={authUser?.username ? <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/> : undefined}
         onOpenMode={openMode} onToggleJoinCode={toggleJoinCode} onOpenAuth={() => openAuth()}
@@ -831,7 +862,7 @@ export default function App() {
               <ArrowLeft size={16}/>До лобі
             </button>}
             <div className="entry-title">
-              <h1 tabIndex={-1} ref={entryHeading}>{mode === 'create' ? 'Нова кімната' : mode === 'join' ? 'Вхід за кодом' : modes[gameMode][0]}</h1>
+              <h1 tabIndex={-1} ref={entryHeading}>{mode === 'soloBoard' ? 'Гра з ботами' : mode === 'create' ? 'Нова кімната' : mode === 'join' ? 'Вхід за кодом' : modes[gameMode][0]}</h1>
               {playerRange && <span><Users size={16}/>{playerRange} {upper <= 4 ? 'гравці' : 'гравців'}</span>}
             </div>
             {mode === 'browse' ? <>
@@ -841,6 +872,10 @@ export default function App() {
                   <button type="button" className="button primary" onClick={() => openAuth()}><LogIn size={17}/>{authUser?.role === 'user' ? 'До профілю' : 'Увійти в гру'}</button>}
                 <button type="button" className="button secondary" onClick={() => { setMode('join'); setError('') }}><Link2 size={17}/>За кодом</button>
               </div>
+              {gameMode === 'board' && canPlay && <button type="button" className="button secondary solo-board-launch"
+                onClick={() => { setBoardDraft(defaultRules); setMode('soloBoard'); setError('') }}>
+                <Bot size={17} /> Грати наодинці з ботами
+              </button>}
               {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17}/>{error}</div>}
               <LobbyDirectory variant="mode" rooms={connection.lobbies} gameMode={gameMode} disabled={inactive || restoring} join={enterLobby} resume={resumeLobby} openProfile={openPlayerProfile}/>
             </> : entryForm}

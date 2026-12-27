@@ -1,6 +1,14 @@
 import { z } from 'zod'
 import { maxLobbySalary } from './protocol.ts'
+import { botDifficulties, botProfiles } from './bots.ts'
 import { rouletteColors, rouletteMaximum, tokenIds } from './city.ts'
+
+export const botDifficultySchema = z.enum(botDifficulties)
+export const botProfileSchema = z.enum(botProfiles)
+export const botSpecSchema = z.object({
+  difficulty: botDifficultySchema.default('medium'),
+  profile: botProfileSchema.optional(),
+}).strict()
 
 export const rulesSchema = z.object({
   startCash: z.number().int().min(500).max(5000),
@@ -48,7 +56,11 @@ export const actionSchema = z.discriminatedUnion('type', [
       password: z.string().trim().min(4).max(72).nullable().optional(),
     }).strict().optional(),
   }),
-  type('removeOffline').extend({ id }), type('start'), type('roll'), type('buy'), type('decline'), type('end'),
+  type('removeOffline').extend({ id }),
+  type('addBot').extend({ difficulty: botDifficultySchema.default('medium'), profile: botProfileSchema.optional() }),
+  type('removeBot').extend({ id }),
+  type('fillBots').extend({ difficulty: botDifficultySchema.default('medium'), profile: botProfileSchema.optional(), count: z.number().int().min(1).max(5).optional() }),
+  type('start'), type('roll'), type('buy'), type('decline'), type('end'),
   type('draw').extend({ deck: z.union([z.literal(0), z.literal(1)]) }),
   type('roulette').extend({ color: z.enum(rouletteColors), stake: z.number().int().min(1).max(rouletteMaximum) }),
   type('skipRoulette'),

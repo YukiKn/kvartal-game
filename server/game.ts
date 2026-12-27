@@ -8,7 +8,8 @@ import type { TokenId } from '../shared/city.ts'
 import { rulesSchema } from '../shared/validation.ts'
 import { tradeRestriction } from '../shared/roomSettings.ts'
 import { defaultArcadeRules, defaultRules, maxLobbySalary } from '../shared/protocol.ts'
-import type { Action, Bundle, Deck, Debt, Entry, Player, RoomState, Trade } from '../shared/protocol.ts'
+import type { Action, BotDifficulty, BotProfile, Bundle, Deck, Debt, Entry, Player, RoomState, Trade } from '../shared/protocol.ts'
+import { botDifficultyLabels, botNames, botProfileLabels, isBot, pickBotProfile } from '../shared/bots.ts'
 
 type Random = (min: number, max: number) => number
 type Card =
@@ -66,6 +67,30 @@ function requireGame(condition: unknown, text: string): asserts condition {
 export function playerFor(id: string, profile: { name: string; color: number; token?: TokenId }): Player {
   return { id, ...profile, token: profile.token ?? tokenIds[profile.color] ?? tokenIds[0], ready: false, position: 0, cash: 0, jailed: false,
     jailAttempts: 0, passes: [], bankrupt: false, estateFees: 0, lapsCompleted: 0 }
+}
+export function addBotToRoom(room: RoomState, difficulty: BotDifficulty, profile: BotProfile | undefined, now: number): Player {
+  requireGame(room.status === 'lobby', 'Бота можна додати лише до початку партії.')
+  const maxSeats = room.rules.maxPlayers ?? 6
+  requireGame(room.players.length < maxSeats, 'Усі місця в кімнаті вже зайняті.')
+  const usedColors = new Set(room.players.map(item => item.color))
+  const color = [0, 1, 2, 3, 4, 5].find(index => !usedColors.has(index))
+  requireGame(color !== undefined, 'Немає вільного кольору для бота.')
+  const usedTokens = new Set(room.players.map(item => item.token))
+  const token = tokenIds.find(item => !usedTokens.has(item)) ?? tokenIds[color]
+  const usedNames = new Set(room.players.map(item => item.name.toLocaleLowerCase('uk-UA')))
+  let name = botNames.find(item => !usedNames.has(item.toLocaleLowerCase('uk-UA')))
+  if (!name) {
+    let n = 1
+    while (usedNames.has(`бот ${n}`)) n++
+    name = `Бот ${n}`
+  }
+  const chosenProfile = pickBotProfile(room.players, profile)
+  const bot = playerFor(randomUUID(), { name, color, token })
+  bot.ready = true
+  bot.bot = { difficulty, profile: chosenProfile }
+  room.players.push(bot)
+  log(room, `${bot.name} · ${botDifficultyLabels[difficulty]}, ${botProfileLabels[chosenProfile]}.`, 'room', now)
+  return bot
 }
 export function log(room: RoomState, text: string, kind: Entry['kind'], now: number) {
   room.logs.push({ id: ++room.sequence, at: now, text, kind })
@@ -543,7 +568,11 @@ export function withdrawPlayer(room: RoomState, id: string, online: Set<string>,
   else if (room.status === 'playing' && !player.bankrupt) bankrupt(room, player, now)
   if (room.host === id) {
     const members = room.players.filter(p => !p.withdrawn)
-    room.host = (members.find(p => online.has(p.id) && !p.bankrupt)
+    room.host = (members.find(p => !isBot(p) && online.has(p.id) && !p.bankrupt)
+      ?? members.find(p => !isBot(p) && online.has(p.id))
+      ?? members.find(p => !isBot(p) && !p.bankrupt)
+      ?? members.find(p => !isBot(p))
+      ?? members.find(p => online.has(p.id) && !p.bankrupt)
       ?? members.find(p => online.has(p.id)) ?? members.find(p => !p.bankrupt) ?? members[0])?.id ?? ''
   }
 }
@@ -589,7 +618,7 @@ function updateSettings(room: RoomState, player: Player, action: Extract<Action,
   room.rules = next
   room.arcadeRules = { ...arcade }
   if (!next.miniGames && room.rouletteGame) delete room.rouletteGame.pending
-  for (const member of room.players) member.ready = false
+  for (const member of room.players) if (!isBot(member)) member.ready = false
   room.settingsRevision = (room.settingsRevision ?? 0) + 1
   room.settingsNotice = 'Організатор змінив налаштування (' + changes.join(', ') + '). Готовність скинуто.'
   log(room, room.settingsNotice, 'room', now)
@@ -613,9 +642,31 @@ function lobbyAction(room: RoomState, player: Player, action: Action, now: numbe
     case 'removeOffline': {
       requireGame(room.host === player.id, 'Звільнити місце може організатор.')
       const member = byId(room, action.id)
-      requireGame(member && member !== player && !online.has(member.id), 'Місце можна звільнити лише після відключення гравця.')
+      requireGame(member && member !== player && !isBot(member) && !online.has(member.id), 'Місце можна звільнити лише після відключення гравця.')
       room.players = room.players.filter(item => item.id !== member.id)
       log(room, `${player.name} звільняє місце гравця ${member.name}.`, 'room', now)
+      break
+    }
+    case 'addBot': {
+      requireGame(room.host === player.id, 'Бота додає організатор.')
+      addBotToRoom(room, action.difficulty, action.profile, now)
+      break
+    }
+    case 'removeBot': {
+      requireGame(room.host === player.id, 'Бота видаляє організатор.')
+      const member = byId(room, action.id)
+      requireGame(member && isBot(member), 'Цей гравець не є ботом.')
+      room.players = room.players.filter(item => item.id !== member.id)
+      log(room, `${player.name} прибирає ${member.name}.`, 'room', now)
+      break
+    }
+    case 'fillBots': {
+      requireGame(room.host === player.id, 'Заповнити місця ботами може організатор.')
+      const maxSeats = room.rules.maxPlayers ?? 6
+      const free = maxSeats - room.players.length
+      requireGame(free > 0, 'Усі місця в кімнаті вже зайняті.')
+      const toAdd = Math.min(action.count ?? free, free)
+      for (let i = 0; i < toAdd; i++) addBotToRoom(room, action.difficulty, action.profile, now)
       break
     }
     case 'start':
@@ -624,7 +675,7 @@ function lobbyAction(room: RoomState, player: Player, action: Action, now: numbe
       requireGame(room.rules.salary <= maxLobbySalary, 'Зменште виплату за коло в налаштуваннях кімнати.')
       requireGame(rulesSchema.safeParse(room.rules).success && room.players.length <= room.rules.maxPlayers,
         'Перевірте правила та кількість учасників перед стартом.')
-      requireGame(room.players.every(item => item.ready && online.has(item.id)), 'Дочекайтеся готовності всіх гравців.')
+      requireGame(room.players.every(item => item.ready && (isBot(item) || online.has(item.id))), 'Дочекайтеся готовності всіх гравців.')
       start(room, now, random)
       break
     default: throw new GameError('Спершу почніть партію.')

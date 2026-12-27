@@ -1,7 +1,8 @@
 import { useMemo, useState, type CSSProperties } from 'react'
-import { ArrowRight, Crown, Eye, History, LockKeyhole, Plus, Search, ShieldCheck, Users, X } from 'lucide-react'
+import { ArrowRight, Bot, Crown, Eye, History, LockKeyhole, Plus, Search, ShieldCheck, Users, X } from 'lucide-react'
 import { detectPreset, presetNames } from '../shared/roomSettings.ts'
 import { colors } from '../shared/board.ts'
+import { botDifficultyLabels, botProfileLabels, isBot } from '../shared/bots.ts'
 import {
   countModeActivity,
   formatLobbyRules,
@@ -219,7 +220,9 @@ export function LobbyDirectory({
           {players.map((player, index) => {
             const profileId = player.badge?.profileId
             const canOpenProfile = Boolean(profileId && openProfile)
-            const chipTitle = `${player.name}${player.host ? ' · Організатор' : ''} · ${player.online ? 'у мережі' : 'не в мережі'}`
+            const chipTitle = isBot(player)
+              ? `${player.name} · ${botDifficultyLabels[player.bot!.difficulty]}, ${botProfileLabels[player.bot!.profile]}`
+              : `${player.name}${player.host ? ' · Організатор' : ''} · ${player.online ? 'у мережі' : 'не в мережі'}`
             const chipContent = <>
               {player.badge ? <Avatar profile={player.badge} /> : <span
                 className="lobby-player-token"
@@ -228,6 +231,7 @@ export function LobbyDirectory({
                 <TokenIcon token={player.token} size={13} />
               </span>}
               <span className="lobby-player-name">{player.name}</span>
+              {isBot(player) && <Bot size={12} className="lobby-player-bot" aria-hidden="true" />}
               {player.host && <Crown size={12} className="lobby-player-crown" aria-hidden="true" />}
               <span
                 className={`lobby-player-dot ${player.online ? 'is-online' : 'is-offline'}`}

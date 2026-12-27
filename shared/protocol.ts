@@ -3,8 +3,10 @@ import type { RouletteColor, TokenId } from './city.ts'
 import type { z } from 'zod'
 import type { rulesSchema, actionSchema } from './validation.ts'
 import type { CupsGameState, CupsRoundState, CupsRoundView } from './cups.ts'
+import type { BotMeta } from './bots.ts'
 export type { CupIndex, CupSwap, CupsAction, CupsGameState, CupsRoundState, CupsRoundView, CupsTurn } from './cups.ts'
 export type { LobbyPlayerInfo } from './lobby.ts'
+export type { BotDifficulty, BotMeta, BotProfile, BotSpec } from './bots.ts'
 
 export type Rules = z.infer<typeof rulesSchema>
 export type Action = z.infer<typeof actionSchema>
@@ -32,6 +34,7 @@ export type Player = {
   id: string; name: string; color: number; token: TokenId; ready: boolean; position: number
   cash: number; jailed: boolean; jailAttempts: number; passes: number[]; bankrupt: boolean; estateFees: number; lapsCompleted?: number; withdrawn?: boolean
   accountId?: string | null
+  bot?: BotMeta
 }
 export type Phase = 'roll' | 'draw' | 'roulette' | 'buy' | 'manage' | 'auction' | 'debt'
 export type Deck = 0 | 1

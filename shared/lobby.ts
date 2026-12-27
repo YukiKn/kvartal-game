@@ -1,5 +1,6 @@
 import { tradeLabels } from './roomSettings.ts'
 import type { Badge } from './community.ts'
+import type { BotMeta } from './bots.ts'
 import type { TokenId } from './city.ts'
 import { money } from './money.ts'
 import { defaultArcadeRules, defaultRules, modeLabels, type GameMode, type LobbyInfo } from './protocol.ts'
@@ -37,6 +38,7 @@ export type LobbyPlayerInfo = {
   ready?: boolean
   modes: GameMode[]
   badge?: Badge
+  bot?: BotMeta
 }
 
 export function primaryLobbyMode(room: Pick<LobbyInfo, 'modes'>): GameMode {

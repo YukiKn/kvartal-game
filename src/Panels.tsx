@@ -8,11 +8,12 @@ import { modeLabels } from '../shared/protocol.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { useAnimatedNumber } from './useMotion.ts'
-import { ArrowLeftRight, Banknote, Building2, Check, ChevronDown, CircleHelp,
+import { ArrowLeftRight, Banknote, Bot, Building2, Check, ChevronDown, CircleHelp,
   Clock3, Coins, Crown, Eye, Flag, Gavel, History, House, LockKeyhole, MessageCircle,
   Send, Settings2, Ticket, UserMinus, Users, X } from 'lucide-react'
 import { canMortgage, colors, developmentLevels, houseCost, groupRentMultiplier, groups, money, mortgageTurnsRemaining,
   mortgageDurationTurns, properties, rentLabel, rentRate, stationRents, turnCountLabel, utilityRates } from '../shared/board.ts'
+import { botDifficulties, botDifficultyLabels, botProfileLabels, botProfiles, isBot, type BotDifficulty, type BotProfile } from '../shared/bots.ts'
 import { category, mapText, type MapCell as Cell } from './boardMaps.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
 import { defaultRules, maxLobbySalary } from '../shared/protocol.ts'
@@ -159,6 +160,9 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
   const self = room.players.find(player => player.id === you)
   const playing = room.status === 'playing'
   const lobby = room.status === 'lobby'
+  const freeSeats = Math.max(0, (room.rules.maxPlayers ?? 6) - room.players.length)
+  const [botDifficulty, setBotDifficulty] = useState<BotDifficulty>('medium')
+  const [botProfile, setBotProfile] = useState<BotProfile | 'auto'>('auto')
   return <section className="panel players-panel">
     <div className="panel-head"><h2><Users size={20} /> Гравці</h2><span className="muted">{room.players.length} / {room.rules.maxPlayers}</span></div>
     <div className="player-list">
@@ -168,17 +172,20 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
           || (trade.to === you && trade.from === player.id))
         const position = board[player.position]
         const propertyCount = Object.values(room.assets).filter(asset => asset.owner === player.id).length
-        return <article key={player.id} className={`player${active ? ' player-active' : ''}${player.bankrupt ? ' bankrupt' : ''}`}
+        const playerIsBot = isBot(player)
+        return <article key={player.id} className={`player${active ? ' player-active' : ''}${player.bankrupt ? ' bankrupt' : ''}${playerIsBot ? ' is-bot' : ''}`}
           style={{ '--player': colors[player.color] } as CSSProperties}>
           {player.badge?.profileId&&openProfile?<button type="button" className="avatar profile-avatar" aria-label={'Відкрити профіль '+player.name} title="Відкрити профіль гравця" onClick={()=>openProfile(player.badge!.profileId!)}>
             <Avatar profile={player.badge}/><i className={player.online ? 'online' : ''} />
-          </button>:<div className="avatar" title={player.online ? 'У мережі' : 'Поза мережею'}>
+          </button>:<div className="avatar" title={playerIsBot ? 'Комп’ютерний суперник' : player.online ? 'У мережі' : 'Поза мережею'}>
             {player.badge?<Avatar profile={player.badge}/>:<TokenIcon token={player.token} size={25} />}<i className={player.online ? 'online' : ''} />
           </div>}
           <div className="player-name">
-            <b><span title={player.name}>{player.name}</span>{room.host === player.id && <Crown size={13} aria-label="Організатор" />}</b>
+            <b><span title={player.name}>{player.name}</span>{room.host === player.id && <Crown size={13} aria-label="Організатор" />}{playerIsBot && <span className="bot-badge" title={`${botDifficultyLabels[player.bot!.difficulty]} · ${botProfileLabels[player.bot!.profile]}`}><Bot size={12} aria-hidden="true" /></span>}</b>
             <Tags badge={player.badge}/>
-            <small>{player.id===you && 'Ви · '}{player.online ? player.modes.map(id=>modeLabels[id]).join(' / ') : 'Поза мережею'}
+            <small>{playerIsBot
+              ? `${botDifficultyLabels[player.bot!.difficulty]} · ${botProfileLabels[player.bot!.profile]}`
+              : `${player.id===you ? 'Ви · ' : ''}${player.online ? player.modes.map(id=>modeLabels[id]).join(' / ') : 'Поза мережею'}`}
               {player.jailed ? ' · У в’язниці' : ''}</small>
           </div>
           {!lobby ? <div className="player-balance">{player.withdrawn ? <b>Вийшов</b> : player.bankrupt ? <b>Банкрутство</b> : <AnimatedBalance amount={player.cash} resetKey={`${room.code}:${player.id}`} />}
@@ -200,13 +207,42 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
             disabled={pending || (!related && !!tradeRestriction(room, you ?? '', true))}
             title={!related ? tradeRestriction(room, you ?? '', true) : undefined} aria-label={related ? `Переглянути обмін · ${player.name}` : `Запропонувати обмін · ${player.name}`}
             onClick={() => negotiate(player.id)}><ArrowLeftRight size={15} />{related ? 'Умови обміну' : tradeRestriction(room, you ?? '', true) ? 'Обмін недоступний' : 'Запропонувати обмін'}</button>}
-          {lobby && room.host === you && player.id !== you && !player.online && <button className="icon-button remove-seat"
-            aria-label={`Звільнити місце · ${player.name}`} title="Звільнити місце" disabled={pending}
-            onClick={() => void act({ type: 'removeOffline', id: player.id })}><UserMinus size={14} /></button>}
+          {lobby && room.host === you && player.id !== you && (playerIsBot
+            ? <button className="icon-button remove-seat"
+                aria-label={`Прибрати бота · ${player.name}`} title="Прибрати бота" disabled={pending}
+                onClick={() => void act({ type: 'removeBot', id: player.id })}><UserMinus size={14} /></button>
+            : !player.online && <button className="icon-button remove-seat"
+                aria-label={`Звільнити місце · ${player.name}`} title="Звільнити місце" disabled={pending}
+                onClick={() => void act({ type: 'removeOffline', id: player.id })}><UserMinus size={14} /></button>)}
         </article>
       })}
-      {lobby && room.players.length < 6 && <div className="empty-seat"><Users size={17} /><span>Вільні місця</span><b>{6 - room.players.length}</b></div>}
+      {lobby && freeSeats > 0 && <div className="empty-seat"><Users size={17} /><span>Вільні місця</span><b>{freeSeats}</b></div>}
     </div>
+    {lobby && room.host === you && freeSeats > 0 && <div className="bot-controls" aria-label="Додавання ботів">
+      <div className="bot-controls-row">
+        <label className="field">Складність
+          <select value={botDifficulty} disabled={pending} onChange={event => setBotDifficulty(event.target.value as BotDifficulty)}>
+            {botDifficulties.map(level => <option key={level} value={level}>{botDifficultyLabels[level]}</option>)}
+          </select>
+        </label>
+        <label className="field">Профіль
+          <select value={botProfile} disabled={pending} onChange={event => setBotProfile(event.target.value as BotProfile | 'auto')}>
+            <option value="auto">Різні профілі</option>
+            {botProfiles.map(item => <option key={item} value={item}>{botProfileLabels[item]}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="bot-controls-actions">
+        <button type="button" className="button secondary" disabled={pending}
+          onClick={() => void act({ type: 'addBot', difficulty: botDifficulty, ...(botProfile !== 'auto' ? { profile: botProfile } : {}) })}>
+          <Bot size={15} /> Додати бота
+        </button>
+        {freeSeats > 1 && <button type="button" className="button secondary" disabled={pending}
+          onClick={() => void act({ type: 'fillBots', difficulty: botDifficulty, ...(botProfile !== 'auto' ? { profile: botProfile } : {}) })}>
+          Заповнити ({freeSeats})
+        </button>}
+      </div>
+    </div>}
     <div className="player-footer"><span><Eye size={15} /> Глядачі <b>{room.spectators}</b></span>
       {self && !lobby && <button className="text-button" onClick={owned}><Building2 size={15} /> Моя власність</button>}</div>
     {!!room.viewers.length && <p className="ownership-hint">{room.viewers.map(v=>v.name+' · '+modeLabels[v.mode]).join(', ')}</p>}
