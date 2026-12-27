@@ -33,6 +33,8 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
   const viewportRef = useRef<HTMLDivElement>(null)
   const dragRef = useRef<{ id: number; startX: number; startY: number; scrollLeft: number; scrollTop: number; moved: boolean } | null>(null)
   const suppressClickRef = useRef(false)
+  const zoomFrame = useRef(0)
+  useEffect(() => () => cancelAnimationFrame(zoomFrame.current), [])
   const previous = useRef<typeof room>(undefined)
   const previousAssets = useRef<{ code?: string; assets?: PublicRoom['assets'] }>({})
 
@@ -62,9 +64,14 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
     }
     if (!Object.keys(nextFx).length) return
     setAssetFx(nextFx)
+  }, [room?.code, room?.assets])
+
+  // An unrelated chat or presence snapshot must not cancel the reset.
+  useEffect(() => {
+    if (!Object.keys(assetFx).length) return
     const timer = window.setTimeout(() => setAssetFx({}), 600)
     return () => window.clearTimeout(timer)
-  }, [room?.code, room?.assets])
+  }, [assetFx])
 
   // Timestamp-driven token stepping: frame-rate independent and resilient to background tabs.
   useLayoutEffect(() => {
@@ -173,8 +180,9 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
 
   const changeZoom = (next: 1 | 1.5 | 2) => {
     setZoomLevel(next)
+    cancelAnimationFrame(zoomFrame.current)
     if (next > 1) {
-      requestAnimationFrame(() => centerOnPawn(next))
+      zoomFrame.current = requestAnimationFrame(() => centerOnPawn(next))
     }
   }
 

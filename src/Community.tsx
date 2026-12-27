@@ -18,7 +18,6 @@ import {
 import { modeLabels, type GameMode } from '../shared/protocol.ts'
 import { describeAuthError, request } from './authRequest.ts'
 import type { AuthUser } from './AuthDialog.tsx'
-import './community.css'
 
 const labels: Record<typeof iconAvatars[number], string> = {
   tram: 'Трамвай', spade: 'Піка', dice: 'Кубик', gem: 'Кристал',

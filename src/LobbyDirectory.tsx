@@ -12,7 +12,7 @@ import {
   type LobbyPlayerInfo,
 } from '../shared/lobby.ts'
 import type { GameMode, LobbyInfo, Session } from '../shared/protocol.ts'
-import { modes } from './Arcade.tsx'
+import { modes } from './Modes.tsx'
 import { Avatar, Tags } from './Badge.tsx'
 import { savedRooms } from './connection.ts'
 import { TokenIcon } from './Icons.tsx'

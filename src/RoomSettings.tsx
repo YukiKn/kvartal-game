@@ -4,7 +4,7 @@ import { detectPreset, presetNames, tradeLabels } from '../shared/roomSettings.t
 import { formatLobbyRules } from '../shared/lobby.ts'
 import { money, initialCapital } from '../shared/board.ts'
 import { BoardRuleFields, type Act } from './Panels.tsx'
-import { ArcadeRuleFields } from './Arcade.tsx'
+import { ArcadeRuleFields } from './Modes.tsx'
 
 export const initialAccess = { listed: true, registeredOnly: false, passwordEnabled: false, password: '' }
 type Access = typeof initialAccess
