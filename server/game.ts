@@ -1,5 +1,6 @@
 import { randomInt, randomUUID } from 'node:crypto'
-import { board, canMortgage, cardUtilityRate, houseCost, minimumBid, mortgageDurationTurns, properties, rentRate } from '../shared/board.ts'
+import { assetQuote, completionOptions, mortgageFee, quoteValid, tradeBalances } from '../shared/trade.ts'
+import { initialCapital, lapBonus, board, canMortgage, cardUtilityRate, houseCost, minimumBid, mortgageDurationTurns, properties, rentRate } from '../shared/board.ts'
 import { formatUnits as money } from '../shared/money.ts'
 import type { Property } from '../shared/board.ts'
 import { rouletteChancePercent, rouletteColor, rouletteMaximum, rouletteNames, tokenIds } from '../shared/city.ts'
@@ -97,7 +98,8 @@ function start(room: RoomState, now: number, random: Random) {
   room.status = 'playing'
   room.players = shuffle(room.players, random)
   room.turnNumber = 1
-  for (const player of room.players) player.cash = room.rules.startCash
+  room.players.forEach((player, seat) => { player.cash = initialCapital(room.rules.startCash, room.players.length, seat) })
+  if (room.players.length === 4) log(room, 'Старт за чергою · ' + room.players.map(p => p.name + ' ' + money(p.cash)).join(' · '), 'money', now)
   room.decks = [shuffle(cards[0].map((_, i) => i), random), shuffle(cards[1].map((_, i) => i), random)]
   setPhase(room, 'roll', now)
   log(room, `Партія почалась. Перший хід — ${current(room).name}.`, 'game', now)
@@ -140,7 +142,7 @@ function move(room: RoomState, player: Player, steps: number, now: number) {
     if (player.position === 0 && direction > 0) {
       player.lapsCompleted = (player.lapsCompleted ?? 0) + 1
       const laps = player.lapsCompleted
-      const salary = !room.rules.salary || laps >= 30 ? 0 : laps >= 15 ? 100 : room.rules.salary
+      const salary = lapBonus(room.rules.salary, laps)
       if (salary > 0) {
         player.cash += salary
         log(room, `${player.name} отримує ${money(salary)} за коло ${laps}.`, 'money', now)
@@ -275,6 +277,14 @@ function roll(room: RoomState, player: Player, now: number, random: Random) {
   move(room, player, steps, now)
   land(room, player, now, random)
 }
+function cancelChangedOffers(room: RoomState, now: number) {
+  if (!room.trades.length) return
+  room.trades = room.trades.filter(t => {
+    if (quoteValid(room.assets, t)) return true
+    log(room, 'Умови власності змінилися. Пропозицію обміну скасовано.', 'game', now)
+    return false
+  })
+}
 function advance(room: RoomState, now: number) {
   room.rentCharge = null
   room.builtThisTurn = false
@@ -288,9 +298,14 @@ function advance(room: RoomState, now: number) {
     const asset = room.assets[cell.id]
     if (asset?.mortgaged && asset.mortgageReleaseTurn !== undefined && asset.mortgageReleaseTurn <= room.turnNumber) {
       delete room.assets[cell.id]
-      log(room, `Банк повертає «${cell.name}» у вільний продаж після ${mortgageDurationTurns} ходів.`, 'game', now)
+      log(room, `Банк повертає «${cell.name}» у вільний продаж після завершення строку застави.`, 'game', now)
     }
   }
+  cancelChangedOffers(room, now)
+  if (room.turnNumber === 60) {
+    const cells = completionOptions(room.assets).map(option => option.cell)
+    if (cells.length) room.tradeHint = { turn: room.turnNumber, cells }
+  } else if (room.tradeHint && room.turnNumber >= room.tradeHint.turn + room.players.length) delete room.tradeHint
   room.doubles = 0
   room.extra = false
   setPhase(room, 'roll', now)
@@ -360,11 +375,12 @@ function manageAsset(room: RoomState, player: Player, action: Extract<Action, { 
   if (action.type === 'mortgage') {
     requireGame(!asset.mortgaged, 'Ця компанія вже в заставі.')
     requireGame(canMortgage(cell, room.assets), 'Спочатку продайте всі будівлі цієї групи.')
+    const duration = mortgageDurationTurns(active(room).length)
     asset.mortgaged = true
     asset.mortgagedAtTurn = room.turnNumber ?? 0
-    asset.mortgageReleaseTurn = (room.turnNumber ?? 0) + mortgageDurationTurns + 1
+    asset.mortgageReleaseTurn = (room.turnNumber ?? 0) + duration + 1
     player.cash += mortgage
-    log(room, `${player.name} заставляє «${cell.name}» на ${mortgageDurationTurns} ходів за ${money(mortgage)}.`, 'money', now)
+    log(room, `${player.name} заставляє «${cell.name}» на ${duration} ходів за ${money(mortgage)}.`, 'money', now)
   } else if (action.type === 'redeem') {
     requireGame(asset.mortgaged && room.phase !== 'debt', 'Викуп застави зараз недоступний.')
     transfer(room, player, null, mortgage + Math.ceil(mortgage / 10), `Викуп · ${cell.name}`, now)
@@ -410,7 +426,7 @@ function inspectBundle(room: RoomState, player: Player, bundle: Bundle) {
     const asset = room.assets[id]
     requireGame('price' in cell && asset?.owner === player.id, 'Власник ділянки змінився.')
     requireGame(!cell.group || groupCells(cell.group).every(item => !room.assets[item.id]?.level), 'Продайте будівлі групи перед обміном.')
-    if (asset.mortgaged) fee += Math.ceil(Math.floor(cell.price / 2) / 10)
+    if (asset.mortgaged) fee += mortgageFee(id)
   }
   return fee
 }
@@ -423,9 +439,12 @@ function verifyTrade(room: RoomState, trade: Trade) {
   const fromFee = inspectBundle(room, to, trade.want)
   requireGame(from.cash + trade.want.cash - trade.offer.cash >= fromFee
     && to.cash + trade.offer.cash - trade.want.cash >= toFee, 'Потрібні кошти для збору за заставлені ділянки.')
+  requireGame(!tradeBalances(room, trade).some(side => side.blocked),
+    'Під час боргу можна передати майно чи кошти лише за умови повного погашення боргу після зборів.')
   return { from, to, toFee, fromFee }
 }
 function acceptTrade(room: RoomState, trade: Trade, now: number) {
+  requireGame(quoteValid(room.assets, trade), 'Умови власності змінилися. Створіть нову пропозицію.')
   const { from, to, toFee, fromFee } = verifyTrade(room, trade)
   const sent = from.passes.splice(0, trade.offer.passes)
   const received = to.passes.splice(0, trade.want.passes)
@@ -586,11 +605,12 @@ function proposeTrade(room: RoomState, player: Player, action: Extract<Action, {
   if (action.counter) {
     requireGame(previous?.id === action.counter && previous.to === player.id, 'Попередню пропозицію вже змінено.')
   } else requireGame(!previous, 'Між вами вже є активна пропозиція.')
-  const trade = {
+  const trade: Trade = {
     id: randomUUID(), from: player.id, to: action.to, offer: action.offer, want: action.want,
     revision: previous ? (previous.revision ?? 1) + 1 : 1,
   }
   verifyTrade(room, trade)
+  if (trade.offer.cells.length || trade.want.cells.length) trade.assetQuote = assetQuote(room.assets, trade)
   if (previous) room.trades = room.trades.filter(item => item.id !== previous.id)
   room.trades.push(trade)
   log(room, `${player.name} ${previous ? 'пропонує нові умови' : 'пропонує обмін'} · ${byId(room, trade.to)!.name}.`, 'game', now)
@@ -611,6 +631,7 @@ export function applyAction(room: RoomState, playerId: string, action: Action, n
     requireGame(room.phase !== 'auction', 'Дочекайтеся завершення аукціону.')
     if (action.type === 'accept') acceptTrade(room, trade, now)
     room.trades = room.trades.filter(offer => offer.id !== trade.id)
+    cancelChangedOffers(room, now)
     settleDebt(room, now, random)
     return
   }
@@ -664,6 +685,7 @@ export function applyAction(room: RoomState, playerId: string, action: Action, n
     case 'build': case 'sell': case 'sellGroup': case 'mortgage': case 'redeem':
       requireGame(room.phase !== 'auction', 'Дочекайтеся завершення аукціону.')
       manageAsset(room, player, action, now)
+      cancelChangedOffers(room, now)
       settleDebt(room, now, random)
       break
     case 'bankrupt':
