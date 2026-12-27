@@ -129,7 +129,7 @@ test('меню показує активні лобі, зберігає прив
     { name: joinedPlayers[1].name, color: joinedPlayers[1].color, token: joinedPlayers[1].token, online: true, host: false, ready: joinedPlayers[1].ready, modes: joinedPlayers[1].modes },
   ])
   assertLobbyPrivacy(joinedLobby)
-  await value(first,'cardAction',{type:'grant',to:seat.playerId,amount:25})
+  await value(first,'cardAction',{type:'grant',revision:0,to:seat.playerId,amount:25})
   await value(first,'mode','roulette')
   await until(()=>Boolean(first.state?.room.rouletteGame?.pending && first.state.room.rouletteGame.pending.bets.length===0))
   await value(visitor,'roulette',{type:'confirm',round:1,bet:5,pick:{kind:'color',value:'red'}})
@@ -178,6 +178,7 @@ test('меню показує активні лобі, зберігає прив
   await until(()=>menu.state?.room.code===locked.code)
   assert.equal(menu.state?.room.passwordProtected,true)
   assert.equal('passwordHash' in (menu.state?.room ?? {}),false)
+  assert.deepEqual(await value(listener,'usedColors',locked.code),[])
   const protectedJoin={code:locked.code,profile:{name:'Інна',color:3},spectator:false}
   assert.equal((await request(second,'join',{...protectedJoin,password:'wrong'})).ok,false)
   await pause(510)
@@ -282,10 +283,12 @@ test('шість гравців і глядач синхронізують па�
     code, profile: { name: 'Спостерігач', color: 0 }, spectator: true,
   })
   assert.equal(watcher.playerId, null)
-  const grant = { type: 'grant', to: seats[1].playerId!, amount: 140 }
+  const grant = { type: 'grant', revision:0, to: seats[1].playerId!, amount: 140 }
   assert.equal((await request(observer, 'cardAction', grant)).ok, false)
   assert.equal((await request(clients[1], 'cardAction', grant)).ok, false)
   await value(host, 'cardAction', grant)
+  assert.equal((await request(host,'cardAction',grant)).ok,false)
+  assert.equal((await request(observer,'action',{type:'roll'})).ok,false)
   await until(() => host.state?.balances?.[seats[1].playerId!] === 140)
   await value(host, 'mode', 'cups')
   await value(observer, 'mode', 'cups')
@@ -304,7 +307,7 @@ test('шість гравців і глядач синхронізують па�
   assert.equal(clients[1].state?.cardGame?.balance, initialCupsBalance - 10 + cupsTurn.payout)
   assert.equal(cupsTurn.payout, cupsTurn.pickedCup === cupsTurn.coinCup ? 30 : 0)
   const afterCupsBalance = initialCupsBalance - 10 + cupsTurn.payout
-  await value(host,'cardAction',{...grant,to:first.playerId})
+  await value(host,'cardAction',{...grant,revision:1,to:first.playerId})
   await value(host,'poker',{type:'sit',buy:40})
   assert.equal((await request(host,'poker',{type:'deal'})).ok,false)
   await value(clients[1],'poker',{type:'sit',buy:40})

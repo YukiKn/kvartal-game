@@ -16,9 +16,15 @@ test('організатор видає валюту, а гравець не м�
   const guest = playerFor(randomUUID(), { name: 'Гравець', color: 1 })
   const room = createRoom('ABCDE', host, 0)
   room.players.push(guest)
-  assert.throws(() => applyCardAction(room, guest.id, { type: 'grant', to: guest.id, amount: 100 }))
-  applyCardAction(room, host.id, { type: 'grant', to: guest.id, amount: 100 })
+  assert.throws(() => applyCardAction(room, guest.id, { type: 'grant', revision:0, to: guest.id, amount: 100 }))
+  applyCardAction(room, host.id, { type: 'grant', revision:0, to: guest.id, amount: 100 })
   assert.equal(cardView(room.cardGames?.[guest.id])?.balance, 100)
+  const pendingRoom = structuredClone(room)
+  pendingRoom.cardGames![guest.id].balance = 999_999_970
+  pendingRoom.rouletteGame = {serial:0,history:[],pending:{deadline:1000,bets:[{player:guest.id,stake:10,pick:{kind:'color',value:'red'}}]}}
+  assert.throws(() => applyCardAction(pendingRoom,host.id,{type:'grant',revision:1,to:guest.id,amount:11}))
+  assert.equal(pendingRoom.grantRevision,1)
+  assert.equal(pendingRoom.cardGames![guest.id].balance,999_999_970)
   assert.throws(()=>pokerAction(room,guest.id,{type:'sit',buy:101},new Set([guest.id]),0))
 })
 test('холдем обирає найсильнішу комбінацію з семи карт', () => {
@@ -65,7 +71,7 @@ function setup(n:number) {
   const room = createRoom('ABCDE',players[0],0)
   room.players=players
   const ids = players.map(p=>p.id)
-  for (const id of ids) applyCardAction(room,ids[0],{type:'grant',to:id,amount:100})
+  for (const id of ids) applyCardAction(room,ids[0],{type:'grant',revision:room.grantRevision ?? 0,to:id,amount:100})
   return {room,ids,online:new Set(ids)}
 }
 
@@ -186,8 +192,11 @@ test('дурень · вибір колоди, перевідний режим �
   const invalid=h.seats[0].hand[0]
   durakAction(room,ids[0],{type:'cheat',revision:h.revision,index:0},online,2)
   assert.equal(h.pendingCheat?.by,ids[0])
-  assert.equal(durakView(room,ids[2])!.hand!.pendingCheat?.by,ids[0])
-  durakAction(room,ids[2],{type:'challenge',revision:h.revision},online,3)
+  assert.equal('pendingCheat' in durakView(room,ids[2])!.hand!,false)
+  const before = structuredClone(h)
+  assert.throws(() => durakAction(room,ids[2],{type:'challenge',revision:h.revision,card:{...h.pendingCheat!.card,rank: h.pendingCheat!.card.rank===2 ? 3 : 2}},online,3))
+  assert.deepEqual(h,before)
+  durakAction(room,ids[2],{type:'challenge',revision:h.revision,card:h.pendingCheat!.card},online,3)
   assert.ok(h.cheatBlocked?.includes(ids[0]))
   assert.ok(h.seats[0].hand.includes(invalid))
   assert.throws(()=>durakAction(room,ids[0],{type:'cheat',revision:h.revision,index:0},online,4),/викрили/)
@@ -262,7 +271,7 @@ test('дурень · викриття повертає шулерську ка�
   h.seats[1].hand=[c(8,'♥'),c(7,'♠')]
   durakAction(room,ids[1],{type:'transfer',revision:h.revision,index:0},online,1)
   durakAction(room,ids[0],{type:'cheat',revision:h.revision,index:0},online,2)
-  durakAction(room,ids[1],{type:'challenge',revision:h.revision},online,3)
+  durakAction(room,ids[1],{type:'challenge',revision:h.revision,card:h.pendingCheat!.card},online,3)
   assert.deepEqual(h.piles,[[c(8,'♠')],[c(8,'♥')]])
   assert.deepEqual(h.seats[0].hand,[c(9,'♥'),c(6,'♦')])
   act('play')

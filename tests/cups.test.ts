@@ -69,7 +69,8 @@ test('cups rejects invalid round actions, stakes, balances and unavailable playe
   room.cardGames![player.id].balance = 20
   const overflowRound = applyCupsAction(room, player.id, start, { coinCup: 0 })
   room.cardGames![player.id].balance = CUPS_MAX_BALANCE
-  assert.throws(() => applyCupsAction(room, player.id, { type: 'pick', cup: 0, revision: overflowRound.round.revision }))
+  applyCupsAction(room, player.id, { type: 'pick', cup: 0, revision: overflowRound.round.revision })
+  assert.equal(room.cardGames![player.id].balance, CUPS_MAX_BALANCE + start.bet * 3)
   assert.throws(() => applyCupsAction(room, randomUUID(), start))
   player.withdrawn = true
   assert.throws(() => applyCupsAction(room, player.id, start))

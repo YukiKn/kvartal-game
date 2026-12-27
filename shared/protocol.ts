@@ -45,6 +45,7 @@ export type Trade = { id: string; from: string; to: string; offer: Bundle; want:
 export type Entry = { id: number; at: number; text: string; kind: 'game' | 'money' | 'roll' | 'room' }
 export type Message = { sticker?: StickerId; id: number; at: number; name: string; color: number | null; text: string }
 export type RoomState = {
+  grantRevision?: number
   code: string; host: string; rules: Rules; status: 'lobby' | 'playing' | 'finished'
   listed?: boolean; registeredOnly?: boolean; passwordHash?: string; arcadeRules?: ArcadeRules
   players: Player[]; turn: number; round: number; turnNumber?: number; phase: Phase; deadline: number | null
@@ -90,7 +91,8 @@ export type DurakHand = {
 export type DurakTable = {waiting:PokerTable['waiting'];hand?:DurakHand}
 export type DurakView = {
   waiting:PokerTable['waiting']
-  hand?: Omit<DurakHand,'seats'|'deck'|'discard'|'passed'|'positions'> & {
+  hand?: Omit<DurakHand,'seats'|'deck'|'discard'|'passed'|'positions'|'pendingCheat'> & {
+    checking:boolean
     seats:(DurakSeat & {count:number})[]; deckCount:number; bottom?:PlayingCard; discardCount:number
   }
 }

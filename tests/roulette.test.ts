@@ -124,6 +124,19 @@ test('roulette auto-timer starts without bets, spins empty rounds when active, a
   })
 
   // With nobody watching (keepSpinning = false) and zero bets, pending timer is cleared cleanly.
+  const opensAt = room.rouletteGame!.pending!.opensAt!
+  room.cardGames = {[host.id]:{balance:100}}
+  const bet = rouletteSchema.parse({type:'confirm',round:2,bet:1,pick:{kind:'color',value:'red'}})
+  const before = structuredClone(room)
+  assert.throws(() => confirmRouletteBet(room,host.id,bet,opensAt - 1))
+  assert.deepEqual(room,before)
+  const openRoom = structuredClone(room)
+  confirmRouletteBet(openRoom,host.id,bet,opensAt)
+  assert.equal(openRoom.cardGames![host.id].balance,99)
+  openRoom.cardGames![host.id].balance = 1_000_000_000
+  const result = settleRoulette(openRoom,openRoom.rouletteGame!.pending!.deadline,()=>1)!
+  assert.equal(openRoom.cardGames![host.id].balance,1_000_000_000 + result.results[0].payout)
+  assert.equal(result.results[0].payout,2)
   const nextDeadline = room.rouletteGame!.pending!.deadline
   assert.equal(settleRoulette(room, nextDeadline, () => 7, false), undefined)
   assert.equal(room.rouletteGame?.pending, undefined)

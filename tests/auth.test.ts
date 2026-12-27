@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import express from 'express'
 import { createServer } from 'node:http'
 import test from 'node:test'
-import { createAuthRouter, hashPassword, initializeAuthDatabase, isPlayableAccount, verifyPassword } from '../server/auth.ts'
+import { activeSocketAccount, createAuthRouter, hashPassword, initializeAuthDatabase, isPlayableAccount, verifyPassword } from '../server/auth.ts'
 import type { AuthDatabase, FirebaseIdentity } from '../server/auth.ts'
 
 test('пароль зберігається як сольований scrypt-хеш і перевіряється без прямого порівняння', async () => {
@@ -30,7 +30,7 @@ test('ініціалізація створює таблиці та кладе �
   await initializeAuthDatabase(db, 'AdminTester', 'Another test password 73')
   assert.match(calls[0].sql, /CREATE TABLE IF NOT EXISTS kvartal_auth_users/)
   const admin = calls.at(-1)!
-  assert.match(admin.sql, /ON CONFLICT \(username\) DO UPDATE/)
+  assert.match(admin.sql, /WHERE kvartal_auth_users.role = 'admin'/)
   assert.equal(admin.values?.[1], 'AdminTester')
   assert.match(String(admin.values?.[2]), /^scrypt\$/)
   assert.notEqual(admin.values?.[2], 'Another test password 73')
@@ -117,6 +117,7 @@ class MemoryAuthDatabase implements AuthDatabase {
 
 test('Firebase-ідентичність зберігається в PostgreSQL, а вхід дозволений лише після підтвердження пошти', async t => {
   const db = new MemoryAuthDatabase()
+  const revoked:string[]=[]
   const firebaseTokens = new Map<string, FirebaseIdentity>([
     ['pending'.repeat(20), { uid: 'firebase-user-1', email: 'Player@Example.com', emailVerified: false }],
   ])
@@ -124,7 +125,7 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
   const app = express()
   app.use(express.json())
   app.use('/api/auth', createAuthRouter({
-    db, ready: () => true, firebaseApiKey: 'public-test-key', firebaseAuthDomain: 'test.firebaseapp.com',
+    db, ready: () => true, sessionRevoked: hash => revoked.push(hash), firebaseApiKey: 'public-test-key', firebaseAuthDomain: 'test.firebaseapp.com',
     firebaseProjectId: 'test-project', firebaseAppId: 'test-app-id',
     verifyFirebaseIdToken: async token => {
       const identity = firebaseTokens.get(token)
@@ -232,6 +233,15 @@ test('Firebase-ідентичність зберігається в PostgreSQL, 
   assert.deepEqual(await notifications.json(), { friendRequests: [], invites: [] })
   const blocked = await post('/login', { email:'Player@Example.com', password:'Strong password 42' }, 'https://attacker.example')
   assert.equal(blocked.status, 403)
+  const active = () => activeSocketAccount(db,token,()=>true,'firebase-user-1')
+  assert.equal((await active())?.username,'PlayerTwo')
+  assert.equal(await activeSocketAccount(db,token,()=>true,'different-account'),null)
+  const headers = {Cookie:'kvartal_auth='+token}
+  const logout = await fetch(base+'/logout',{method:'POST',headers})
+  assert.equal(logout.status,200)
+  assert.equal(revoked.length,1)
+  assert.equal(await active(),null)
+  assert.equal((await fetch(base+'/social',{headers})).status,401)
 })
 
 test('помилка мережі Firebase показується як тимчасова помилка сервісу', async t => {

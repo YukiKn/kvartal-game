@@ -649,7 +649,7 @@ export default function App() {
       {gameMode !== 'board' && room?.status === 'playing' && <button className="board-reminder" onClick={()=>setGameMode('board')}>
         Квартал · {room.players[room.turn]?.id === you ? 'Ваш хід' : 'Ходить '+room.players[room.turn]?.name} <Timer room={room} offset={connection.clock.current}/> <ArrowRight size={16}/></button>}
       {gameMode !== 'poker' && pokerTurn && <button className="board-reminder" onClick={()=>setGameMode('poker')}>Покер · Ваш хід <ArrowRight size={16}/></button>}
-      {gameMode !== 'durak' && you && !!durakHand?.deadline && !durakHand.pendingCheat && durakHand.seats[durakHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('durak')}>Дурень · Ваш хід <ArrowRight size={16}/></button>}
+      {gameMode !== 'durak' && you && !!durakHand?.deadline && !durakHand.checking && durakHand.seats[durakHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('durak')}>Дурень · Ваш хід <ArrowRight size={16}/></button>}
       {gameMode !== 'blackjack' && you && bjHand?.seats[bjHand.turn]?.id===you && <button className="board-reminder" onClick={()=>setGameMode('blackjack')}>Блекджек · Ваш хід <ArrowRight size={16}/></button>}
   </div>
 

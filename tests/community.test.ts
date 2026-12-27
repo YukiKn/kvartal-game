@@ -5,7 +5,7 @@ import express from 'express'
 import { PGlite } from '@electric-sql/pglite'
 import { createHash } from 'node:crypto'
 import { once } from 'node:events'
-import { createAuthRouter, initializeAuthDatabase, type AuthDatabase } from '../server/auth.ts'
+import { claimRoomInvite, releaseRoomInvite, createAuthRouter, initializeAuthDatabase, type AuthDatabase } from '../server/auth.ts'
 
 test('спільнота · пошук, приватність, чат, дружба, права й теги на чинних сесіях PostgreSQL', async t => {
   const pg = new PGlite()
@@ -20,6 +20,10 @@ test('спільнота · пошук, приватність, чат, друж
     if(name!=='Pending') await db.query(`INSERT INTO kvartal_auth_sessions(token_hash,user_id,expires_at)
       VALUES ($1,$2,NOW()+INTERVAL '1 day')`,[createHash('sha256').update(name).digest('hex'),'uid-'+name])
   }
+  await initializeAuthDatabase(db, 'Olena', 'Synthetic-test-password-42')
+  await initializeAuthDatabase(db, 'oLeNa', 'Synthetic-test-password-42')
+  const unchanged = await db.query('SELECT role, password_hash,username FROM kvartal_auth_users WHERE id=$1',['uid-Olena'])
+  assert.deepEqual(unchanged.rows,[{role:'user',password_hash:null,username:'Olena'}])
   await db.query("INSERT INTO kvartal_auth_game_stats VALUES ('uid-Olena','poker',8,3)")
   const events:string[]=[]
   const directEvents:string[]=[]
@@ -88,6 +92,19 @@ test('спільнота · пошук, приватність, чат, друж
   await call('Olena',gameInvite,'POST',{code:'K7M4Q',game:'durak'},201)
   const invite=await db.query("SELECT inviter_id,invitee_id,game FROM kvartal_auth_invites WHERE room_code='K7M4Q'")
   assert.deepEqual(invite.rows,[{inviter_id:'uid-Olena',invitee_id:'uid-Bohdan',game:'durak'}])
+
+  const inviteId = (await db.query("SELECT id FROM kvartal_auth_invites WHERE room_code='K7M4Q'")).rows[0].id
+  const claim = () => claimRoomInvite(db,'uid-Bohdan',inviteId,'K7M4Q')
+  assert.equal(await claim(),null)
+  await call('Bohdan','invites/'+inviteId+'/accept','POST')
+  assert.equal(await claimRoomInvite(db,'uid-Stepan',inviteId,'K7M4Q'),null)
+  const claims = (await Promise.all([claim(),claim()])).filter((stamp): stamp is string => stamp !== null)
+  assert.equal(claims.length,1)
+  await releaseRoomInvite(db,'uid-Bohdan',inviteId,'K7M4Q','2000-01-01T00:00:00Z')
+  assert.equal(await claim(),null)
+  await releaseRoomInvite(db,'uid-Bohdan',inviteId,'K7M4Q',claims[0])
+  assert.ok(await claim())
+  assert.equal(await claim(),null)
 
   const chat='community/chat', players='community/players', olena=players+'/uid-Olena', bohdan=players+'/uid-Bohdan'
   await call('Guest',chat,'GET',undefined,401)

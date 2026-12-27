@@ -475,7 +475,8 @@ export function RouletteTable({
   const maxBet = Math.min(MAX_BET, balance)
   const parsedBet = Number(bet)
   const validBet = bet.trim() !== '' && Number.isSafeInteger(parsedBet) && parsedBet >= 1 && parsedBet <= maxBet
-  const locked = Boolean(pending || spinning || myPendingBet)
+  const beforeOpening = now + offset < (pendingRound?.opensAt ?? 0)
+  const locked = Boolean(beforeOpening || pending || spinning || myPendingBet)
   const canConfirm = Boolean(you && balance > 0 && !locked && validBet && (!pendingRound || remainingMs > 0))
   const factor = payoutMultiplier(pick)
   const potentialPayout = validBet ? parsedBet * factor : 0
@@ -812,7 +813,7 @@ export function RouletteTable({
                 <CircleDot size={17} className={spinning ? 'casino-spin-icon' : undefined} />
                 {spinning
                   ? (spinPhase === 'rolling' ? 'Кулька докатується…' : 'Колесо крутиться…')
-                  : myPendingBet
+                  : beforeOpening ? 'Очікуємо відкриття ставок' : myPendingBet
                     ? 'Ставку підтверджено'
                     : pendingRound && seconds > 0
                       ? `Підтвердити ставку · ${seconds} с`

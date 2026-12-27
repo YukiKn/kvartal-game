@@ -58,7 +58,6 @@ export function applyCupsAction(room: Pick<RoomState, 'players' | 'cardGames' | 
   requireGame(current?.status === 'playing' && current.revision === action.revision, 'Раунд уже змінився.')
   const won = action.cup === current.coinCup
   const payout = cupsPayout(current.coinCup, action.cup, current.bet)
-  requireGame(game.balance + payout <= CUPS_MAX_BALANCE, 'Перевищено ліміт балансу.')
   game.balance += payout
   current.status = won ? 'won' : 'lost'
   current.pickedCup = action.cup

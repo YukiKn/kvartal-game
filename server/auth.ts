@@ -32,6 +32,7 @@ type AuthOptions = {
   firebaseAppId?: string
   verifyFirebaseIdToken?: (idToken: string) => Promise<FirebaseIdentity>
   firebaseRequest?: (method: string, body: Record<string, unknown>) => Promise<Record<string, unknown>>
+  sessionRevoked?: (tokenHash: string) => void
   secureCookies?: boolean
   adminUsername?: string
   adminPassword?: string
@@ -202,12 +203,15 @@ export async function initializeAuthDatabase(db: AuthDatabase, adminUsername?: s
     const username = adminUsername.trim()
     if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) throw new Error('ADMIN_USERNAME must contain 3–32 letters, numbers, or underscores.')
     const passwordHash = await hashPassword(adminPassword)
-    await db.query(`
+    const admin = await db.query(`
       INSERT INTO kvartal_auth_users (id, username, password_hash, role, email_verified_at)
       VALUES ($1, $2, $3, 'admin', NOW())
-      ON CONFLICT (username) DO UPDATE SET password_hash = EXCLUDED.password_hash,
-        role = 'admin', email_verified_at = COALESCE(kvartal_auth_users.email_verified_at, NOW()), updated_at = NOW()
+      ON CONFLICT (lower(username)) WHERE username IS NOT NULL DO UPDATE
+        SET username = EXCLUDED.username, password_hash = EXCLUDED.password_hash, updated_at = NOW()
+        WHERE kvartal_auth_users.role = 'admin' AND kvartal_auth_users.email IS NULL
+      RETURNING id
     `, [randomUUID(), username, passwordHash])
+    if (!admin.rows.length) console.warn('Акаунт власника не оновлено через конфлікт нікнейму.')
   }
 }
 
@@ -282,17 +286,22 @@ export async function userForSessionToken(db: AuthDatabase | null, token: string
   return result.rows[0] ? publicUser(result.rows[0]) : null
 }
 
-export async function validRoomInvite(db: AuthDatabase | null, userId: string | null, inviteId: string | undefined, code: string) {
-  if (!db || !userId || !inviteId) return false
-  const result = await db.query(`SELECT id FROM kvartal_auth_invites WHERE id=$1 AND invitee_id=$2
-    AND room_code=$3 AND expires_at>NOW() AND accepted_at IS NOT NULL AND joined_at IS NULL`, [inviteId, userId, code])
-  return Boolean(result.rows[0])
+// Re-read the account at the authorization boundary of a long-lived connection.
+export async function activeSocketAccount(db: AuthDatabase | null, token: string, ready: () => boolean | Promise<boolean>, expectedId: string) {
+  const user = await userForSessionToken(db, token, ready)
+  return user?.id === expectedId ? user : null
 }
-export async function consumeRoomInvite(db: AuthDatabase | null, userId: string | null, inviteId: string | undefined, code: string) {
-  if (!db || !userId || !inviteId) return false
-  const result = await db.query(`UPDATE kvartal_auth_invites SET joined_at=NOW() WHERE id=$1 AND invitee_id=$2
-    AND room_code=$3 AND expires_at>NOW() AND accepted_at IS NOT NULL AND joined_at IS NULL RETURNING id`, [inviteId,userId,code])
-  return Boolean(result.rows[0])
+
+export async function claimRoomInvite(db: AuthDatabase, userId: string, inviteId: string, code: string): Promise<string | null> {
+  const result = await db.query(`UPDATE kvartal_auth_invites SET joined_at=clock_timestamp()
+    WHERE id=$1 AND invitee_id=$2 AND room_code=$3 AND expires_at>NOW()
+      AND accepted_at IS NOT NULL AND joined_at IS NULL RETURNING joined_at::text AS stamp`, [inviteId,userId,code])
+  return result.rows[0]?.stamp ?? null
+}
+
+export async function releaseRoomInvite(db: AuthDatabase, userId: string, inviteId: string, code: string, stamp: string) {
+  await db.query(`UPDATE kvartal_auth_invites SET joined_at=NULL
+    WHERE id=$1 AND invitee_id=$2 AND room_code=$3 AND joined_at=$4::timestamptz`, [inviteId,userId,code,stamp])
 }
 
 export function createAuthRouter(options: AuthOptions) {
@@ -420,7 +429,10 @@ export function createAuthRouter(options: AuthOptions) {
     }
     const row = await findOrCreateFirebaseUser(identity, true)
     // Firebase resets invalidate its tokens. Retire older game sessions on the next login too.
-    if (validSince > 0) await db!.query('DELETE FROM kvartal_auth_sessions WHERE user_id=$1 AND created_at < to_timestamp($2)', [row.id, validSince])
+    if (validSince > 0) {
+      const expired = await db!.query('DELETE FROM kvartal_auth_sessions WHERE user_id=$1 AND created_at < to_timestamp($2) RETURNING token_hash', [row.id, validSince])
+      for (const session of expired.rows) options.sessionRevoked?.(session.token_hash)
+    }
     await createSession(String(row.id), response)
     response.set('Cache-Control', 'no-store').json({ user: publicUser(row) })
   }
@@ -664,9 +676,17 @@ export function createAuthRouter(options: AuthOptions) {
   })
 
   router.post('/logout', async (request, response) => {
-    if (db && await options.ready()) {
-      const token = cookieToken(request)
-      if (token) try { await db.query('DELETE FROM kvartal_auth_sessions WHERE token_hash = $1', [hashToken(token)]) } catch { /* Cookie is still cleared below. */ }
+    const token = cookieToken(request)
+    if (token) {
+      try {
+        if (!db || !await options.ready()) throw new Error('database unavailable')
+        const hash = hashToken(token)
+        await db.query('DELETE FROM kvartal_auth_sessions WHERE token_hash = $1', [hash])
+        options.sessionRevoked?.(hash)
+      } catch {
+        response.status(503).json({error:'Не вдалося завершити сеанс. Спробуйте ще раз.'})
+        return
+      }
     }
     clearSessionCookie(response, secure)
     response.set('Cache-Control', 'no-store').json({ ok: true })

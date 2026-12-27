@@ -4,11 +4,13 @@ import type { CardGameState, CardGameView, PlayingCard, RoomState } from '../sha
 import { cashOut } from '../shared/cards.ts'
 export { blackjackValue } from '../shared/cards.ts'
 import { GameError } from './game.ts'
+import { maximumRoulettePayout } from './roulette.ts'
+import { CUPS_MAX_BALANCE, CUPS_MULTIPLIER } from '../shared/cups.ts'
 import { cupsRoundView } from './cups.ts'
 
 const bet = z.number().int().min(1).max(100_000)
 export const cardActionSchema = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('grant'), to: z.uuid(), amount: z.number().int().min(1).max(100_000) }).strict(),
+  z.object({ type: z.literal('grant'), revision:z.number().int().nonnegative(), to: z.uuid(), amount: z.number().int().min(1).max(100_000) }).strict(),
   z.object({type:z.literal('minerStart'),bet,count:z.number().int().min(1).max(5)}).strict(),
   z.object({type:z.literal('minerPick'),index:z.number().int().min(0).max(24),revision:z.uuid()}).strict(),
   z.object({type:z.literal('minerCash'),revision:z.uuid()}).strict(),
@@ -31,16 +33,21 @@ function takeBet(game: CardGameState, amount: number) {
   game.balance -= amount
 }
 export {bestPoker, compareScores} from '../shared/poker.ts'
-export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 'host'>, playerId: string, action: CardAction) {
+export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 'host' | 'grantRevision' | 'rouletteGame'>, playerId: string, action: CardAction) {
   const player = room.players.find(item => item.id === playerId)
   requireGame(player, 'Гравець недоступний.')
   room.cardGames ??= {}
   if (action.type === 'grant') {
     requireGame(room.host === playerId, 'Тільки організатор може видавати валюту.')
     requireGame(room.players.some(item => item.id === action.to && !item.withdrawn), 'Гравця не знайдено.')
+    requireGame(action.revision === (room.grantRevision ?? 0), 'Баланс уже оновлено. Перевірте останню видачу.')
     const recipient = room.cardGames[action.to] ??= { balance: 0 }
-    requireGame(recipient.balance + action.amount <= 1_000_000_000, 'Перевищено ліміт балансу.')
+    const bet = room.rouletteGame?.pending?.bets.find(item => item.player === action.to)
+    const rouletteCredit = bet ? maximumRoulettePayout(bet.pick, bet.stake) : 0
+    const cupsCredit = recipient.cups?.status === 'playing' ? recipient.cups.bet * CUPS_MULTIPLIER : 0
+    requireGame(recipient.balance + action.amount + rouletteCredit + cupsCredit <= CUPS_MAX_BALANCE, 'Перевищено ліміт балансу.')
     recipient.balance += action.amount
+    room.grantRevision = action.revision + 1
     return
   }
   const game = room.cardGames[playerId] ??= { balance: 0 }

@@ -262,7 +262,7 @@ function useTrickMotion(revision:string,layout:HandLayout,order:DurakHandOrder,w
 type DurakRound = NonNullable<DurakView['hand']>
 function DurakField({room,h,you,send,busy,layout,changeLayout,cardOrder,changeCardOrder,offset,openProfile}:{room:PublicRoom;h:DurakRound;you:string|null;send:PokerProps['send'];busy:boolean;layout:HandLayout;changeLayout:(v:HandLayout)=>void;cardOrder:DurakHandOrder;changeCardOrder:(v:DurakHandOrder)=>void;offset:number;openProfile?:(id:string)=>void}) {
   const me=h.seats.find(p=>p.id===you)
-  const mine=!!me && me===h.seats[h.turn] && !h.pendingCheat && !!h.deadline
+  const mine=!!me && me===h.seats[h.turn] && !h.checking && !!h.deadline
   const defending=h.turn===h.defender
   const hand=me?orderDurakHand(me.hand,h.trump,cardOrder):[]
   const tray=useRef<HTMLDivElement>(null)
@@ -298,11 +298,10 @@ function DurakField({room,h,you,send,busy,layout,changeLayout,cardOrder,changeCa
         <b>Козир {h.trump} · {h.deckCount}</b></div>
       <div className="trick-pairs">{h.piles.length ? h.piles.map(pair=><div className="durak-pair" key={pair[0].rank+pair[0].suit}>
         {pair.map(card=>{
-          const suspected=h.pendingCheat?.card.rank===card.rank && h.pendingCheat.card.suit===card.suit
-          const mayChallenge=!!you && h.pendingCheat?.by!==you && h.seats.some(seat=>seat.id===you && seat.count>0)
-          return suspected && mayChallenge
+          const mayChallenge=!!you && h.cheaters && !!h.deadline && h.seats.some(seat=>seat.id===you && seat.count>0)
+          return mayChallenge
             ? <button className="table-card-challenge" type="button" key={card.rank+card.suit} aria-label={'Перевірити карту '+rankText(card.rank)+card.suit} title="Перевірити цю карту"
-                disabled={busy} onClick={()=>void send({type:'challenge',revision:h.revision})}><Face card={card}/></button>
+                disabled={busy} onClick={()=>void send({type:'challenge',revision:h.revision,card})}><Face card={card}/></button>
             : <Face key={card.rank+card.suit} card={card}/>
         })}</div>) :
         <span>{h.deadline ? mine?'Виберіть карту':h.seats[h.attacker].name+' атакує':'Партію завершено'}</span>}</div>
@@ -344,11 +343,11 @@ function DurakField({room,h,you,send,busy,layout,changeLayout,cardOrder,changeCa
 }
 function DurakDock({h,you,send,busy,offset}:{h:DurakRound;you:string|null;send:PokerProps['send'];busy:boolean;offset:number}) {
   const current=h.seats[h.turn]
-  const mine=!!h.deadline && current?.id===you && !h.pendingCheat
+  const mine=!!h.deadline && current?.id===you && !h.checking
   const defending=h.turn===h.defender
   return <>
-    <div className="club-status" role="status">{!h.pendingCheat && h.message}
-      {h.deadline && !h.pendingCheat && <b>{mine?'Ваш хід':'Ходить '+current.name} · <PokerTimer until={h.deadline} offset={offset}/></b>}
+    <div className="club-status" role="status">{!h.checking && h.message}
+      {h.deadline && !h.checking && <b>{mine?'Ваш хід':'Ходить '+current.name} · <PokerTimer until={h.deadline} offset={offset}/></b>}
       {!!h.cheatBlocked?.includes(you ?? '') && <small>Вас викрили. Шулерство вимкнене до кінця роздачі.</small>}
     </div>
     {mine && (defending || !!h.piles.length) && <div className="club-actions">
@@ -539,7 +538,7 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
     {wallet && host && <Modal title="Видати фішки" close={()=>{clear(); setWallet(false)}}>
       <form className="club-wallet" onSubmit={async e=>{
         e.preventDefault()
-        if (recipient && await act({type:'grant',to:recipient.id,amount:Number(amount)})) setReceipt(recipient.name+' отримує '+fmt(Number(amount)))
+        if (recipient && await act({type:'grant',revision:room.grantRevision ?? 0,to:recipient.id,amount:Number(amount)})) setReceipt(recipient.name+' отримує '+fmt(Number(amount)))
       }}>
         <label className="field">Гравець<select required value={target} onChange={e=>{setTarget(e.target.value); setReceipt('')}}>
           {room.players.filter(p=>!p.withdrawn).map(p=><option key={p.id} value={p.id}>{p.name}{p.id===you?' (ви)':''} · {fmt(balances?.[p.id] ?? 0)}</option>)}

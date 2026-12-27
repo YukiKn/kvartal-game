@@ -41,17 +41,20 @@ export function ensureRouletteRound(room: RoomState, now = Date.now()): boolean 
   return true
 }
 
+export function maximumRoulettePayout(pick: RoulettePick, stake: number) {
+  if (pick.kind === 'number' || (pick.kind === 'color' && pick.value === 'green')) return stake * 36
+  return stake * (pick.kind === 'dozen' ? 3 : 2)
+}
+
 export function confirmRouletteBet(room: RoomState, playerId: string, action: RouletteAction, now = Date.now()) {
   requireGame(room.players.some(item => item.id === playerId && !item.withdrawn), 'Гравець недоступний.')
   const wheel = room.rouletteGame ??= { serial: 0, history: [] }
+  requireGame(now >= (wheel.pending?.opensAt ?? 0), 'Прийом ставок ще не розпочався.')
   requireGame(action.round === wheel.serial + 1 && (!wheel.pending || now < wheel.pending.deadline), 'Прийом ставок завершено.')
   requireGame(!wheel.pending?.bets.some(bet => bet.player === playerId), 'Ви вже підтвердили ставку.')
   const game = room.cardGames?.[playerId]
   requireGame(game && game.balance >= action.bet, 'Недостатньо фішок для ставки. Попросіть організатора поповнити баланс.')
-  const maxFactor = action.pick.kind === 'number' || (action.pick.kind === 'color' && action.pick.value === 'green')
-    ? 36
-    : action.pick.kind === 'dozen' ? 3 : 2
-  const maxPayout = action.bet * maxFactor
+  const maxPayout = maximumRoulettePayout(action.pick, action.bet)
   requireGame(game.balance - action.bet + maxPayout <= 1_000_000_000, 'Перевищено ліміт балансу.')
   game.balance -= action.bet
   const pending = wheel.pending ??= { opensAt: now, deadline: now + BETTING_MS, bets: [] }
@@ -75,7 +78,8 @@ export function settleRoulette(
   const results = wheel.pending.bets.map(({ player, stake, pick }) => {
     const payout = roulettePayout(number, pick, stake)
     const wallet = room.cardGames?.[player]
-    if (wallet) wallet.balance = Math.min(1_000_000_000, wallet.balance + payout)
+    requireGame(wallet, 'Не знайдено гаманець учасника.')
+    wallet.balance += payout
     return { player, stake, kind: pick.kind, value: String(pick.value), payout }
   })
   const spin: RouletteSpin = { id: ++wheel.serial, number, color: rouletteColor(number), at: now, results }

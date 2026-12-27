@@ -10,7 +10,7 @@ export const rulesSchema = z.object({
   parkPot: z.boolean(),
   evenBuilding: z.boolean(),
   roulette: z.boolean().default(true),
-})
+}).strict()
 export const arcadeRulesSchema = z.object({
   durakDeck: z.union([z.literal(24), z.literal(36), z.literal(52)]),
   durakMode: z.enum(['throw-in', 'transfer']),

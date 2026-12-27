@@ -28,6 +28,18 @@ const own = (room: RoomState, id: number, owner: string, level = 0, mortgaged = 
   room.assets[id] = { owner, level, mortgaged }
 }
 
+test('серверний контракт приймає намір ходу без клієнтського результату чи повноважень', () => {
+  const {room,alice,bob,play}=fixture()
+  const before=structuredClone(room)
+  for(const payload of [
+    {type:'roll',dice:[1,1]}, {type:'end',player:alice.id}, {type:'buy',owner:bob.id},
+    {type:'rules',rules:{...room.rules,host:bob.id}}, {type:'achievement',won:true}
+  ]) assert.equal(actionSchema.safeParse(payload).success,false)
+  const other=room.players.find(p=>p.id!==room.players[room.turn].id)!
+  assert.throws(()=>play({type:'roll'},other))
+  assert.deepEqual(room,before)
+})
+
 test('поле має 40 унікальних позицій і 28 об’єктів', () => {
   assert.equal(new Set(board.map(cell => boardCoordinates(cell.id).join(','))).size, 40)
   assert.deepEqual(boardCoordinates(0), [0, 0])

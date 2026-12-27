@@ -13,7 +13,7 @@ export const durakSchema = z.discriminatedUnion('type',[
   z.object({type:z.literal('play'),revision:z.uuid(),index:z.number().int().min(0).max(51)}).strict(),
   z.object({type:z.literal('transfer'),revision:z.uuid(),index:z.number().int().min(0).max(51)}).strict(),
   z.object({type:z.literal('cheat'),revision:z.uuid(),index:z.number().int().min(0).max(51)}).strict(),
-  z.object({type:z.literal('challenge'),revision:z.uuid()}).strict(),
+  z.object({type:z.literal('challenge'),revision:z.uuid(),card:z.object({rank:z.number().int().min(2).max(14),suit:z.enum(['♠','♥','♦','♣'])}).strict()}).strict(),
   z.object({type:z.literal('take'),revision:z.uuid()}).strict(),
   z.object({type:z.literal('pass'),revision:z.uuid()}).strict(),
 ])
@@ -170,7 +170,7 @@ function beginCheat(room:RoomState,h:DurakHand,p:DurakHand['seats'][number],card
   h.pendingCheat={by:p.id,until:now+6000,card,defending}
   h.revision=randomUUID()
   h.deadline=now+6000
-  h.message=p.name+' зробив підозрілий хід · перевірте його за 6 секунд'
+  h.message=p.name+' кладе карту'
 }
 function acceptCheat(room:RoomState,h:DurakHand,now:number) {
   const pending=h.pendingCheat
@@ -206,6 +206,7 @@ export function durakAction(room:RoomState,id:string,a:DurakAction,online:Set<st
   if (a.type==='challenge') {
     ensure(h?.pendingCheat && h.pendingCheat.until>now && h.revision===a.revision,'Час викриття вже минув.')
     const pending=h.pendingCheat
+    ensure(a.card.rank === pending.card.rank && a.card.suit === pending.card.suit, 'Ця карта не порушує правил.')
     ensure(id!==pending.by && h.seats.some(seat=>seat.id===id && seat.hand.length>0),'Викрити може лише інший гравець за столом.')
     const cheater=h.seats.find(seat=>seat.id===pending.by)
     ensure(cheater,'Гравця не знайдено.')
@@ -259,7 +260,7 @@ export function durakView(room:RoomState,you:string|null):DurakView|undefined {
   const t=room.durak
   if (!t) return
   if (!t.hand) return {waiting:t.waiting}
-  const {deck,discard,passed:_passed,positions:_positions,seats,...state}=t.hand
-  return {waiting:t.waiting,hand:{...state,deckCount:deck.length,bottom:deck[0],discardCount:discard.length,
+  const {deck,discard,passed:_passed,positions:_positions,pendingCheat,cheatUses,seats,...state}=t.hand
+  return {waiting:t.waiting,hand:{...state,checking:Boolean(pendingCheat),cheatUses:you ? {[you]:cheatUses?.[you] ?? 0} : {},deckCount:deck.length,bottom:deck[0],discardCount:discard.length,
     seats:seats.map(p=>({...p,hand:p.id===you?p.hand:[],count:p.hand.length}))}}
 }
