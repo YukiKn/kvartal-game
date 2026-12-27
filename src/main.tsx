@@ -15,6 +15,7 @@ import './club.css'
 import './boardTable.css'
 import './motion.css'
 import './responsive.css'
+import './roomSettings.css'
 
 createRoot(document.getElementById('root')!).render(<App />)
 

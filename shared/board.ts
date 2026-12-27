@@ -44,7 +44,7 @@ const cells: (Property | Special)[] = [
   street('100 r.a.d.s. bar', 'sky', 100, [6, 30, 60, 100, 150, 210]),
   chance,
   street('Бра Кабанос', 'sky', 100, [12, 30, 60, 100, 150, 210]),
-  street('Добрий друг', 'sky', 120, [15, 35, 70, 115, 170, 235]),
+  street('Добрий друг', 'sky', 120, [15, 40, 70, 115, 170, 235]),
   { kind: 'jail', name: 'В’язниця' },
   street('Клуб Нульовий', 'rose', 140, [18, 45, 85, 140, 205, 285]),
   utility('Планета Кіно'),
@@ -86,11 +86,21 @@ export function houseCost(cell: Property & { id: number }) {
   return groups[cell.group][2] + Math.max(0, withinGroup) * 10
 }
 
-export const mortgageDurationTurns = 6
+export function initialCapital(base: number, count: number, seat: number) {
+  return count === 4 ? base + (2 * seat - 3) * 5 : base
+}
+
+export function lapBonus(salary: number, lap: number) {
+  return lap >= 30 ? 0 : lap >= 15 ? Math.min(100, salary) : salary
+}
+
+export function mortgageDurationTurns(activePlayers: number) {
+  return Math.max(6, 2 * activePlayers)
+}
 
 export function mortgageTurnsRemaining(asset: Asset, turnNumber = 0) {
   if (!asset.mortgaged) return 0
-  if (asset.mortgageReleaseTurn === undefined) return mortgageDurationTurns
+  if (asset.mortgageReleaseTurn === undefined) return 6 // Legacy saves without a release turn
   const releaseTurn = asset.mortgageReleaseTurn
   const stillInMortgageTurn = asset.mortgagedAtTurn === turnNumber
   return Math.max(0, releaseTurn - turnNumber - Number(stillInMortgageTurn))
@@ -104,7 +114,7 @@ export function turnCountLabel(turns: number) {
   return `${turns} ${word}`
 }
 
-export const stationRents = [25, 50, 80, 120] as const
+export const stationRents = [25, 50, 80, 100] as const
 export const utilityRates = [4, 8] as const
 export const groupRentMultiplier = 2
 export const cardUtilityRate = 10

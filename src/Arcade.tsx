@@ -408,7 +408,7 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
   const made = !bj && me && !me.folded && h ? madeCards([...me.hand,...h.board]) : undefined
   const joined = waiting.some(w=>w.id===you)
   const online = (id:string)=>room.players.find(p=>p.id===id)?.online
-  const capacity = isDurak && room.arcadeRules?.durakDeck===24 ? 4 : 6
+  const capacity = Math.min(room.rules.maxPlayers, isDurak && room.arcadeRules?.durakDeck===24 ? 4 : 6)
   const ready = waiting.filter(p=>online(p.id)).length
   const [buy,setBuy] = useState<string>()
   const max = Math.min(balance,100000)
@@ -432,7 +432,7 @@ function SharedTable({bj,isDurak,durak,room,you,table,balance,busy,offset,send,e
         </text>
       </svg>}
       {dh ? <DurakField room={room} h={dh} you={you} busy={busy} send={send} layout={layout} changeLayout={changeLayout} cardOrder={cardOrder} changeCardOrder={changeCardOrder} offset={offset} openProfile={openProfile}/> : !h ? <><Showcase mode={isDurak?'durak':bj?'blackjack':'poker'}/><h2>{isDurak?'Дурень':bj?'Блекджек':'Покер'} із друзями</h2>
-        <p>2–{capacity} гравців · {equal?'Спільний банк':`Блайнди ${room.arcadeRules?.pokerBlind ?? 1} / ${(room.arcadeRules?.pokerBlind ?? 1)*2} ◎`}</p>
+        <p>{capacity === 2 ? '2' : '2–' + capacity} {capacity <= 4 ? 'гравці' : 'гравців'} · {equal?'Спільний банк':`Блайнди ${room.arcadeRules?.pokerBlind ?? 1} / ${(room.arcadeRules?.pokerBlind ?? 1)*2} ◎`}</p>
         <button className="invite-poker" onClick={invite}><Link2 size={16}/> Запросити друзів · {room.code}</button>
       </> : <>
         <div className="opponents">{opponents.map(p=><div key={p.id} className={'p-seat'+(turn===p?' acting':'')+(p.folded?' folded':'')+(p.payout?' paid':'')}>

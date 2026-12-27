@@ -1,15 +1,20 @@
 import { z } from 'zod'
+import { maxLobbySalary } from './protocol.ts'
 import { rouletteColors, rouletteMaximum, tokenIds } from './city.ts'
 
 export const rulesSchema = z.object({
   startCash: z.number().int().min(500).max(5000),
-  salary: z.number().int().min(0).max(1000),
+  salary: z.number().int().min(0).max(maxLobbySalary),
   turnSeconds: z.number().int().min(30).max(240),
   auctionSeconds: z.number().int().min(10).max(90),
   auctions: z.boolean(),
   parkPot: z.boolean(),
   evenBuilding: z.boolean(),
   roulette: z.boolean().default(true),
+  maxPlayers: z.number().int().min(2).max(6).default(6),
+  trading: z.enum(['open', 'turn', 'noDebt']).default('open'),
+  miniGames: z.boolean().default(true),
+  allowSpectators: z.boolean().default(true),
 }).strict()
 export const arcadeRulesSchema = z.object({
   durakDeck: z.union([z.literal(24), z.literal(36), z.literal(52)]),
@@ -33,8 +38,16 @@ const propertyAction = <T extends string>(value: T) => type(value).extend({ cell
 const bundle = z.object({ cash: amount, cells: z.array(cell).max(28), passes: z.number().int().min(0).max(2) }).strict()
 export const actionSchema = z.discriminatedUnion('type', [
   type('profile').extend({ profile: profileSchema }),
-  type('ready').extend({ ready: z.boolean() }),
-  type('rules').extend({ rules: rulesSchema }),
+  type('ready').extend({ ready: z.boolean(), revision: z.number().int().nonnegative().optional() }),
+  type('rules').extend({
+    rules: rulesSchema, revision: z.number().int().nonnegative().optional(),
+    arcadeRules: arcadeRulesSchema.optional(),
+    access: z.object({
+      listed: z.boolean(), registeredOnly: z.boolean(),
+      // Missing preserves the existing hash. Null explicitly removes it.
+      password: z.string().trim().min(4).max(72).nullable().optional(),
+    }).strict().optional(),
+  }),
   type('removeOffline').extend({ id }), type('start'), type('roll'), type('buy'), type('decline'), type('end'),
   type('draw').extend({ deck: z.union([z.literal(0), z.literal(1)]) }),
   type('roulette').extend({ color: z.enum(rouletteColors), stake: z.number().int().min(1).max(rouletteMaximum) }),

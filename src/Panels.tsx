@@ -1,3 +1,6 @@
+import { applyPreset, detectPreset, presetNames, tradeLabels, tradeRestriction, type Preset } from '../shared/roomSettings.ts'
+import { completionOptions, mortgageFee, rentChanges, tradeBalances } from '../shared/trade.ts'
+import { initialCapital, lapBonus } from '../shared/board.ts'
 import { MessageContent, StickerPicker } from './ChatSticker.tsx'
 import type { StickerId } from '../shared/community.ts'
 import { Avatar, Tags } from './Badge.tsx'
@@ -12,7 +15,7 @@ import { canMortgage, colors, developmentLevels, houseCost, groupRentMultiplier,
   mortgageDurationTurns, properties, rentLabel, rentRate, stationRents, turnCountLabel, utilityRates } from '../shared/board.ts'
 import { category, mapText, type MapCell as Cell } from './boardMaps.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
-import { defaultRules } from '../shared/protocol.ts'
+import { defaultRules, maxLobbySalary } from '../shared/protocol.ts'
 import type { Action, Bundle, Entry, Message, PublicRoom, Rules, Trade as TradeValue } from '../shared/protocol.ts'
 import { CellIcon, TokenIcon, tokenNames, useBoard } from './Icons.tsx'
 import { ownerInitials } from './ownership.ts'
@@ -85,8 +88,8 @@ export function Modal({ title, close, children }: { title: string; close: () => 
 export function RulesContent({ rules = defaultRules }: { rules?: Rules }) {
   return <div className="rule-guide">
     <p>Купуйте компанії, отримуйте оренду та розбудовуйте квартали. Перемагає останній гравець, який не збанкрутував.</p>
-    <div><Flag /><section><b>Хід і дубль</b><p>Кидайте два кубики. Дубль дає ще один кидок після завершення дій. Третій дубль поспіль відправляє до в’язниці. За проходження старту ви отримуєте {money(rules.salary)}.</p></section></div>
-    <div><Gavel /><section><b>Купівля та аукціон</b><p>Вільну компанію можна купити за вказану ціну. Якщо бракує грошей, заставте наявну компанію групи без будівель. Заставлена компанія не приносить оренду: якщо її не викупили, через {turnCountLabel(mortgageDurationTurns)} банк повертає її у вільний продаж. {rules.auctions ? 'Якщо відмовитеся, усі активні гравці можуть робити ставки на аукціоні.' : 'У цій партії аукціони вимкнено.'}</p></section></div>
+    <div><Flag /><section><b>Хід і дубль</b><p>Кидайте два кубики. Дубль дає ще один кидок після завершення дій. Третій дубль поспіль відправляє до в’язниці. За кола 1–14 ви отримуєте {money(rules.salary)}, за 15–29 — {money(lapBonus(rules.salary, 15))}, далі — 0 ₡. У грі вчотирьох стартові суми за чергою — {[0,1,2,3].map(i => money(initialCapital(rules.startCash, 4, i))).join(', ')}.</p></section></div>
+    <div><Gavel /><section><b>Купівля та аукціон</b><p>Вільну компанію можна купити за вказану ціну. Якщо бракує грошей, заставте наявну компанію групи без будівель. Заставлена компанія не дає оренди. На викуп є по два ходи столу за кожного активного гравця на момент застави, щонайменше шість. Потім компанія повертається банку. {rules.auctions ? 'Якщо відмовитеся, усі активні гравці можуть робити ставки на аукціоні.' : 'У цій партії аукціони вимкнено.'}</p></section></div>
     <div><House /><section><b>Компанії</b><p>Повна група без застав подвоює базову оренду вулиць і дозволяє будувати. За хід можна додати один рівень забудови. П’ятий рівень замінює чотири будинки готелем. {rules.evenBuilding && 'Будувати і продавати будівлі потрібно рівномірно.'}</p></section></div>
     <div><LockKeyhole /><section><b>В’язниця</b><p>Перед кидком сплатіть {money(50)}, використайте перепустку або спробуйте викинути дубль. Після третьої невдалої спроби сплатіть збір і пересуньтеся за результатом кидка.</p></section></div>
     <div><ArrowLeftRight /><section><b>Обміни та борги</b><p>Міняйте компанії, крони й перепустки, доплачуйте за різницю та відповідайте зустрічною пропозицією. Активні обміни доступні між ходами.</p></section></div>
@@ -96,8 +99,11 @@ export function RulesContent({ rules = defaultRules }: { rules?: Rules }) {
 }
 
 export function BoardRuleFields({draft, setDraft}: {draft: Rules; setDraft: (value: Rules) => void}) {
+  const [custom, setCustom] = useState(false)
+  const preset = custom ? 'custom' : detectPreset(draft)
+  const change = (rules: Rules) => { setCustom(true); setDraft(rules) }
   const numeric = [
-    ['startCash', 'Капітал, ₡', 500, 5000, crownStep], ['salary', 'За старт, ₡', 0, 1000, crownStep],
+    ['startCash', 'Капітал, ₡', 500, 5000, crownStep], ['salary', 'За старт, ₡', 0, maxLobbySalary, crownStep],
     ['turnSeconds', 'На дію, с', 30, 240, 1], ['auctionSeconds', 'На ставку, с', 10, 90, 1],
   ] as const
   const flags = [
@@ -108,13 +114,30 @@ export function BoardRuleFields({draft, setDraft}: {draft: Rules; setDraft: (val
   ] as const
   return <fieldset className="creation-rules">
     <legend>Квартал</legend>
+    <label className="field">Режим партії
+      <select value={preset} onChange={e => {
+        const id = e.target.value as Preset
+        setCustom(id === 'custom')
+        setDraft(applyPreset(id, draft))
+      }}>{(Object.keys(presetNames) as Preset[]).map(key => <option key={key} value={key}>{presetNames[key]}</option>)}</select>
+    </label>
+    <small className="preset-note">{preset === 'quick' ? 'Короткі таймери, нові обміни у свій хід, без рулетки на полі.'
+      : preset === 'strategy' ? 'Більше часу для переговорів і ставок.' : preset === 'classic' ? 'Стандартні правила «Кварталу».'
+      : 'Налаштуйте суми й таймери для своєї компанії.'} Таймер оновлюється на кожну дію.</small>
+    <label className="field">Торгівля між гравцями
+      <select value={draft.trading} onChange={e => change({ ...draft, trading: e.target.value as Rules['trading'] })}>
+        {Object.entries(tradeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+    </label>
     <div className="form-grid">{numeric.map(([key, label, min, max, step]) => <label className="field" key={key}>{label}
-      <input type="number" min={min * step} max={max * step} step={step} required
+      <input type="number" disabled={key === 'auctionSeconds' && !draft.auctions} min={min * step} max={max * step} step={step} required
         value={Number.isFinite(draft[key]) ? draft[key] * step : ''}
-        onChange={event => setDraft({ ...draft, [key]: event.target.valueAsNumber / step })} />
+        onChange={event => change({ ...draft, [key]: event.target.valueAsNumber / step })} />
     </label>)}</div>
+    <small className="preset-note">За коло можна отримати від 0 до {money(maxLobbySalary)}. З 15-го кола максимум {money(100)}, з 30-го виплати припиняються.</small>
     {flags.map(([key, label]) => <label className="check-line listing-choice" key={key}><input type="checkbox" checked={draft[key]}
-      onChange={event => setDraft({ ...draft, [key]: event.target.checked })} />{label}</label>)}
+      onChange={event => change({ ...draft, [key]: event.target.checked,
+        ...(key === 'auctions' && !event.target.checked ? { auctionSeconds: defaultRules.auctionSeconds } : {}) })} />{label}</label>)}
   </fieldset>
 }
 
@@ -137,7 +160,7 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
   const playing = room.status === 'playing'
   const lobby = room.status === 'lobby'
   return <section className="panel players-panel">
-    <div className="panel-head"><h2><Users size={20} /> Гравці</h2><span className="muted">{room.players.length} / 6</span></div>
+    <div className="panel-head"><h2><Users size={20} /> Гравці</h2><span className="muted">{room.players.length} / {room.rules.maxPlayers}</span></div>
     <div className="player-list">
       {room.players.map((player, index) => {
         const active = playing && room.turn === index
@@ -174,8 +197,9 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
               {'price' in position ? position.label ?? position.name : position.name}</span>
           </div>}
           {playing && self && !self.bankrupt && !player.bankrupt && self.id !== player.id && <button className="player-trade text-button"
-            disabled={pending || room.phase === 'auction'} aria-label={related ? `Переглянути обмін · ${player.name}` : `Запропонувати обмін · ${player.name}`}
-            onClick={() => negotiate(player.id)}><ArrowLeftRight size={15} />{related ? 'Умови обміну' : 'Запропонувати обмін'}</button>}
+            disabled={pending || (!related && !!tradeRestriction(room, you ?? '', true))}
+            title={!related ? tradeRestriction(room, you ?? '', true) : undefined} aria-label={related ? `Переглянути обмін · ${player.name}` : `Запропонувати обмін · ${player.name}`}
+            onClick={() => negotiate(player.id)}><ArrowLeftRight size={15} />{related ? 'Умови обміну' : tradeRestriction(room, you ?? '', true) ? 'Обмін недоступний' : 'Запропонувати обмін'}</button>}
           {lobby && room.host === you && player.id !== you && !player.online && <button className="icon-button remove-seat"
             aria-label={`Звільнити місце · ${player.name}`} title="Звільнити місце" disabled={pending}
             onClick={() => void act({ type: 'removeOffline', id: player.id })}><UserMinus size={14} /></button>}
@@ -292,7 +316,7 @@ export function PropertyCard({ cell, room, you, act, pending }: { cell: Cell; ro
   const buildable = ownGroup && (room?.rules.evenBuilding === false || neighbors.every(item => (item?.level ?? 0) >= (asset?.level ?? 0)))
   const sellable = room?.rules.evenBuilding === false || neighbors.every(item => (item?.level ?? 0) <= (asset?.level ?? 0))
   const special = {
-    start: `Бонус за проходження · ${money(room?.rules.salary ?? defaultRules.salary)}`,
+    start: `Бонус за наступне коло · ${money(lapBonus(room?.rules.salary ?? defaultRules.salary, (room?.players.find(p => p.id === you)?.lapsCompleted ?? 0) + 1))}`,
     chance: 'На своєму ході натисніть колоду «Шанс» у центрі поля.',
     civic: 'На своєму ході натисніть колоду «Міський фонд» у центрі поля.',
     tax: 'Сплатіть збір, коли зупинилися на цій клітинці.',
@@ -335,7 +359,7 @@ export function PropertyCard({ cell, room, you, act, pending }: { cell: Cell; ro
         {asset.mortgaged ? <button className="button secondary" disabled={pending || room?.phase === 'debt' || owner.cash < redemption}
           onClick={() => void act({ type: 'redeem', cell: cell.id })}>Викупити за {money(redemption)}</button>
           : <button className="button secondary" disabled={pending || !room || !canMortgage(cell, room.assets)}
-            onClick={() => void act({ type: 'mortgage', cell: cell.id })}>Заставити за {money(cell.price / 2)}</button>}
+            onClick={() => void act({ type: 'mortgage', cell: cell.id })}>Заставити за {money(cell.price / 2)} · {turnCountLabel(mortgageDurationTurns(room!.players.filter(p => !p.bankrupt).length))}</button>}
       </div>}
     </> : <p className="muted">{special[cell.kind]}{cell.kind === 'tax' ? ' ' + money(cell.amount!) : ''}</p>}
   </div>
@@ -354,7 +378,7 @@ export function MortgagePurchase({ room, you, act, pending, owned, close }: {
   const eligible = properties.filter(cell => room.assets[cell.id]?.owner === self.id && canMortgage(cell, room.assets))
   const shortfall = Math.max(0, target.price - self.cash)
   return <div className="mortgage-purchase">
-    <p><b>{target.name}</b> коштує {money(target.price)}. Ваш баланс {money(self.cash)}. Застава триває {turnCountLabel(mortgageDurationTurns)}. Потім банк повертає компанію у вільний продаж.
+    <p><b>{target.name}</b> коштує {money(target.price)}. Ваш баланс {money(self.cash)}. Застава триває {turnCountLabel(mortgageDurationTurns(room.players.filter(p => !p.bankrupt).length))}. Потім банк повертає компанію у вільний продаж.
       {shortfall > 0 ? <> Бракує <b>{money(shortfall)}</b>.</> : <> Можна купувати.</>}</p>
     {eligible.length ? <div className="asset-list">{eligible.map(cell =>
       <article className="asset-row mortgage-row" key={cell.id}>
@@ -390,22 +414,83 @@ function BundleFields({ title, player, room, value, set }: {
   </fieldset>
 }
 const emptyBundle: Bundle = { cash: 0, cells: [], passes: 0 }
-export function TradeForm({ room, you, send, pending, targetId, counter }: {
-  room: PublicRoom; you: string; send: Act; pending: boolean; targetId?: string; counter?: TradeValue
+type TradeTerms = Pick<TradeValue, 'from' | 'to' | 'offer' | 'want'>
+function tradeIssue(room: PublicRoom, terms: TradeTerms) {
+  const paused = tradeRestriction(room, terms.from, false)
+  if (paused) return paused
+  if (![terms.offer, terms.want].some(b => b.cells.length || b.passes || b.cash)) return 'Додайте майно, крони або перепустку.'
+  for (const [id, bundle] of [[terms.from, terms.offer], [terms.to, terms.want]] as const) {
+    const p = room.players.find(x => x.id === id && !x.bankrupt)
+    if (!p) return 'Учасник уже вибув.'
+    if (!Number.isInteger(bundle.cash) || bundle.cash < 0) return 'Сума має бути кратною 10 ₡.'
+    if (bundle.cash > p.cash || bundle.passes > p.passes) return p.name + ' не має достатньо коштів або перепусток.'
+    if (bundle.cells.some(key => room.assets[key]?.owner !== id)) return 'Власник змінився. Відкрийте обмін знову.'
+    if (bundle.cells.some(key => properties.some(c => c.id === key && c.group &&
+      properties.some(x => x.group === c.group && room.assets[x.id]?.level)))) return 'Спочатку продайте забудову групи.'
+  }
+  const balances = tradeBalances(room, terms)
+  if (balances.some(s => s.balance < 0)) return 'Бракує коштів для збору за заставу.'
+  if (balances.some(s => s.blocked)) return 'Для передачі майна чи коштів треба повністю погасити борг після зборів.'
+}
+function TradePreview({ room, terms }: {room: PublicRoom; terms: TradeTerms}) {
+  const board = useBoard()
+  const name = (id: string) => room.players.find(p => p.id === id)?.name
+  const issue = tradeIssue(room, terms)
+  const balances = tradeBalances(room, terms)
+  const paid = balances.find(s => s.debt && s.balance >= s.debt)?.debt ?? 0
+  return <section aria-live="polite">
+    {balances.map(s => <p key={s.id}><b>{name(s.id)}</b> {money(s.cash)} → {Number.isFinite(s.balance)
+      ? money(s.balance - (s.debt ? paid : 0) + (room.debt?.to === s.id ? paid : 0)) : '—'}
+      {s.fee > 0 && <> · збір {money(s.fee)}</>}
+      {s.debt > 0 && <> · {paid ? 'погашення' : 'борг'} {money(s.debt)}</>}</p>)}
+    {rentChanges(room.assets, terms).map(x => {
+      const asset = room.assets[x.id]
+      return <p key={x.id}>{board[x.id].name} · {name(x.owner)} · оренда {rentLabel(x.before)} → {rentLabel(x.after)}
+        {asset.mortgaged && <> · застава ще {turnCountLabel(mortgageTurnsRemaining(asset, room.turnNumber))}
+          {' · викуп '}{money(Math.floor(properties.find(p => p.id === x.id)!.price / 2) + mortgageFee(x.id))}</>}</p>
+    })}
+    {issue && <p role="status">{issue}</p>}
+  </section>
+}
+
+export function TradeHint({ room, you, choose }: {
+  room: PublicRoom; you: string; choose: (player: string, cell: number, price: number) => void
+}) {
+  const board = useBoard()
+  const [hidden, setHidden] = useState(false)
+  if (hidden || !room.tradeHint || tradeRestriction(room, you, true) || room.status !== 'playing') return null
+  const options = completionOptions(room.assets).filter(x => x.buyer === you && room.tradeHint!.cells.includes(x.cell))
+  if (!options.length) return null
+  return <article className="trade-notice">
+    <h3>Бракує однієї компанії до групи</h3>
+    <p>Запропонуйте власнику обмін. У чернетці можна змінити ціну.</p>
+    {options.map(x => <button type="button" className="button secondary" key={x.cell}
+      onClick={() => { setHidden(true); choose(x.seller, x.cell, x.price) }}>
+      {board[x.cell].name} · {money(x.price)}</button>)}
+    <button type="button" className="button secondary" onClick={() => setHidden(true)}>Пропустити</button>
+  </article>
+}
+
+export function TradeForm({ room, you, send, pending, targetId, counter, suggestion }: {
+  room: PublicRoom; you: string; send: Act; pending: boolean; targetId?: string; counter?: TradeValue; suggestion?: {cell: number; price: number}
 }) {
   const self = room.players.find(player => player.id === you)!
   const peers = room.players.filter(player => player.id !== you && !player.bankrupt)
   const [target, setTarget] = useState(counter?.from ?? targetId ?? peers[0]?.id ?? '')
-  const [offer, setOffer] = useState<Bundle>(counter?.want ?? emptyBundle)
-  const [want, setWant] = useState<Bundle>(counter?.offer ?? emptyBundle)
+  const [offer, setOffer] = useState<Bundle>(counter?.want ?? (suggestion ? { ...emptyBundle, cash: suggestion.price } : emptyBundle))
+  const [want, setWant] = useState<Bundle>(counter?.offer ?? (suggestion ? { ...emptyBundle, cells: [suggestion.cell] } : emptyBundle))
   const peer = peers.find(player => player.id === target)
   const stale = Boolean(counter && !room.trades.some(trade => trade.id === counter.id))
+  const terms = { from: you, to: target, offer, want }
+  const restriction = tradeRestriction(room, you, !counter)
+  const issue = restriction ?? tradeIssue(room, terms)
   return <form className="trade-form" onSubmit={event => {
     event.preventDefault()
-    if (peer && !stale) void send({ type: 'trade', to: peer.id, offer, want, counter: counter?.id })
+    if (peer && !stale && !issue) void send({ type: 'trade', to: peer.id, offer, want, counter: counter?.id })
   }}>
     <label className="field">Гравець<select value={target} disabled={Boolean(counter)} onChange={event => {
       setTarget(event.target.value)
+      if (suggestion) setOffer(emptyBundle)
       setWant(emptyBundle)
     }}>
       {peers.map(player => <option key={player.id} value={player.id}>{player.name}</option>)}</select></label>
@@ -413,7 +498,9 @@ export function TradeForm({ room, you, send, pending, targetId, counter }: {
       : 'Виберіть компанії в обох колонках. Додайте крони з потрібного боку, якщо домовились про доплату.'}</p>
     {peer && <div className="form-grid"><BundleFields title="Ви віддаєте" player={self} room={room} set={setOffer} value={offer} />
       <BundleFields title="Ви отримуєте" player={peer} room={room} set={setWant} value={want} /></div>}
-    <button className="button primary" disabled={pending || !peer || stale || room.phase === 'auction'}>
+    {restriction && <p role="status">{restriction}</p>}
+    {peer && !stale && !restriction && <TradePreview room={room} terms={terms} />}
+    <button className="button primary" disabled={pending || !peer || stale || !!issue}>
       <ArrowLeftRight size={16} /> {counter ? 'Надіслати зустрічну' : 'Запропонувати обмін'}</button>
   </form>
 }
@@ -431,9 +518,10 @@ export function TradeNotice({ room, trade, you, pending, act, counter }: {
     <h3><ArrowLeftRight size={16} /> {(trade.revision ?? 1) > 1 ? 'Зустрічна пропозиція' : 'Пропозиція обміну'} · {member?.name}</h3>
     <p><b>Ви віддаєте</b> {summarize(board, received ? trade.want : trade.offer)}</p>
     <p><b>Ви отримуєте</b> {summarize(board, received ? trade.offer : trade.want)}</p>
-    <div className="action-group">{received && <button className="button primary" disabled={pending || room.phase === 'auction'}
+    <TradePreview room={room} terms={trade} />
+    <div className="action-group">{received && <button className="button primary" disabled={pending || !!tradeIssue(room, trade)}
       onClick={() => void act({ type: 'accept', id: trade.id })}>Прийняти</button>}
-      {received && <button type="button" className="button secondary" disabled={pending || room.phase === 'auction'}
+      {received && <button type="button" className="button secondary" disabled={pending || !!tradeRestriction(room, trade.to, false)}
         onClick={counter}>Зустрічна пропозиція</button>}
       <button className="button secondary" disabled={pending || room.phase === 'auction'}
         onClick={() => void act({ type: 'reject', id: trade.id })}>{received ? 'Відхилити' : 'Скасувати'}</button></div>

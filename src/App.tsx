@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowLeft, Mail, Map as MapIcon, MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
-  Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
+  Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
 import { colors, minimumBid, money, rentChargeLabel } from '../shared/board.ts'
 import type { Cell } from '../shared/board.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
@@ -18,10 +18,12 @@ import { HomeChat } from './Community.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { CardDetail, DeckShelf, deckNames, Roulette } from './CityTable.tsx'
 import { Activity, RoomChat, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
-  RulesContent, BoardRuleFields, Timer, TradeForm, TradeNotice } from './Panels.tsx'
+  RulesContent, BoardRuleFields, Timer, TradeForm, TradeHint, TradeNotice } from './Panels.tsx'
 import type { Act, Profile } from './Panels.tsx'
 import { lastSession, roomFromUrl, savedSession, spectatorFromUrl, useConnection } from './connection.ts'
 import { useFieldScreen } from './useFieldScreen.ts'
+import { AccessFields, RoomSettings, initialAccess } from './RoomSettings.tsx'
+import { detectPreset, presetNames, tradeRestriction } from '../shared/roomSettings.ts'
 import { Invite } from './Invite.tsx'
 import { HomeScreen } from './HomeScreen.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
@@ -35,7 +37,7 @@ import type { AuthUser, AuthSection } from './AuthDialog.tsx'
 import { NotificationsPopover } from './NotificationsPopover.tsx'
 import type { SiteNotifications } from './NotificationsPopover.tsx'
 
-type Panel = 'maps' | 'help' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
+type Panel = 'roomSettings' | 'maps' | 'help' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
 function copyText(text: string) {
   if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(text)
   const input = document.createElement('textarea')
@@ -78,7 +80,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     if (self) actions = <>
       {room.players.length < 2 && <button className="button primary" onClick={() => open('invite')}><Link2 size={16}/>Запросити друзів</button>}
       <button className={`button ${self.ready || room.players.length < 2 ? 'secondary' : 'primary'}`} disabled={pending}
-        onClick={() => void act({ type: 'ready', ready: !self.ready })}><Check size={16} /> {self.ready ? 'Скасувати готовність' : 'Позначити готовність'}</button>
+        onClick={() => void act({ type: 'ready', ready: !self.ready, revision: room.settingsRevision ?? 0 })}><Check size={16} /> {self.ready ? 'Скасувати готовність' : 'Позначити готовність'}</button>
       {room.host === you && room.players.length >= 2 && <button className={`button ${canStart ? 'primary' : 'secondary'}`} disabled={pending || !canStart}
         onClick={click('start')}><ArrowRight size={16} /> Почати партію</button>}
     </>
@@ -94,7 +96,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
       const leader = room.players.find(player => player.id === auction.leader)
       const minBid = minimumBid(board[auction.cell], auction.price)
       title = `Аукціон · ${board[auction.cell].name}`
-      detail = leader ? `${leader.name} лідирує зі ставкою ${money(auction.price)}.` : `Перша ставка від ${money(minBid)}.`
+      detail = leader ? `${leader.name} лідирує зі ставкою ${money(auction.price)}. Мінімум ${money(minBid)}.` : `Перша ставка від ${money(minBid)}.`
       if (self && !self.bankrupt && !auction.passed.includes(self.id) && auction.leader !== self.id) {
         actions = <><form className="bid-form" onSubmit={event => { event.preventDefault(); void act({ type: 'bid', amount: fromCrowns(Number(bid)) }) }}>
           <input type="number" required step={crownStep} min={toCrowns(minBid)} max={toCrowns(self.cash)} placeholder={String(toCrowns(minBid))}
@@ -119,6 +121,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
       const cell = board[current.position]
       const shortfall = 'price' in cell ? Math.max(0, cell.price - current.cash) : 0
       detail = `${cell.name}${isTurn && shortfall ? ' · бракує ' + money(shortfall) : ''}`
+      if (isTurn && room.rules.auctions) detail += ' · торги від ' + money(minimumBid(cell, 0))
       if (isTurn && 'price' in cell) actions = <>
         {shortfall > 0 && <button className="button secondary" disabled={pending} onClick={() => open('mortgagePurchase')}>
           <LockKeyhole size={16} /> Заставити компанії
@@ -146,7 +149,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
       </>
     }
     if (isTurn && room.phase !== 'auction' && room.phase !== 'draw' && room.phase !== 'roulette') actions = <>{actions}<button className="button secondary trade-button"
-      disabled={pending} onClick={() => open('trade')}><ArrowLeftRight size={16} /> Обмін</button></>
+      disabled={pending || !!tradeRestriction(room, you ?? '', true)} onClick={() => open('trade')}><ArrowLeftRight size={16} /> {tradeRestriction(room, you ?? '', true) ? 'Обміни після сплати боргу' : 'Обмін'}</button></>
   }
   return <section className="control-bar" aria-label="Поточні дії">
     <div className="control-main">
@@ -303,6 +306,7 @@ export default function App() {
   const self = room?.players.find(player => player.id === you)
   const sounds = useBoardSounds(room, you)
   const [tradeTarget, setTradeTarget] = useState<string>()
+  const [suggestion, setSuggestion] = useState<{cell: number; price: number}>()
   const [tradeDraft, setTradeDraft] = useState<Trade>()
   const [tradeView, setTradeView] = useState<string>()
   const [initialRoute] = useState(() => parseEntryRoute(location.search))
@@ -337,16 +341,14 @@ export default function App() {
   const [boardDraft, setBoardDraft] = useState(defaultRules)
   const [arcadeDraft, setArcadeDraft] = useState(defaultArcadeRules)
   function beginCreation() {
+    setAccess(initialAccess)
     setBoardDraft(defaultRules)
     setArcadeDraft(defaultArcadeRules)
     setMode('create')
     setError('')
   }
-  const [listed, setListed] = useState(true)
-  const [passwordEnabled,setPasswordEnabled]=useState(false)
-  const [creationPassword, setCreationPassword] = useState('')
+  const [access, setAccess] = useState(initialAccess)
   const [joinPassword, setJoinPassword] = useState('')
-  const [registeredOnly,setRegisteredOnly]=useState(false)
   const [inviteId,setInviteId]=useState<string>()
   const [fromList,setFromList]=useState(false)
   const screen = useFieldScreen()
@@ -453,8 +455,20 @@ export default function App() {
   const joining = !room && mode === 'join' && !spectator && !restoring && connected && /^[A-Z0-9]{5}$/.test(code)
   const { rpc } = connection
   useEffect(()=>{
+    if (room && !room.rules.miniGames && gameMode !== 'board') { setGameMode('board'); return }
     if (connected && !restoring && room?.code) void rpc('mode',gameMode).catch(()=>{})
-  },[rpc,connected,restoring,room?.code,gameMode,you])
+  },[rpc,connected,restoring,room?.code,room?.rules.miniGames,gameMode,you])
+  const lastRules = useRef<{code:string; revision:number} | null>(null)
+  useEffect(() => {
+    if (!room) { lastRules.current = null; return }
+    const previous = lastRules.current
+    const revision = room.settingsRevision ?? 0
+    if (previous?.code === room.code && previous.revision !== revision && room.settingsNotice) setNotice(room.settingsNotice)
+    lastRules.current = { code:room.code, revision }
+  }, [room?.code, room?.settingsRevision, room?.settingsNotice])
+  useEffect(() => {
+    if (selectedLobby?.rules?.allowSpectators === false) setSpectator(false)
+  }, [selectedLobby?.rules?.allowSpectators])
   useEffect(() => {
     setTaken([])
     if (!joining) return
@@ -507,8 +521,7 @@ export default function App() {
     if (await run(() => connection.exit(permanent))) {
       screen.restore()
       openHomeMenu()
-      setCreationPassword('')
-      setPasswordEnabled(false)
+      setAccess(initialAccess)
       close()
     }
   }
@@ -537,11 +550,11 @@ export default function App() {
   function show(next: Panel) {
     setCell(undefined)
     setError('')
-    if (next === 'trade') { setTradeTarget(undefined); setTradeDraft(undefined) }
+    if (next === 'trade') { setTradeTarget(undefined); setTradeDraft(undefined); setSuggestion(undefined) }
     if (next === 'profile' && self) setProfile({ name: authUser?.username ?? self.name, color: self.color, token: self.token })
     setPanel(next)
   }
-  function negotiate(playerId: string) {
+  function negotiate(playerId: string, cell?: number, price?: number) {
     const existing = room?.trades.find(trade => (trade.from === you && trade.to === playerId) || (trade.to === you && trade.from === playerId))
     if (existing) {
       setTradeView(existing.id)
@@ -549,6 +562,7 @@ export default function App() {
     } else {
       show('trade')
       setTradeTarget(playerId)
+      if (cell !== undefined && price !== undefined) setSuggestion({cell, price})
     }
   }
   function counterOffer(trade: Trade) {
@@ -617,11 +631,15 @@ export default function App() {
       return false
     }
     const data = { ...entryProfile, name: (authUser?.username ?? profile.name).trim() }
-    const joined = await run(() => mode === 'create' ? connection.attach('create', { ...data, listed, registeredOnly, mode: target,
-      ...(target === 'board' ? { rules: boardDraft } : { arcadeRules: arcadeDraft }),
-      password: passwordEnabled ? creationPassword : undefined })
+    const joined = await run(() => mode === 'create' ? connection.attach('create', { ...data, listed: access.listed, registeredOnly: access.registeredOnly, mode: target,
+      rules: boardDraft, arcadeRules: arcadeDraft, password: access.passwordEnabled ? access.password : undefined })
       : connection.attach('join', { code, mode: target, profile: data, spectator, fromList, password: joinPassword || undefined, inviteId }))
-    if (joined) { setGameMode(target); setEntryView('mode') }
+    if (joined) {
+      setAccess(initialAccess)
+      setJoinPassword('')
+      setGameMode(target)
+      setEntryView('mode')
+    }
     return joined
   }
   async function receiveInvite(invite:{code:string;game:string;inviteId:string}) {
@@ -659,20 +677,14 @@ export default function App() {
                 <label className="field room-key">Код кімнати<input placeholder="K7M4Q" maxLength={5}
                   autoComplete="off" autoCapitalize="characters" spellCheck={false} value={code} required pattern="[A-Z0-9]{5}"
                   onChange={event => {setCode(event.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''));setFromList(false);setInviteId(undefined);setJoinPassword('');setError('')}} /></label>
-                <label className="check-line listing-choice"><input type="checkbox" checked={spectator}
-                  onChange={event => { setSpectator(event.target.checked); setError('') }} /><Eye size={16}/>Увійти як глядач</label>
+                <label className="check-line listing-choice"><input type="checkbox" disabled={selectedLobby?.rules?.allowSpectators === false} checked={spectator}
+                  onChange={event => { setSpectator(event.target.checked); setError('') }} /><Eye size={16}/>{selectedLobby?.rules?.allowSpectators === false ? 'Глядачів вимкнено' : 'Увійти як глядач'}</label>
                 {(!selectedLobby || selectedLobby.passwordProtected) && <label className="field">Пароль кімнати<input type="password" value={joinPassword} onChange={event=>setJoinPassword(event.target.value)} maxLength={72} autoComplete="current-password" required={selectedLobby?.passwordProtected && !inviteId} placeholder={selectedLobby?.passwordProtected ? 'Введіть пароль' : 'Якщо кімната захищена'}/></label>}
               </>}
               {mode === 'create' && (gameMode === 'board'
                 ? <BoardRuleFields draft={boardDraft} setDraft={setBoardDraft}/>
                 : <ArcadeRuleFields mode={gameMode} rules={arcadeDraft} setRules={setArcadeDraft}/>)}
-              {mode === 'create' && <fieldset className="room-access">
-                <legend>Доступ до кімнати</legend>
-                <label className="check-line listing-choice"><input type="checkbox" checked={listed} onChange={event => setListed(event.target.checked)} />Показувати у відкритих лобі</label>
-                <label className="check-line listing-choice"><input type="checkbox" checked={registeredOnly} onChange={event => setRegisteredOnly(event.target.checked)} />Лише для зареєстрованих</label>
-                <label className="check-line listing-choice"><input type="checkbox" checked={passwordEnabled} onChange={event => setPasswordEnabled(event.target.checked)} />Захистити паролем</label>
-                {passwordEnabled && <label className="field">Пароль кімнати<input type="password" value={creationPassword} onChange={event=>setCreationPassword(event.target.value)} required minLength={4} maxLength={72} autoComplete="new-password" placeholder="Щонайменше 4 символи"/></label>}
-              </fieldset>}
+              {mode === 'create' && <AccessFields rules={boardDraft} change={setBoardDraft} access={access} setAccess={setAccess} board={gameMode === 'board'}/>}
               {!needsAccount && <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || !spectator} readOnlyName={!!authUser?.username} compact/>}
               {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
               {needsAccount ? <button type="button" className="button primary entry-submit" onClick={()=>openAuth()}><LogIn size={17}/>{authUser?.role==='user'?'Обрати нікнейм':'Увійти в акаунт'}</button> :
@@ -683,7 +695,11 @@ export default function App() {
   const resumeLink = previousRoom && mode !== 'browse' ? <button type="button" className="text-button resume-link" disabled={inactive || restoring}
     onClick={() => void resumeLobby(previousRoom, gameMode)}>Повернутися до {previousRoom.code}{previousRoom.playerId === null ? ' як глядач' : ''}<ArrowUpRight size={15} /></button> : undefined
   const soloMode = !room && entryView === 'mode' && mode === 'browse' && isSoloMode(gameMode) ? gameMode : undefined
-  const playerRange = mode === 'create' && gameMode === 'durak' && arcadeDraft.durakDeck === 24 ? '2–4' : gameMode === 'roulette' ? '1–6' : '2–6'
+  const entryCapacity = mode === 'create' ? boardDraft.maxPlayers : mode === 'join' ? selectedLobby?.rules?.maxPlayers ?? 6 : 6
+  const deckSize = mode === 'create' ? arcadeDraft.durakDeck : mode === 'join' ? selectedLobby?.arcadeRules?.durakDeck : undefined
+  const upper = gameMode === 'durak' && deckSize === 24 ? Math.min(entryCapacity, 4) : entryCapacity
+  const lower = gameMode === 'roulette' ? 1 : 2
+  const playerRange = lower === upper ? String(upper) : lower + '–' + upper
   const entryPanel = entryView === 'home' && mode === 'join' ? <section className="panel entry-panel">
     <button type="button" className="icon-button close-join" aria-label="Закрити" onClick={browseRooms}><X size={20}/></button>
     <div className="entry-title">
@@ -692,7 +708,7 @@ export default function App() {
     {entryForm}
     {resumeLink}
   </section> : undefined
-  const modePicker = <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
+  const modePicker = room?.rules.miniGames === false ? <span className="active-mode-badge">Квартал</span> : <ModeTabs mode={gameMode} change={id=>{setGameMode(id); setError('')}}
         turn={room?.status === 'playing' && room.players[room.turn]?.id === you}/>
   if (preparing || (!room && restoring && !connection.delayed)) {
     return <div className="club-loading" role="status">
@@ -729,6 +745,8 @@ export default function App() {
         <span className="active-mode-badge"><ModeIcon size={16} aria-hidden="true" /><span>{modes[gameMode][0]}</span></span>
       </>}
       <div className="table-tools">
+        {room && <button type="button" aria-label="Налаштування кімнати" title="Налаштування кімнати" onClick={() => show('roomSettings')}>
+          <SlidersHorizontal size={18}/><span>Кімната</span></button>}
         {gameMode === 'board' && (room || entryView === 'mode') && <>
           <button type="button" onClick={()=>show('maps')} title={'Мапа · '+mapNames[boardMap]} aria-label={'Мапа · '+mapNames[boardMap]} aria-haspopup="dialog">
             <MapIcon size={18}/><span>{boardMap==='local' ? 'Мапа' : mapNames[boardMap]}</span>
@@ -814,7 +832,7 @@ export default function App() {
             </button>}
             <div className="entry-title">
               <h1 tabIndex={-1} ref={entryHeading}>{mode === 'create' ? 'Нова кімната' : mode === 'join' ? 'Вхід за кодом' : modes[gameMode][0]}</h1>
-              {playerRange && <span><Users size={16}/>{playerRange} гравців</span>}
+              {playerRange && <span><Users size={16}/>{playerRange} {upper <= 4 ? 'гравці' : 'гравців'}</span>}
             </div>
             {mode === 'browse' ? <>
               {!canPlay && <p className="entry-intro">{authUser?.role === 'user' ? 'Оберіть нікнейм у профілі, щоб почати гру.' : 'Увійдіть або зареєструйтеся, щоб створити кімнату чи приєднатися до гри.'}</p>}
@@ -879,6 +897,12 @@ export default function App() {
         </div>
         {room && <aside className="sidebar">
           {sideReminders && reminders}
+            {lobby && <button className="room-overview" type="button" onClick={() => show('roomSettings')}>
+              <strong>{presetNames[detectPreset(room.rules)]}</strong>
+              <span>{money(room.rules.startCash)} · {room.rules.turnSeconds} с · {room.players.length}/{room.rules.maxPlayers} місць</span>
+              <span>{room.host === you ? 'Змінити правила' : 'Переглянути правила'} →</span>
+            </button>}
+            {room.tradeHint && you && <TradeHint key={room.code + you} room={room} you={you} choose={negotiate} />}
             <Players room={room} you={you} act={act} pending={inactive} negotiate={negotiate} owned={() => show('assets')}
               ownerFocus={ownerFocus} focusOwner={focusOwner} openProfile={openPlayerProfile} />
             <section className="panel room-panel">
@@ -899,9 +923,11 @@ export default function App() {
     </main>
 
     {(panel || cell) && <Modal key={cell?.id ?? panel} close={close} title={cell ? 'Картка клітинки' : ({
-      maps: 'Мапа поля', help: 'Правила гри', profile: 'Мій профіль', trade: tradeDraft ? 'Зустрічна пропозиція' : 'Обмін', tradeView: 'Умови обміну', victory: 'Підсумки партії',
+      roomSettings: 'Налаштування кімнати', maps: 'Мапа поля', help: 'Правила гри', profile: 'Мій профіль', trade: tradeDraft ? 'Зустрічна пропозиція' : 'Обмін', tradeView: 'Умови обміну', victory: 'Підсумки партії',
       assets: 'Моя власність', invite: 'Запросити друзів', bankrupt: 'Банкрутство', exit: 'Вийти з гри', leave: 'Залишити кімнату?', cells: 'Клітинки поля', roulette: 'Рулетка', casino: 'Казино', card: 'Картка події', mortgagePurchase: 'Застава для купівлі',
     } as const)[panel!]}>
+      {panel === 'roomSettings' && room && <RoomSettings key={room.code + '-' + (room.settingsRevision ?? 0) + '-' + room.host}
+        room={room} you={you} act={act} pending={inactive} close={close}/>}
       {panel === 'maps' && <div className="map-options">
         {mapIds.map(id => <button key={id} type="button" aria-pressed={id===boardMap} onClick={()=>{
           setBoardMap(id)
@@ -931,7 +957,7 @@ export default function App() {
         act={async action => { const ok = await act(action); if (ok) close(); return ok }} counter={() => counterOffer(viewedOffer)} />
         : <p>Цю пропозицію вже змінено або закрито.</p>)}
       {panel === 'trade' && room && you && <TradeForm key={tradeDraft?.id ?? tradeTarget ?? 'new'}
-        room={room} you={you} pending={inactive} targetId={tradeTarget} counter={tradeDraft} send={async action => {
+        room={room} you={you} pending={inactive} targetId={tradeTarget} counter={tradeDraft} suggestion={suggestion} send={async action => {
         const ok = await act(action)
         if (ok) close()
         return ok
@@ -939,11 +965,8 @@ export default function App() {
       {(panel === 'cells' || panel === 'assets') && <CellDirectory room={room} you={you} ownOnly={panel === 'assets'}
         act={act} pending={inactive} clearError={() => setError('')} />}
       {panel === 'invite' && room && <>
-        {room.host === you && room.status !== 'finished' && <label className="check-line listing-choice">
-          <input type="checkbox" checked={!!room.listed} disabled={inactive}
-            onChange={event => void run(() => rpc('listing', event.target.checked))}/>
-          Показувати в списку лобі
-        </label>}
+        <p>{room.listed ? 'Відкрите лобі' : 'Вхід за кодом або запрошенням'} · {room.rules.allowSpectators ? 'Глядачі дозволені' : 'Без глядачів'}</p>
+        {room.host === you && lobby && <button type="button" className="button secondary" onClick={() => show('roomSettings')}>Змінити доступ</button>}
         <Invite code={room.code} game={gameMode} host={room.host===you} connected={connected} copy={copy}/>
       </>}
       {panel === 'bankrupt' && <><p>Ви передасте активи кредитору або банку й завершите участь у цій партії.</p>

@@ -8,9 +8,12 @@ export type { LobbyPlayerInfo } from './lobby.ts'
 
 export type Rules = z.infer<typeof rulesSchema>
 export type Action = z.infer<typeof actionSchema>
+// Keep the initial lap payment at or below the classic rate in newly configured rooms.
+export const maxLobbySalary = 200
 export const defaultRules: Rules = {
-  startCash: 1500, salary: 200, turnSeconds: 90, auctionSeconds: 25,
+  startCash: 1500, salary: maxLobbySalary, turnSeconds: 90, auctionSeconds: 25,
   auctions: true, parkPot: false, evenBuilding: true, roulette: true,
+  maxPlayers: 6, trading: 'open', miniGames: true, allowSpectators: true,
 }
 export type ArcadeRules = {
   durakDeck: 24 | 36 | 52
@@ -41,12 +44,14 @@ export type Auction = { cell: number; price: number; leader: string | null; pass
 export type Debt = { amount: number; to: string | null; reason: string; after: 'land' | 'move' | 'manage'; steps?: number }
 export type RentCharge = { cell: number; payer: string; owner: string; amount: number; paid: boolean }
 export type Bundle = { cash: number; cells: number[]; passes: number }
-export type Trade = { id: string; from: string; to: string; offer: Bundle; want: Bundle; revision?: number }
+export type Trade = { id: string; from: string; to: string; offer: Bundle; want: Bundle; revision?: number; assetQuote?: string }
 export type Entry = { id: number; at: number; text: string; kind: 'game' | 'money' | 'roll' | 'room' }
 export type Message = { sticker?: StickerId; id: number; at: number; name: string; color: number | null; text: string }
 export type RoomState = {
   version?: number
   commandVersions?: Record<string, number>
+  settingsRevision?: number
+  settingsNotice?: string
   grantRevision?: number
   code: string; host: string; rules: Rules; status: 'lobby' | 'playing' | 'finished'
   listed?: boolean; registeredOnly?: boolean; passwordHash?: string; arcadeRules?: ArcadeRules
@@ -54,6 +59,7 @@ export type RoomState = {
   dice: [number, number] | null; roller: string | null; rollNumber: number; doubles: number; extra: boolean
   assets: Record<number, Asset>; auction: Auction | null; debt: Debt | null
   rentCharge: RentCharge | null; builtThisTurn: boolean
+  tradeHint?: { turn: number; cells: number[] }
   trades: Trade[]; pot: number; winner: string | null; estateAuction: number[]
   logs: Entry[]; chat: Message[]; sequence: number
   pendingDeck: Deck | null; card: RevealedCard | null

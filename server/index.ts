@@ -49,7 +49,7 @@ if (production && !existsSync(index)) throw new Error('Спершу зберіт
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
 for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
-  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/validation.ts']) {
+  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/roomSettings.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
 function currentBuild() {
@@ -219,7 +219,7 @@ async function publicRoom(room: RoomState): Promise<PublicRoom> {
   const viewers = new Map<string,PublicRoom['viewers'][number]>()
   for (const socket of roomSockets(room.code)) {
     const member = socket.data.identity as Identity
-    const mode:GameMode = socket.data.mode ?? 'board'
+    const mode:GameMode = room.rules.miniGames ? socket.data.mode ?? 'board' : 'board'
     if (member.player) {
       const current = modes.get(member.player) ?? new Set<GameMode>()
       modes.set(member.player,current.add(mode))
@@ -357,7 +357,13 @@ async function broadcast(room: RoomState) {
   lastBroadcast.set(room.code, room.version ?? 0)
   updateDirectory(view)
   for (const socket of roomSockets(room.code)) {
+    if (!room.rules.miniGames) socket.data.mode = 'board'
     const you = socket.data.identity?.player ?? null
+    if (!you && !room.rules.allowSpectators) {
+      socket.emit('left', room.code)
+      void detach(socket)
+      continue
+    }
     const snapshot: Snapshot = { commandVersion: room.commandVersions?.[you ?? socket.data.hash] ?? 0, room: view, you, durak:durakView(room,you), poker: pokerView(room,you), blackjack: blackjackView(room,you), serverTime: Date.now(), cardGame: you ? cardView(room.cardGames?.[you]) : undefined,
       balances: you === room.host ? Object.fromEntries(room.players.map(p => [p.id, room.cardGames?.[p.id]?.balance ?? 0])) : undefined }
     socket.emit('room', snapshot)
@@ -380,7 +386,7 @@ async function startRouletteIfActive(code: string): Promise<RoomState | undefine
   if (!hasRouletteViewers(code)) return undefined
   return await write(async tx => {
     const state = await tx.get(code)
-    if (!state || !ensureRouletteRound(state, Date.now())) return undefined
+    if (!state || !state.rules.miniGames || !ensureRouletteRound(state, Date.now())) return undefined
     await tx.save(state)
     return state
   })
@@ -388,8 +394,14 @@ async function startRouletteIfActive(code: string): Promise<RoomState | undefine
 async function bind(socket: Socket, hash: string, identity: Identity, room: RoomState, mode?: GameMode) {
   if (socket.data.identity?.code !== identity.code) await detach(socket)
   if (!socket.connected) return
+  if (!identity.player) {
+    const current = requireValue(await store.get(identity.code), 'Кімнату не знайдено.')
+    if (!current.rules.allowSpectators) throw new GameError('Організатор вимкнув перегляд.')
+    if (current.registeredOnly && !room.registeredOnly) throw new GameError('Умови входу змінилися. Увійдіть знову.')
+    room = current
+  }
   void socket.leave(menuChannel)
-  if (mode) socket.data.mode = mode
+  socket.data.mode = room.rules.miniGames ? (mode ?? socket.data.mode ?? 'board') : 'board'
   socket.data.hash = hash
   socket.data.identity = identity
   void socket.join(identity.code)
@@ -539,12 +551,16 @@ io.on('connection', socket => {
       }).finally(() => { queued-- })
     })
   }
+  function requireMiniGames(room: RoomState) {
+    if (!room.rules.miniGames) throw new GameError('Мініігри в цій кімнаті вимкнено.')
+  }
   async function identity() {
     const member=requireValue(await store.session(socket.data.hash ?? ''), 'Увійдіть до кімнати.')
     const room = member.player ? undefined : await store.get(member.code)
     const account=socket.data.authUser as {id?:string;role?:string}|undefined
     if(member.player && !isPlayableAccount(account,requirePlayerAccount,member.accountId))
       throw new GameError('Увійдіть у свій зареєстрований акаунт, щоб грати.')
+    if(room && !room.rules.allowSpectators) throw new GameError('Організатор вимкнув перегляд.')
     if(room?.registeredOnly && !isPlayableAccount(account,true,member.accountId))
       throw new GameError('Ця кімната доступна лише після входу в зареєстрований акаунт.')
     return member
@@ -623,6 +639,8 @@ io.on('connection', socket => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     if (!isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб створити кімнату й грати.')
     if (requirePlayerAccount && !account?.username) throw new GameError('Спершу збережіть у профілі унікальний нікнейм.')
+    if (registeredOnly && !isPlayableAccount(account)) throw new GameError('Щоб обмежити доступ, увійдіть в акаунт із нікнеймом.')
+    if (mode && mode !== 'board' && rules?.miniGames === false) throw new GameError('Для обраного режиму ввімкніть мініігри.')
     if(account?.role==='user' && account.username) profile.name=account.username
     if(!account?.username && await nicknameTaken(profile.name,account?.id ?? null)) throw new GameError('Цей нікнейм уже використовує інший гравець. Виберіть інший.')
     const member = await write(async tx => {
@@ -653,8 +671,8 @@ io.on('connection', socket => {
     const room = await write(async tx => {
       const state = await lockedRoom(tx, member)
       if (state.host !== member.player) throw new GameError('Видимість лобі змінює організатор.')
-      if (state.status === 'finished') throw new GameError('Партію завершено.')
-      state.listed = listed
+      if (state.status !== 'lobby') throw new GameError('Налаштування закриті після старту.')
+      applyAction(state, state.host, { type:'rules', rules:state.rules, access:{ listed, registeredOnly:!!state.registeredOnly } }, Date.now())
       await tx.save(state)
       return state
     })
@@ -665,11 +683,9 @@ io.on('connection', socket => {
     const room=await write(async tx => {
       const state = await lockedRoom(tx, member)
       if(state.host!==member.player) throw new GameError('Додаткові правила змінює організатор.')
-      if(state.status!=='lobby' || [state.durak?.hand?.deadline,state.poker?.hand?.deadline,state.blackjack?.hand?.deadline].some(Boolean))
-        throw new GameError('Додаткові правила можна змінювати лише до початку роздач.')
-      if (rules.durakDeck===24 && (state.durak?.waiting.length ?? 0)>4)
-        throw new GameError('За столом понад чотири гравці. Оберіть колоду на 36 або 52 карти.')
-      state.arcadeRules={...defaultArcadeRules,...rules}
+      if (state.status !== 'lobby') throw new GameError('Налаштування закриті після старту.')
+      requireMiniGames(state)
+      applyAction(state, state.host, { type:'rules', rules:state.rules, arcadeRules:rules }, Date.now())
       await tx.save(state)
       return state
     })
@@ -697,12 +713,15 @@ io.on('connection', socket => {
         if (room.registeredOnly && !isPlayableAccount(account)) throw new GameError('До цієї кімнати можуть приєднатися лише зареєстровані гравці з нікнеймом.')
         if (fromList && (!room.listed || room.status === 'finished' || !onlinePlayers(code).size))
           throw new GameError('Лобі вже недоступне. Виберіть інше зі списку.')
+        if (mode && mode !== 'board') requireMiniGames(room)
         if (spectator) {
+          if (!room.rules.allowSpectators) throw new GameError('Організатор вимкнув перегляд.')
           if (roomSockets(code).filter(item => !item.data.identity?.player).length >= maxSpectators) throw new GameError('Досягнуто ліміту глядачів.')
           return mint(tx, room, null, profile.name, room.registeredOnly ? account?.id : null, recoveryToken)
         }
-        if (room.status !== 'lobby') throw new GameError('Партія вже почалася. Підключіться як глядач.')
-        if (room.players.length >= 6) throw new GameError('Усі місця зайняті. Підключіться як глядач.')
+        const watch = room.rules.allowSpectators ? ' Підключіться як глядач.' : ''
+        if (room.status !== 'lobby') throw new GameError('Партія вже почалася.' + watch)
+        if (room.players.length >= room.rules.maxPlayers) throw new GameError('Усі місця зайняті.' + watch)
         if (account?.role==='user' && room.players.some(player=>player.accountId===account.id && !player.withdrawn)) throw new GameError('Ваш акаунт уже є в цій кімнаті.')
         const occupied = new Set(room.players.map(player => player.color))
         if (occupied.has(profile.color)) {
@@ -735,6 +754,8 @@ io.on('connection', socket => {
     const room = await write(async tx => {
       const state = requireValue(await tx.get(member.code), 'Кімнату не знайдено.')
       requireValue(await tx.session(hash), 'Сесію не знайдено.')
+      if (!member.player && !state.rules.allowSpectators) throw new GameError('Організатор вимкнув перегляд.')
+      if (state.registeredOnly && !isPlayableAccount(account, true, member.accountId)) throw new GameError('Потрібен відповідний акаунт.')
       const now = Date.now()
       let adjusted = false
       if (member.player && !onlinePlayers(member.code).size) {
@@ -757,6 +778,7 @@ io.on('connection', socket => {
   })
   handle('mode', modeSchema, async mode => {
     const member = await identity()
+    if (mode !== 'board') requireMiniGames(requireValue(await store.get(member.code), 'Кімнату не знайдено.'))
     if (socket.data.mode === mode && (mode !== 'roulette' || (await store.get(member.code))?.rouletteGame?.pending)) return
     socket.data.mode = mode
     const room = (mode === 'roulette' ? await startRouletteIfActive(member.code) : undefined) ?? await store.get(member.code)
@@ -800,7 +822,21 @@ io.on('connection', socket => {
     const room = await write(async tx => {
       const state = await lockedRoom(tx, member)
       const wasFinished=state.status==='finished'
+      if (action.type === 'rules' && state.status === 'lobby') {
+        if (player !== state.host) throw new GameError('Правила налаштовує організатор.')
+        const hasViewers = roomSockets(state.code).some(s => !s.data.identity?.player)
+        if (!action.rules.allowSpectators && hasViewers)
+          throw new GameError('Спочатку дочекайтеся виходу глядачів.')
+        if (action.access?.registeredOnly && !state.registeredOnly && (hasViewers || state.players.some(p => !p.accountId)))
+          throw new GameError('Для обмеження доступу потрібні акаунти всіх гравців і вихід глядачів.')
+      }
+      if ((action.type === 'ready' || action.type === 'rules') && command && state.settingsRevision && action.revision === undefined)
+        throw new GameError('Правила змінилися. Оновіть сторінку та перевірте налаштування.')
       applyAction(state, player, action, Date.now(), onlinePlayers(member.code))
+      if (action.type === 'rules' && action.access?.password !== undefined) {
+        if (action.access.password === null) delete state.passwordHash
+        else state.passwordHash = hashRoomPassword(action.access.password)
+      }
       const completed=!wasFinished && state.status==='finished'
       if (action.type === 'removeOffline') {
         if (state.rouletteGame?.pending?.bets.some(bet => bet.player === action.id))
@@ -823,6 +859,7 @@ io.on('connection', socket => {
     const room = await write(async tx => {
       const state = await lockedRoom(tx, member)
       const now = Date.now()
+      requireMiniGames(state)
       const previousHand = state[game]?.hand
       const beforeDeadline = previousHand?.deadline
       play(state,player,action,onlinePlayers(state.code),now)
@@ -844,6 +881,7 @@ io.on('connection', socket => {
     const player = requireValue(member.player, 'Глядачі не беруть участі у грі.')
     const room = await write(async tx => {
       const state = await lockedRoom(tx, member)
+      requireMiniGames(state)
       confirmRouletteBet(state, player, action)
       refreshSeats(state)
       await tx.save(state)
@@ -856,6 +894,7 @@ io.on('connection', socket => {
     const player = requireValue(member.player, 'Глядачі не беруть участі у грі.')
     const room = await write(async tx => {
       const state = await lockedRoom(tx, member)
+      requireMiniGames(state)
       const outcome = applyCupsAction(state, player, action)
       refreshSeats(state)
       await tx.save(state)
@@ -869,6 +908,7 @@ io.on('connection', socket => {
     const player = requireValue(member.player, 'Глядачі не можуть грати в карти.')
     const room = await write(async tx => {
       const state = await lockedRoom(tx, member)
+      requireMiniGames(state)
       const before=state.cardGames?.[player]?.miner?.status
       applyCardAction(state, player, action)
       const after=state.cardGames?.[player]?.miner?.status
@@ -1042,7 +1082,7 @@ if (await start()) {
           const state = await tx.get(code)
           if (!state) return undefined
           const hadPending = Boolean(state.rouletteGame?.pending)
-          const spin = settleRoulette(state, now, undefined, rouletteActive)
+          const spin = settleRoulette(state, now, undefined, state.rules.miniGames && rouletteActive)
           for (const pay of spin?.results ?? []) {
             const seat = state.players.find(item => item.id === pay.player)
             const extras = new Map<string, AchievementId[]>()

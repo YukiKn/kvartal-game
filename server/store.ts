@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
-import { mortgageDurationTurns } from '../shared/board.ts'
+import { quoteValid } from '../shared/trade.ts'
 import { tokenIds } from '../shared/city.ts'
-import { defaultArcadeRules } from '../shared/protocol.ts'
+import { defaultArcadeRules, defaultRules } from '../shared/protocol.ts'
 import type { CardGameState, CupsGameState, Entry, Message, RoomState, RoulettePayment } from '../shared/protocol.ts'
 
 export type SoloState = { version?: number; game: CardGameState; cupsGame?: CupsGameState; achievements?: string[] }
@@ -27,7 +27,7 @@ export function decodeRoom(serialized: string) {
   room.turnNumber ??= room.status === 'playing' ? 1 : 0
   room.arcadeRules ??= { ...defaultArcadeRules }
   room.registeredOnly ??= false
-  room.rules.roulette ??= true
+  room.rules = { ...defaultRules, ...room.rules }
   room.roulette ??= null
   room.rouletteUsed ??= false
   room.pendingDeck ??= null
@@ -43,8 +43,11 @@ export function decodeRoom(serialized: string) {
   for (const asset of Object.values(room.assets)) {
     if (!asset.mortgaged) continue
     asset.mortgagedAtTurn ??= room.turnNumber
-    asset.mortgageReleaseTurn = asset.mortgagedAtTurn + mortgageDurationTurns + 1
+    // Legacy saves without a deadline used six full table turns.
+    asset.mortgageReleaseTurn ??= asset.mortgagedAtTurn + 7
   }
+  // Do not silently reprice legacy asset offers.
+  room.trades = (room.trades ?? []).filter(t => quoteValid(room.assets, t))
   return room
 }
 
