@@ -8,9 +8,12 @@ export type { LobbyPlayerInfo } from './lobby.ts'
 
 export type Rules = z.infer<typeof rulesSchema>
 export type Action = z.infer<typeof actionSchema>
+// Keep the initial lap payment at or below the classic rate in newly configured rooms.
+export const maxLobbySalary = 200
 export const defaultRules: Rules = {
-  startCash: 1500, salary: 200, turnSeconds: 90, auctionSeconds: 25,
+  startCash: 1500, salary: maxLobbySalary, turnSeconds: 90, auctionSeconds: 25,
   auctions: true, parkPot: false, evenBuilding: true, roulette: true,
+  maxPlayers: 6, trading: 'open', miniGames: true, allowSpectators: true,
 }
 export type ArcadeRules = {
   durakDeck: 24 | 36 | 52
@@ -47,6 +50,8 @@ export type Message = { sticker?: StickerId; id: number; at: number; name: strin
 export type RoomState = {
   version?: number
   commandVersions?: Record<string, number>
+  settingsRevision?: number
+  settingsNotice?: string
   grantRevision?: number
   code: string; host: string; rules: Rules; status: 'lobby' | 'playing' | 'finished'
   listed?: boolean; registeredOnly?: boolean; passwordHash?: string; arcadeRules?: ArcadeRules

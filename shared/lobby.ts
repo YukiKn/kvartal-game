@@ -1,3 +1,4 @@
+import { tradeLabels } from './roomSettings.ts'
 import type { Badge } from './community.ts'
 import type { TokenId } from './city.ts'
 import { money } from './money.ts'
@@ -80,6 +81,8 @@ export function formatLobbyRules(room: Pick<LobbyInfo, 'rules' | 'arcadeRules'>,
         ...(rules.parkPot ? ['Казино-банк'] : []),
         ...(!rules.evenBuilding ? ['Вільна забудова'] : []),
         ...(!rules.roulette ? ['Без рулетки'] : []),
+        ...(rules.trading && rules.trading !== 'open' ? [tradeLabels[rules.trading]] : []),
+        ...(rules.miniGames === false ? ['Без мініігор'] : []),
       ]
   }
 }
@@ -103,8 +106,8 @@ function matchesLobby(room: LobbyInfo, mode: GameMode, needle: string) {
   return normalizeQuery(haystack).includes(needle)
 }
 
-function isWatchOnly(room: LobbyInfo) {
-  return room.playing || room.seats >= 6
+export function isWatchOnly(room: LobbyInfo) {
+  return room.playing || room.seats >= (room.rules?.maxPlayers ?? 6)
 }
 
 export function groupLobbiesByMode(
