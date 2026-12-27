@@ -197,10 +197,11 @@
   height: 100%;
   aspect-ratio: 16 / 10;
   object-fit: cover;
+  object-position: center;
   display: block;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--edge);
-  background: var(--surface-2);
+  background: #191d22;
 }
 .home-mode-card strong {
   position: relative;
@@ -215,8 +216,11 @@
   align-items: center;
   gap: 5px;
   font-size: 12px;
-  font-weight: 560;
-  color: var(--muted);
+  font-weight: 580;
+  color: color-mix(in srgb, var(--ink) 70%, var(--muted));
+}
+.home-mode-card .poster-players svg {
+  color: color-mix(in srgb, var(--ink) 80%, var(--muted));
 }
 .home-mode-card .home-mode-live {
   position: absolute;

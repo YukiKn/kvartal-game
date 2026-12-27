@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { CSSProperties } from 'react'
 import { Modal } from './Panels.tsx'
 import type { ComponentProps, ReactNode } from 'react'
-import { ArrowRight, CircleAlert, Link2, Plus, Dice5, Users } from 'lucide-react'
+import { ArrowRight, CircleAlert, Link2, Plus, Dice5, User, Users } from 'lucide-react'
 import type { LobbyInfo } from '../shared/protocol.ts'
 import { countModeActivity, homeModeOrder, isSoloMode, modeSubtitles } from '../shared/lobby.ts'
 import { modes } from './Arcade.tsx'
@@ -77,7 +77,7 @@ export function HomeScreen({
               <img className="home-art" onLoad={event=>event.currentTarget.classList.add('loaded')} width="437" height="437" src={`/club/${id}.webp`} alt=""/>
               <ArrowRight className="poster-arrow" size={30} aria-hidden="true"/>
               <strong>{modes[id][0]}</strong>
-              <span className="poster-players"><Users size={14} aria-hidden="true"/>{modeSubtitles[id].playersLabel}</span>
+              <span className="poster-players">{isSoloMode(id) ? <User size={14} strokeWidth={2.1} aria-hidden="true"/> : <Users size={14} strokeWidth={2.1} aria-hidden="true"/>}{modeSubtitles[id].playersLabel}</span>
               {count > 0 && <span className="home-mode-live"><i aria-hidden="true"/>{count} лобі</span>}
             </button>
           })}

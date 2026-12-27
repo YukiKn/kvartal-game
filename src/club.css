@@ -135,7 +135,7 @@ html[data-theme] .topbar {
 }
 .topbar .top-actions :is(.icon-button, .notification-trigger),
 .topbar .table-tools button {
-  color: var(--muted);
+  color: color-mix(in srgb, var(--ink) 82%, var(--muted));
   background: transparent;
   border: 1px solid transparent;
   border-radius: var(--r-sm);
