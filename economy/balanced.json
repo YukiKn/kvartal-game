@@ -1,0 +1,5259 @@
+{
+  "count": 2000,
+  "simulations": 70000,
+  "scenarios": {
+    "two": {
+      "n": 2
+    },
+    "three": {
+      "n": 3
+    },
+    "four": {
+      "n": 4
+    },
+    "five": {
+      "n": 5
+    },
+    "six": {
+      "n": 6
+    },
+    "late": {
+      "after": 120
+    },
+    "poor": {
+      "onlyPoor": true
+    },
+    "alt": {
+      "altAuction": true
+    },
+    "reroll60": {
+      "reroll": 60
+    },
+    "reroll140": {
+      "reroll": 140
+    },
+    "reroll240": {
+      "reroll": 240
+    },
+    "noTrade": {
+      "trade": false
+    },
+    "dearTrade": {
+      "multiple": 2
+    },
+    "noAuction": {
+      "rules": {
+        "auctions": false
+      }
+    },
+    "start1250": {
+      "rules": {
+        "startCash": 1250
+      }
+    },
+    "salary150": {
+      "rules": {
+        "salary": 150
+      }
+    },
+    "pot": {
+      "rules": {
+        "parkPot": true
+      }
+    },
+    "safe": {
+      "challenger": "safe"
+    },
+    "bid": {
+      "challenger": "bid"
+    },
+    "fast": {
+      "challenger": "fast"
+    },
+    "rent": {
+      "challenger": "rent"
+    },
+    "idle": {
+      "challenger": "idle"
+    },
+    "red": {
+      "challenger": "red"
+    },
+    "hold": {
+      "challenger": "hold"
+    },
+    "block": {
+      "challenger": "block"
+    },
+    "station": {
+      "challenger": "station"
+    },
+    "amber": {
+      "challenger": "amber"
+    },
+    "mix0": {
+      "policies": [
+        "base",
+        "safe",
+        "bid",
+        "fast"
+      ]
+    },
+    "mix1": {
+      "policies": [
+        "safe",
+        "bid",
+        "fast",
+        "base"
+      ]
+    },
+    "mix2": {
+      "policies": [
+        "bid",
+        "fast",
+        "base",
+        "safe"
+      ]
+    },
+    "mix3": {
+      "policies": [
+        "fast",
+        "base",
+        "safe",
+        "bid"
+      ]
+    }
+  },
+  "main": {
+    "four": {
+      "size": 10000,
+      "complete": 9999,
+      "seatWins": [
+        2719,
+        2539,
+        2399,
+        2342
+      ],
+      "margin": {
+        "mean": 0.0377,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7104429,
+        "half95": 0.0139247
+      },
+      "turns": {
+        "mean": 323.8098,
+        "p10": 238,
+        "p50": 312,
+        "p90": 423,
+        "sd": 80.1479706,
+        "half95": 1.5709002
+      },
+      "finishedTurns": {
+        "mean": 323.7221722,
+        "p10": 238,
+        "p50": 312,
+        "p90": 423,
+        "sd": 79.6714863,
+        "half95": 1.5616392
+      },
+      "firstOut": {
+        "mean": 213.3534353,
+        "p10": 150,
+        "p50": 207,
+        "p90": 282,
+        "sd": 57.7767507,
+        "half95": 1.1324809
+      },
+      "wait": {
+        "mean": 110.3687369,
+        "p10": 43,
+        "p50": 100,
+        "p90": 188,
+        "sd": 62.6588874,
+        "half95": 1.2281756
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        2820,
+        2563,
+        2425,
+        2191
+      ],
+      "stationCount": 6092,
+      "stationWins": 5037,
+      "firstGroupCount": 9999,
+      "firstGroupWins": 3687,
+      "firstGroupTurn": {
+        "mean": 32.5911591,
+        "p10": 18,
+        "p50": 30,
+        "p90": 52,
+        "sd": 14.1381273,
+        "half95": 0.2771212
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 9983,
+          "wins": 3143,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 9988,
+          "wins": 6123,
+          "neutral": 0.2563827
+        },
+        {
+          "when": 60,
+          "unique": 8893,
+          "wins": 7402,
+          "neutral": 0.3629259
+        }
+      ],
+      "weak": {
+        "count": 20105,
+        "wins": 2,
+        "open": 0,
+        "neutral": 0.3315966,
+        "left": {
+          "mean": 84.8501865,
+          "p10": 4,
+          "p50": 73,
+          "p90": 185,
+          "sd": 74.3021629,
+          "half95": 1.0270829
+        },
+        "until": {
+          "mean": 21.5210665,
+          "p10": 1,
+          "p50": 13,
+          "p90": 53,
+          "sd": 26.1569321,
+          "half95": 0.3615867
+        },
+        "long": 2284
+      },
+      "bankruptAny": 10000,
+      "cash15": 2049.334,
+      "averages": {
+        "actions": 1173.9894,
+        "rolls": 378.0667,
+        "direct": 30.4137,
+        "draws": 54.6778,
+        "casino": 13.4275,
+        "auctions": 24.007,
+        "sold": 16.0821,
+        "discount": 1148.8177,
+        "auctionValue": 3565.033,
+        "trades": 5.2984,
+        "builds": 87.427,
+        "mortgages": 39.1792,
+        "expired": 24.5495,
+        "redeems": 11.3735,
+        "debts": 34.6432,
+        "rent": 15395.1269,
+        "taxes": 2447.46,
+        "salary": 10725.77,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 2.9998,
+        "cash": 695.4168
+      }
+    },
+    "two": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        1005,
+        995
+      ],
+      "margin": {
+        "mean": 0.005,
+        "p10": -1,
+        "p50": 1,
+        "p90": 1,
+        "sd": 1.0002376,
+        "half95": 0.0438373
+      },
+      "turns": {
+        "mean": 220.9935,
+        "p10": 153,
+        "p50": 213,
+        "p90": 298,
+        "sd": 60.3366449,
+        "half95": 2.6443701
+      },
+      "finishedTurns": {
+        "mean": 220.9935,
+        "p10": 153,
+        "p50": 213,
+        "p90": 298,
+        "sd": 60.3366449,
+        "half95": 2.6443701
+      },
+      "firstOut": {
+        "mean": 220.9935,
+        "p10": 153,
+        "p50": 213,
+        "p90": 298,
+        "sd": 60.3366449,
+        "half95": 2.6443701
+      },
+      "wait": {
+        "mean": 0,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0,
+        "half95": 0
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        1038,
+        962
+      ],
+      "stationCount": 1049,
+      "stationWins": 922,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 979,
+      "firstGroupTurn": {
+        "mean": 25.6095,
+        "p10": 12,
+        "p50": 23,
+        "p90": 42,
+        "sd": 12.3044589,
+        "half95": 0.5392667
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1995,
+          "wins": 1218,
+          "neutral": 0.5
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1430,
+          "neutral": 0.5
+        },
+        {
+          "when": 60,
+          "unique": 1965,
+          "wins": 1605,
+          "neutral": 0.5
+        }
+      ],
+      "weak": {
+        "count": 1299,
+        "wins": 1,
+        "open": 0,
+        "neutral": 0.5,
+        "left": {
+          "mean": 9.5150115,
+          "p10": 1,
+          "p50": 6,
+          "p90": 22,
+          "sd": 12.1680724,
+          "half95": 0.6617185
+        },
+        "until": {
+          "mean": 9.459168,
+          "p10": 1,
+          "p50": 6,
+          "p90": 21,
+          "sd": 12.0050855,
+          "half95": 0.6531065
+        },
+        "long": 20
+      },
+      "bankruptAny": 2000,
+      "cash15": 554.3425,
+      "averages": {
+        "actions": 817.0755,
+        "rolls": 258.4925,
+        "direct": 19.551,
+        "draws": 37.6165,
+        "casino": 9.078,
+        "auctions": 42.478,
+        "sold": 13.8955,
+        "discount": 1436.913,
+        "auctionValue": 3061.42,
+        "trades": 1.898,
+        "builds": 49.8655,
+        "mortgages": 22.31,
+        "expired": 14.995,
+        "redeems": 4.486,
+        "debts": 20.2175,
+        "rent": 5487.5495,
+        "taxes": 1688.85,
+        "salary": 6829.5,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 1,
+        "cash": 363.024
+      }
+    },
+    "three": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        680,
+        679,
+        641
+      ],
+      "margin": {
+        "mean": 0.0195,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.8126807,
+        "half95": 0.0356173
+      },
+      "turns": {
+        "mean": 276.322,
+        "p10": 202,
+        "p50": 268,
+        "p90": 361,
+        "sd": 63.5884979,
+        "half95": 2.7868888
+      },
+      "finishedTurns": {
+        "mean": 276.322,
+        "p10": 202,
+        "p50": 268,
+        "p90": 361,
+        "sd": 63.5884979,
+        "half95": 2.7868888
+      },
+      "firstOut": {
+        "mean": 207.843,
+        "p10": 147,
+        "p50": 205,
+        "p90": 270,
+        "sd": 48.7947724,
+        "half95": 2.1385252
+      },
+      "wait": {
+        "mean": 68.479,
+        "p10": 12,
+        "p50": 57,
+        "p90": 141,
+        "sd": 53.1320719,
+        "half95": 2.3286157
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        720,
+        637,
+        643
+      ],
+      "stationCount": 1199,
+      "stationWins": 1023,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 788,
+      "firstGroupTurn": {
+        "mean": 28.7615,
+        "p10": 15,
+        "p50": 26,
+        "p90": 46,
+        "sd": 12.9120865,
+        "half95": 0.5658971
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1998,
+          "wins": 957,
+          "neutral": 0.3333333
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1317,
+          "neutral": 0.334668
+        },
+        {
+          "when": 60,
+          "unique": 1917,
+          "wins": 1570,
+          "neutral": 0.378282
+        }
+      ],
+      "weak": {
+        "count": 2642,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.4003911,
+        "left": {
+          "mean": 52.319455,
+          "p10": 3,
+          "p50": 30,
+          "p90": 136,
+          "sd": 56.8377137,
+          "half95": 2.1673361
+        },
+        "until": {
+          "mean": 14.7800908,
+          "p10": 1,
+          "p50": 9,
+          "p90": 34,
+          "sd": 18.0557347,
+          "half95": 0.6885014
+        },
+        "long": 130
+      },
+      "bankruptAny": 2000,
+      "cash15": 1088.75,
+      "averages": {
+        "actions": 1023.009,
+        "rolls": 323.026,
+        "direct": 25.669,
+        "draws": 46.9,
+        "casino": 11.466,
+        "auctions": 33.3645,
+        "sold": 17.6035,
+        "discount": 1575.2885,
+        "auctionValue": 3921.955,
+        "trades": 3.624,
+        "builds": 70.6345,
+        "mortgages": 33.88,
+        "expired": 22.711,
+        "redeems": 8.145,
+        "debts": 30.131,
+        "rent": 10534.6435,
+        "taxes": 2090.65,
+        "salary": 9011.9,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 2,
+        "cash": 461.7525
+      }
+    },
+    "five": {
+      "size": 2000,
+      "complete": 1998,
+      "seatWins": [
+        484,
+        424,
+        405,
+        358,
+        327
+      ],
+      "margin": {
+        "mean": 0.0785,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.6320898,
+        "half95": 0.0277026
+      },
+      "turns": {
+        "mean": 397.104,
+        "p10": 284,
+        "p50": 375,
+        "p90": 533,
+        "sd": 114.4937098,
+        "half95": 5.0179081
+      },
+      "finishedTurns": {
+        "mean": 396.3003003,
+        "p10": 284,
+        "p50": 375,
+        "p90": 532,
+        "sd": 111.69459,
+        "half95": 4.8976807
+      },
+      "firstOut": {
+        "mean": 236.6236236,
+        "p10": 160,
+        "p50": 224,
+        "p90": 323,
+        "sd": 74.13846,
+        "half95": 3.2508871
+      },
+      "wait": {
+        "mean": 159.6766767,
+        "p10": 77,
+        "p50": 147,
+        "p90": 252,
+        "sd": 79.4923463,
+        "half95": 3.4856489
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        483,
+        441,
+        370,
+        372,
+        332
+      ],
+      "stationCount": 1201,
+      "stationWins": 967,
+      "firstGroupCount": 1998,
+      "firstGroupWins": 783,
+      "firstGroupTurn": {
+        "mean": 36.3488488,
+        "p10": 20,
+        "p50": 33,
+        "p90": 59,
+        "sd": 16.1374581,
+        "half95": 0.7076092
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1992,
+          "wins": 382,
+          "neutral": 0.2
+        },
+        {
+          "when": 35,
+          "unique": 1995,
+          "wins": 1195,
+          "neutral": 0.2116708
+        },
+        {
+          "when": 60,
+          "unique": 1690,
+          "wins": 1414,
+          "neutral": 0.3458974
+        }
+      ],
+      "weak": {
+        "count": 5426,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.2723553,
+        "left": {
+          "mean": 134.7696277,
+          "p10": 7,
+          "p50": 127,
+          "p90": 260,
+          "sd": 101.4742173,
+          "half95": 2.7000505
+        },
+        "until": {
+          "mean": 39.2117582,
+          "p10": 2,
+          "p50": 22,
+          "p90": 98,
+          "sd": 48.99189,
+          "half95": 1.3035881
+        },
+        "long": 1449
+      },
+      "bankruptAny": 1999,
+      "cash15": 3316.19,
+      "averages": {
+        "actions": 1361.436,
+        "rolls": 463.3245,
+        "direct": 34.3045,
+        "draws": 67.239,
+        "casino": 16.4635,
+        "auctions": 15.3435,
+        "sold": 12.0405,
+        "discount": 619.15,
+        "auctionValue": 2658.94,
+        "trades": 6.554,
+        "builds": 100.5625,
+        "mortgages": 40.0495,
+        "expired": 23.046,
+        "redeems": 13.3,
+        "debts": 34.359,
+        "rent": 22192.4225,
+        "taxes": 2998.6,
+        "salary": 12915.85,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3.9975,
+        "cash": 1552.8405
+      }
+    },
+    "six": {
+      "size": 2000,
+      "complete": 1984,
+      "seatWins": [
+        400,
+        361,
+        333,
+        298,
+        301,
+        291
+      ],
+      "margin": {
+        "mean": 0.0545,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.5854068,
+        "half95": 0.0256566
+      },
+      "turns": {
+        "mean": 503.558,
+        "p10": 349,
+        "p50": 464,
+        "p90": 708,
+        "sd": 159.3112447,
+        "half95": 6.9821231
+      },
+      "finishedTurns": {
+        "mean": 497.9415323,
+        "p10": 348,
+        "p50": 464,
+        "p90": 694,
+        "sd": 147.1046454,
+        "half95": 6.4730897
+      },
+      "firstOut": {
+        "mean": 269.8669355,
+        "p10": 182,
+        "p50": 251,
+        "p90": 378,
+        "sd": 89.5414577,
+        "half95": 3.9401195
+      },
+      "wait": {
+        "mean": 228.0745968,
+        "p10": 124,
+        "p50": 202,
+        "p90": 366,
+        "sd": 104.9560746,
+        "half95": 4.6184135
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        426,
+        366,
+        298,
+        309,
+        298,
+        287
+      ],
+      "stationCount": 1145,
+      "stationWins": 966,
+      "firstGroupCount": 1984,
+      "firstGroupWins": 773,
+      "firstGroupTurn": {
+        "mean": 39.9309476,
+        "p10": 22,
+        "p50": 37,
+        "p90": 61,
+        "sd": 16.3137657,
+        "half95": 0.7178595
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1980,
+          "wins": 246,
+          "neutral": 0.1666667
+        },
+        {
+          "when": 35,
+          "unique": 1984,
+          "wins": 1192,
+          "neutral": 0.1798891
+        },
+        {
+          "when": 60,
+          "unique": 1721,
+          "wins": 1445,
+          "neutral": 0.3246659
+        }
+      ],
+      "weak": {
+        "count": 7271,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.2245771,
+        "left": {
+          "mean": 214.6056939,
+          "p10": 19,
+          "p50": 200,
+          "p90": 392,
+          "sd": 142.3742789,
+          "half95": 3.272582
+        },
+        "until": {
+          "mean": 69.3941686,
+          "p10": 4,
+          "p50": 47,
+          "p90": 167,
+          "sd": 75.350782,
+          "half95": 1.7319955
+        },
+        "long": 3514
+      },
+      "bankruptAny": 2000,
+      "cash15": 4801.0995,
+      "averages": {
+        "actions": 1613.512,
+        "rolls": 587.454,
+        "direct": 36.7555,
+        "draws": 84.739,
+        "casino": 20.83,
+        "auctions": 9.26,
+        "sold": 8.2385,
+        "discount": 321.639,
+        "auctionValue": 1801.975,
+        "trades": 7.2615,
+        "builds": 107.06,
+        "mortgages": 39.0915,
+        "expired": 20.674,
+        "redeems": 14.418,
+        "debts": 32.681,
+        "rent": 31892.194,
+        "taxes": 3799.3,
+        "salary": 15670.7,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 4.984,
+        "cash": 3630.6
+      }
+    },
+    "late": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        544,
+        524,
+        487,
+        445
+      ],
+      "margin": {
+        "mean": 0.0495,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.701638,
+        "half95": 0.0307506
+      },
+      "turns": {
+        "mean": 370.516,
+        "p10": 284,
+        "p50": 359,
+        "p90": 467,
+        "sd": 83.7287286,
+        "half95": 3.6695733
+      },
+      "finishedTurns": {
+        "mean": 370.516,
+        "p10": 284,
+        "p50": 359,
+        "p90": 467,
+        "sd": 83.7287286,
+        "half95": 3.6695733
+      },
+      "firstOut": {
+        "mean": 262.324,
+        "p10": 199,
+        "p50": 257,
+        "p90": 330,
+        "sd": 59.514368,
+        "half95": 2.6083322
+      },
+      "wait": {
+        "mean": 108.192,
+        "p10": 42,
+        "p50": 98,
+        "p90": 185,
+        "sd": 61.5382776,
+        "half95": 2.6970339
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        1100,
+        398,
+        242,
+        260
+      ],
+      "stationCount": 1155,
+      "stationWins": 949,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 821,
+      "firstGroupTurn": {
+        "mean": 86.911,
+        "p10": 33,
+        "p50": 108,
+        "p90": 121,
+        "sd": 37.4919312,
+        "half95": 1.6431563
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1995,
+          "wins": 605,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1999,
+          "wins": 778,
+          "neutral": 0.2504586
+        },
+        {
+          "when": 60,
+          "unique": 1964,
+          "wins": 1475,
+          "neutral": 0.2953581
+        }
+      ],
+      "weak": {
+        "count": 3841,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3302959,
+        "left": {
+          "mean": 83.497787,
+          "p10": 3,
+          "p50": 74,
+          "p90": 180,
+          "sd": 73.2606972,
+          "half95": 2.3168876
+        },
+        "until": {
+          "mean": 21.8549857,
+          "p10": 1,
+          "p50": 12,
+          "p90": 56,
+          "sd": 27.6913806,
+          "half95": 0.8757467
+        },
+        "long": 466
+      },
+      "bankruptAny": 2000,
+      "cash15": 2735.9695,
+      "averages": {
+        "actions": 1259.568,
+        "rolls": 432.3245,
+        "direct": 33.3415,
+        "draws": 62.473,
+        "casino": 15.3555,
+        "auctions": 16.5795,
+        "sold": 11.164,
+        "discount": 754.9375,
+        "auctionValue": 2470.7,
+        "trades": 6.065,
+        "builds": 92.2585,
+        "mortgages": 36.7915,
+        "expired": 22.303,
+        "redeems": 10.979,
+        "debts": 31.1485,
+        "rent": 17574.7975,
+        "taxes": 2801.25,
+        "salary": 11959.25,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 833.546
+      }
+    },
+    "poor": {
+      "size": 2000,
+      "complete": 1390,
+      "seatWins": [
+        394,
+        347,
+        358,
+        291
+      ],
+      "margin": {
+        "mean": 0.0515,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.5831104,
+        "half95": 0.0255559
+      },
+      "turns": {
+        "mean": 704.9455,
+        "p10": 280,
+        "p50": 504,
+        "p90": 1200,
+        "sd": 395.5599213,
+        "half95": 17.3361779
+      },
+      "finishedTurns": {
+        "mean": 487.6913669,
+        "p10": 266,
+        "p50": 379,
+        "p90": 993,
+        "sd": 265.1779394,
+        "half95": 13.9407475
+      },
+      "firstOut": {
+        "mean": 358.8942446,
+        "p10": 177,
+        "p50": 266,
+        "p90": 803,
+        "sd": 233.758463,
+        "half95": 12.288985
+      },
+      "wait": {
+        "mean": 128.7971223,
+        "p10": 44,
+        "p50": 106,
+        "p90": 237,
+        "sd": 88.0011813,
+        "half95": 4.626336
+      },
+      "noGroup": 307,
+      "noGroupOpen": 307,
+      "bySeat": [
+        375,
+        367,
+        327,
+        321
+      ],
+      "stationCount": 709,
+      "stationWins": 591,
+      "firstGroupCount": 1390,
+      "firstGroupWins": 808,
+      "firstGroupTurn": {
+        "mean": 102.0820144,
+        "p10": 28,
+        "p50": 54,
+        "p90": 119,
+        "sd": 180.7055659,
+        "half95": 9.4999255
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1387,
+          "wins": 430,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1390,
+          "wins": 711,
+          "neutral": 0.2517386
+        },
+        {
+          "when": 60,
+          "unique": 1328,
+          "wins": 1021,
+          "neutral": 0.3038404
+        }
+      ],
+      "weak": {
+        "count": 3612,
+        "wins": 1,
+        "open": 403,
+        "neutral": 0.3025332,
+        "left": {
+          "mean": 179.3158915,
+          "p10": 7,
+          "p50": 131,
+          "p90": 430,
+          "sd": 167.1283852,
+          "half95": 5.4504507
+        },
+        "until": {
+          "mean": 97.6764339,
+          "p10": 2,
+          "p50": 42,
+          "p90": 290,
+          "sd": 121.8683317,
+          "half95": 4.217254
+        },
+        "long": 1518
+      },
+      "bankruptAny": 1626,
+      "cash15": 2665.551,
+      "averages": {
+        "actions": 2007.324,
+        "rolls": 823.5615,
+        "direct": 31.552,
+        "draws": 118.977,
+        "casino": 29.0585,
+        "auctions": 9.887,
+        "sold": 7.319,
+        "discount": 435.2015,
+        "auctionValue": 1627.935,
+        "trades": 3.4925,
+        "builds": 58.5265,
+        "mortgages": 24.155,
+        "expired": 14.551,
+        "redeems": 7.077,
+        "debts": 18.7885,
+        "rent": 22123.8755,
+        "taxes": 5348.75,
+        "salary": 14148.35,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 2.245,
+        "cash": 3972.3245
+      }
+    },
+    "alt": {
+      "size": 2000,
+      "complete": 1999,
+      "seatWins": [
+        519,
+        505,
+        519,
+        456
+      ],
+      "margin": {
+        "mean": 0.0315,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.6976755,
+        "half95": 0.030577
+      },
+      "turns": {
+        "mean": 323.5505,
+        "p10": 239,
+        "p50": 313,
+        "p90": 414,
+        "sd": 81.7177052,
+        "half95": 3.5814363
+      },
+      "finishedTurns": {
+        "mean": 323.112056,
+        "p10": 239,
+        "p50": 313,
+        "p90": 414,
+        "sd": 79.3502799,
+        "half95": 3.4785491
+      },
+      "firstOut": {
+        "mean": 213.3681841,
+        "p10": 149,
+        "p50": 207,
+        "p90": 280,
+        "sd": 57.894242,
+        "half95": 2.5379616
+      },
+      "wait": {
+        "mean": 109.7438719,
+        "p10": 42,
+        "p50": 100,
+        "p90": 184,
+        "sd": 62.0762345,
+        "half95": 2.7212913
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        583,
+        507,
+        461,
+        448
+      ],
+      "stationCount": 1236,
+      "stationWins": 1002,
+      "firstGroupCount": 1999,
+      "firstGroupWins": 742,
+      "firstGroupTurn": {
+        "mean": 32.1850925,
+        "p10": 18,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.9473398,
+        "half95": 0.611422
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1997,
+          "wins": 632,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1205,
+          "neutral": 0.2564648
+        },
+        {
+          "when": 60,
+          "unique": 1786,
+          "wins": 1487,
+          "neutral": 0.3612355
+        }
+      ],
+      "weak": {
+        "count": 3985,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3313885,
+        "left": {
+          "mean": 84.5066499,
+          "p10": 4,
+          "p50": 74,
+          "p90": 181,
+          "sd": 72.9390185,
+          "half95": 2.2646538
+        },
+        "until": {
+          "mean": 21.4459222,
+          "p10": 1,
+          "p50": 13,
+          "p90": 53,
+          "sd": 26.046561,
+          "half95": 0.808709
+        },
+        "long": 456
+      },
+      "bankruptAny": 2000,
+      "cash15": 2043.0015,
+      "averages": {
+        "actions": 1172.058,
+        "rolls": 377.678,
+        "direct": 30.4795,
+        "draws": 54.723,
+        "casino": 13.3765,
+        "auctions": 23.62,
+        "sold": 16.0155,
+        "discount": 1150.051,
+        "auctionValue": 3559.375,
+        "trades": 5.341,
+        "builds": 87.5685,
+        "mortgages": 39.2325,
+        "expired": 24.6045,
+        "redeems": 11.2765,
+        "debts": 34.7645,
+        "rent": 15442.1815,
+        "taxes": 2446.55,
+        "salary": 10730.4,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 2.9995,
+        "cash": 710.725
+      }
+    },
+    "reroll60": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        584,
+        506,
+        445,
+        465
+      ],
+      "margin": {
+        "mean": 0.0595,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7219559,
+        "half95": 0.0316411
+      },
+      "turns": {
+        "mean": 323.6705,
+        "p10": 239,
+        "p50": 315,
+        "p90": 416,
+        "sd": 77.3337325,
+        "half95": 3.3893003
+      },
+      "finishedTurns": {
+        "mean": 323.6705,
+        "p10": 239,
+        "p50": 315,
+        "p90": 416,
+        "sd": 77.3337325,
+        "half95": 3.3893003
+      },
+      "firstOut": {
+        "mean": 211.8135,
+        "p10": 149,
+        "p50": 205,
+        "p90": 280,
+        "sd": 57.9951415,
+        "half95": 2.5417491
+      },
+      "wait": {
+        "mean": 111.857,
+        "p10": 45,
+        "p50": 102,
+        "p90": 197,
+        "sd": 60.4813322,
+        "half95": 2.6507113
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        584,
+        509,
+        469,
+        438
+      ],
+      "stationCount": 1194,
+      "stationWins": 998,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 717,
+      "firstGroupTurn": {
+        "mean": 32.16,
+        "p10": 18,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.9362301,
+        "half95": 0.6107822
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1996,
+          "wins": 604,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1231,
+          "neutral": 0.2566733
+        },
+        {
+          "when": 60,
+          "unique": 1795,
+          "wins": 1498,
+          "neutral": 0.3630919
+        }
+      ],
+      "weak": {
+        "count": 3998,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3299566,
+        "left": {
+          "mean": 86.6530765,
+          "p10": 4,
+          "p50": 76,
+          "p90": 188,
+          "sd": 73.3144782,
+          "half95": 2.2726074
+        },
+        "until": {
+          "mean": 21.3749375,
+          "p10": 2,
+          "p50": 13,
+          "p90": 52,
+          "sd": 26.5031707,
+          "half95": 0.8215472
+        },
+        "long": 436
+      },
+      "bankruptAny": 2000,
+      "cash15": 2042.8365,
+      "averages": {
+        "actions": 1175.095,
+        "rolls": 378.059,
+        "direct": 30.421,
+        "draws": 54.2875,
+        "casino": 13.593,
+        "auctions": 24.317,
+        "sold": 16.188,
+        "discount": 1173.5285,
+        "auctionValue": 3593.075,
+        "trades": 5.284,
+        "builds": 87.7965,
+        "mortgages": 39.4785,
+        "expired": 24.6465,
+        "redeems": 11.542,
+        "debts": 34.959,
+        "rent": 15420.2635,
+        "taxes": 2449.65,
+        "salary": 10719.95,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 698.6365
+      }
+    },
+    "reroll140": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        564,
+        492,
+        478,
+        466
+      ],
+      "margin": {
+        "mean": 0.049,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7161393,
+        "half95": 0.0313862
+      },
+      "turns": {
+        "mean": 321.2005,
+        "p10": 238,
+        "p50": 311,
+        "p90": 415,
+        "sd": 76.3590574,
+        "half95": 3.3465832
+      },
+      "finishedTurns": {
+        "mean": 321.2005,
+        "p10": 238,
+        "p50": 311,
+        "p90": 415,
+        "sd": 76.3590574,
+        "half95": 3.3465832
+      },
+      "firstOut": {
+        "mean": 213.949,
+        "p10": 152,
+        "p50": 206,
+        "p90": 281,
+        "sd": 57.5713786,
+        "half95": 2.5231769
+      },
+      "wait": {
+        "mean": 107.2515,
+        "p10": 40,
+        "p50": 97,
+        "p90": 186,
+        "sd": 60.7234297,
+        "half95": 2.6613216
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        583,
+        507,
+        468,
+        442
+      ],
+      "stationCount": 1248,
+      "stationWins": 1034,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 756,
+      "firstGroupTurn": {
+        "mean": 32.135,
+        "p10": 18,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.7936183,
+        "half95": 0.604532
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1996,
+          "wins": 592,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1267,
+          "neutral": 0.2562563
+        },
+        {
+          "when": 60,
+          "unique": 1784,
+          "wins": 1505,
+          "neutral": 0.3630419
+        }
+      ],
+      "weak": {
+        "count": 3990,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3309106,
+        "left": {
+          "mean": 83.141604,
+          "p10": 4,
+          "p50": 73,
+          "p90": 179,
+          "sd": 71.819125,
+          "half95": 2.2284851
+        },
+        "until": {
+          "mean": 21.4581454,
+          "p10": 1,
+          "p50": 13,
+          "p90": 52,
+          "sd": 25.8788493,
+          "half95": 0.8029982
+        },
+        "long": 443
+      },
+      "bankruptAny": 2000,
+      "cash15": 2042.8365,
+      "averages": {
+        "actions": 1165.291,
+        "rolls": 375.009,
+        "direct": 30.39,
+        "draws": 54.2785,
+        "casino": 13.311,
+        "auctions": 23.3845,
+        "sold": 16.03,
+        "discount": 1152.2325,
+        "auctionValue": 3570.81,
+        "trades": 5.303,
+        "builds": 87.4615,
+        "mortgages": 39.053,
+        "expired": 24.397,
+        "redeems": 11.372,
+        "debts": 34.5465,
+        "rent": 15328.903,
+        "taxes": 2427.2,
+        "salary": 10703,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 701.2615
+      }
+    },
+    "reroll240": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        562,
+        477,
+        490,
+        471
+      ],
+      "margin": {
+        "mean": 0.0455,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.717417,
+        "half95": 0.0314422
+      },
+      "turns": {
+        "mean": 322.87,
+        "p10": 237,
+        "p50": 312,
+        "p90": 420,
+        "sd": 77.8286178,
+        "half95": 3.4109896
+      },
+      "finishedTurns": {
+        "mean": 322.87,
+        "p10": 237,
+        "p50": 312,
+        "p90": 420,
+        "sd": 77.8286178,
+        "half95": 3.4109896
+      },
+      "firstOut": {
+        "mean": 212.8455,
+        "p10": 150,
+        "p50": 207,
+        "p90": 279,
+        "sd": 54.6537569,
+        "half95": 2.3953065
+      },
+      "wait": {
+        "mean": 110.0245,
+        "p10": 42,
+        "p50": 99,
+        "p90": 190,
+        "sd": 62.7899928,
+        "half95": 2.7518928
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        583,
+        507,
+        468,
+        442
+      ],
+      "stationCount": 1195,
+      "stationWins": 983,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 745,
+      "firstGroupTurn": {
+        "mean": 32.135,
+        "p10": 18,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.7936183,
+        "half95": 0.604532
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1996,
+          "wins": 619,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1215,
+          "neutral": 0.2562563
+        },
+        {
+          "when": 60,
+          "unique": 1769,
+          "wins": 1483,
+          "neutral": 0.3637648
+        }
+      ],
+      "weak": {
+        "count": 3952,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3312458,
+        "left": {
+          "mean": 85.2246964,
+          "p10": 4,
+          "p50": 75,
+          "p90": 183,
+          "sd": 73.4558762,
+          "half95": 2.2902039
+        },
+        "until": {
+          "mean": 21.2193826,
+          "p10": 1,
+          "p50": 13,
+          "p90": 52,
+          "sd": 25.2475609,
+          "half95": 0.7871673
+        },
+        "long": 429
+      },
+      "bankruptAny": 2000,
+      "cash15": 2042.8365,
+      "averages": {
+        "actions": 1171.7235,
+        "rolls": 376.8505,
+        "direct": 30.4205,
+        "draws": 54.5045,
+        "casino": 13.3425,
+        "auctions": 24.0505,
+        "sold": 16.0745,
+        "discount": 1152.4635,
+        "auctionValue": 3571.175,
+        "trades": 5.331,
+        "builds": 87.5475,
+        "mortgages": 39.3105,
+        "expired": 24.6215,
+        "redeems": 11.444,
+        "debts": 34.813,
+        "rent": 15408.867,
+        "taxes": 2434.65,
+        "salary": 10703.4,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 681.74
+      }
+    },
+    "noTrade": {
+      "size": 2000,
+      "complete": 1006,
+      "seatWins": [
+        267,
+        260,
+        242,
+        237
+      ],
+      "margin": {
+        "mean": 0.015,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.5018974,
+        "half95": 0.0219966
+      },
+      "turns": {
+        "mean": 895.7825,
+        "p10": 390,
+        "p50": 1196,
+        "p90": 1200,
+        "sd": 349.2272928,
+        "half95": 15.3055609
+      },
+      "finishedTurns": {
+        "mean": 595.193837,
+        "p10": 336,
+        "p50": 528,
+        "p90": 1037,
+        "sd": 246.1823561,
+        "half95": 15.2129699
+      },
+      "firstOut": {
+        "mean": 419.0516899,
+        "p10": 208,
+        "p50": 354,
+        "p90": 780,
+        "sd": 212.8778205,
+        "half95": 13.1548983
+      },
+      "wait": {
+        "mean": 176.1421471,
+        "p10": 64,
+        "p50": 153,
+        "p90": 321,
+        "sd": 105.2653159,
+        "half95": 6.5049263
+      },
+      "noGroup": 635,
+      "noGroupOpen": 635,
+      "bySeat": [
+        282,
+        260,
+        230,
+        234
+      ],
+      "stationCount": 462,
+      "stationWins": 352,
+      "firstGroupCount": 1006,
+      "firstGroupWins": 826,
+      "firstGroupTurn": {
+        "mean": 107.7852883,
+        "p10": 26,
+        "p50": 55,
+        "p90": 124,
+        "sd": 198.7378624,
+        "half95": 12.2811121
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1004,
+          "wins": 234,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1006,
+          "wins": 388,
+          "neutral": 0.2507455
+        },
+        {
+          "when": 60,
+          "unique": 997,
+          "wins": 768,
+          "neutral": 0.2705617
+        }
+      ],
+      "weak": {
+        "count": 3941,
+        "wins": 0,
+        "open": 690,
+        "neutral": 0.2830711,
+        "left": {
+          "mean": 262.7878711,
+          "p10": 51,
+          "p50": 227,
+          "p90": 515,
+          "sd": 186.382798,
+          "half95": 5.8191383
+        },
+        "until": {
+          "mean": 169.214088,
+          "p10": 17,
+          "p50": 140,
+          "p90": 353,
+          "sd": 135.8314261,
+          "half95": 4.6692577
+        },
+        "long": 2601
+      },
+      "bankruptAny": 1441,
+      "cash15": 2735.9695,
+      "averages": {
+        "actions": 2410.912,
+        "rolls": 1046.67,
+        "direct": 32.671,
+        "draws": 151.398,
+        "casino": 37.043,
+        "auctions": 5.2275,
+        "sold": 4.737,
+        "discount": 191.234,
+        "auctionValue": 1051.085,
+        "trades": 0,
+        "builds": 27.1515,
+        "mortgages": 17.3315,
+        "expired": 12.0255,
+        "redeems": 3.603,
+        "debts": 11.4695,
+        "rent": 23911.369,
+        "taxes": 6790.7,
+        "salary": 15857.25,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 1.788,
+        "cash": 7366.559
+      }
+    },
+    "dearTrade": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        545,
+        501,
+        491,
+        463
+      ],
+      "margin": {
+        "mean": 0.041,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7089219,
+        "half95": 0.0310699
+      },
+      "turns": {
+        "mean": 330.8365,
+        "p10": 245,
+        "p50": 319,
+        "p90": 432,
+        "sd": 78.3733243,
+        "half95": 3.4348624
+      },
+      "finishedTurns": {
+        "mean": 330.8365,
+        "p10": 245,
+        "p50": 319,
+        "p90": 432,
+        "sd": 78.3733243,
+        "half95": 3.4348624
+      },
+      "firstOut": {
+        "mean": 220.6705,
+        "p10": 153,
+        "p50": 213,
+        "p90": 295,
+        "sd": 60.0185058,
+        "half95": 2.630427
+      },
+      "wait": {
+        "mean": 110.166,
+        "p10": 43,
+        "p50": 98,
+        "p90": 189,
+        "sd": 60.4053379,
+        "half95": 2.6473807
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        599,
+        513,
+        453,
+        435
+      ],
+      "stationCount": 1205,
+      "stationWins": 987,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 735,
+      "firstGroupTurn": {
+        "mean": 34.59,
+        "p10": 18,
+        "p50": 31,
+        "p90": 56,
+        "sd": 16.2200322,
+        "half95": 0.7108743
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1996,
+          "wins": 605,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 2000,
+          "wins": 1159,
+          "neutral": 0.255625
+        },
+        {
+          "when": 60,
+          "unique": 1832,
+          "wins": 1496,
+          "neutral": 0.3538937
+        }
+      ],
+      "weak": {
+        "count": 4009,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3309637,
+        "left": {
+          "mean": 85.2272387,
+          "p10": 3,
+          "p50": 76,
+          "p90": 183,
+          "sd": 72.8271372,
+          "half95": 2.2544016
+        },
+        "until": {
+          "mean": 21.3015715,
+          "p10": 1,
+          "p50": 12,
+          "p90": 54,
+          "sd": 26.3480201,
+          "half95": 0.8156165
+        },
+        "long": 455
+      },
+      "bankruptAny": 2000,
+      "cash15": 2154.1555,
+      "averages": {
+        "actions": 1186.89,
+        "rolls": 386.2915,
+        "direct": 30.907,
+        "draws": 55.8305,
+        "casino": 13.758,
+        "auctions": 22.7115,
+        "sold": 15.5345,
+        "discount": 1093.725,
+        "auctionValue": 3467.985,
+        "trades": 5.179,
+        "builds": 88.0135,
+        "mortgages": 39.009,
+        "expired": 24.5,
+        "redeems": 11.107,
+        "debts": 34.5175,
+        "rent": 15795.572,
+        "taxes": 2519.4,
+        "salary": 10933.05,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 700.666
+      }
+    },
+    "noAuction": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        542,
+        497,
+        489,
+        472
+      ],
+      "margin": {
+        "mean": 0.035,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7113565,
+        "half95": 0.0311766
+      },
+      "turns": {
+        "mean": 347.287,
+        "p10": 257,
+        "p50": 338,
+        "p90": 447,
+        "sd": 80.6734574,
+        "half95": 3.5356702
+      },
+      "finishedTurns": {
+        "mean": 347.287,
+        "p10": 257,
+        "p50": 338,
+        "p90": 447,
+        "sd": 80.6734574,
+        "half95": 3.5356702
+      },
+      "firstOut": {
+        "mean": 226.315,
+        "p10": 158,
+        "p50": 221,
+        "p90": 301,
+        "sd": 58.0227464,
+        "half95": 2.542959
+      },
+      "wait": {
+        "mean": 120.972,
+        "p10": 50,
+        "p50": 111,
+        "p90": 204,
+        "sd": 64.259504,
+        "half95": 2.8162969
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        586,
+        510,
+        466,
+        438
+      ],
+      "stationCount": 693,
+      "stationWins": 565,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 817,
+      "firstGroupTurn": {
+        "mean": 32.646,
+        "p10": 18,
+        "p50": 29,
+        "p90": 52,
+        "sd": 14.2721593,
+        "half95": 0.625505
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1999,
+          "wins": 472,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 2000,
+          "wins": 1122,
+          "neutral": 0.2542917
+        },
+        {
+          "when": 60,
+          "unique": 1878,
+          "wins": 1520,
+          "neutral": 0.3381257
+        }
+      ],
+      "weak": {
+        "count": 4013,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.326979,
+        "left": {
+          "mean": 97.889858,
+          "p10": 5,
+          "p50": 90,
+          "p90": 201,
+          "sd": 79.6657138,
+          "half95": 2.4648639
+        },
+        "until": {
+          "mean": 27.1953651,
+          "p10": 2,
+          "p50": 16,
+          "p90": 69,
+          "sd": 32.6783275,
+          "half95": 1.0110702
+        },
+        "long": 695
+      },
+      "bankruptAny": 2000,
+      "cash15": 2402.7905,
+      "averages": {
+        "actions": 1138.909,
+        "rolls": 405.2135,
+        "direct": 40.226,
+        "draws": 58.579,
+        "casino": 14.243,
+        "auctions": 0,
+        "sold": 0,
+        "discount": 0,
+        "auctionValue": 0,
+        "trades": 5.337,
+        "builds": 86.0545,
+        "mortgages": 33.355,
+        "expired": 20.667,
+        "redeems": 9.5325,
+        "debts": 30.3165,
+        "rent": 16131.0065,
+        "taxes": 2627.9,
+        "salary": 11304.1,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 1103.5005
+      }
+    },
+    "start1250": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        551,
+        462,
+        511,
+        476
+      ],
+      "margin": {
+        "mean": 0.0375,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7157862,
+        "half95": 0.0313707
+      },
+      "turns": {
+        "mean": 331.343,
+        "p10": 247,
+        "p50": 322,
+        "p90": 424,
+        "sd": 74.1490957,
+        "half95": 3.2497274
+      },
+      "finishedTurns": {
+        "mean": 331.343,
+        "p10": 247,
+        "p50": 322,
+        "p90": 424,
+        "sd": 74.1490957,
+        "half95": 3.2497274
+      },
+      "firstOut": {
+        "mean": 223.288,
+        "p10": 157,
+        "p50": 218,
+        "p90": 295,
+        "sd": 57.3867116,
+        "half95": 2.5150835
+      },
+      "wait": {
+        "mean": 108.055,
+        "p10": 42,
+        "p50": 98,
+        "p90": 186,
+        "sd": 59.2140366,
+        "half95": 2.5951696
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        616,
+        511,
+        430,
+        443
+      ],
+      "stationCount": 1186,
+      "stationWins": 978,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 710,
+      "firstGroupTurn": {
+        "mean": 35.6635,
+        "p10": 18,
+        "p50": 32,
+        "p90": 59,
+        "sd": 17.3496044,
+        "half95": 0.7603799
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1999,
+          "wins": 770,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1999,
+          "wins": 1226,
+          "neutral": 0.2547941
+        },
+        {
+          "when": 60,
+          "unique": 1844,
+          "wins": 1520,
+          "neutral": 0.3462581
+        }
+      ],
+      "weak": {
+        "count": 4027,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3304983,
+        "left": {
+          "mean": 84.5060839,
+          "p10": 4,
+          "p50": 73,
+          "p90": 184,
+          "sd": 72.6599553,
+          "half95": 2.2441939
+        },
+        "until": {
+          "mean": 22.8127638,
+          "p10": 1,
+          "p50": 13,
+          "p90": 58,
+          "sd": 29.020578,
+          "half95": 0.896337
+        },
+        "long": 517
+      },
+      "bankruptAny": 2000,
+      "cash15": 1424.1185,
+      "averages": {
+        "actions": 1200.5125,
+        "rolls": 386.8705,
+        "direct": 28.322,
+        "draws": 55.9545,
+        "casino": 13.666,
+        "auctions": 26.957,
+        "sold": 18.116,
+        "discount": 1318.263,
+        "auctionValue": 4102.5,
+        "trades": 4.936,
+        "builds": 83.0735,
+        "mortgages": 38.778,
+        "expired": 24.7265,
+        "redeems": 10.786,
+        "debts": 34.391,
+        "rent": 14806.316,
+        "taxes": 2500.3,
+        "salary": 10978.5,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 629.7705
+      }
+    },
+    "salary150": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        566,
+        482,
+        502,
+        450
+      ],
+      "margin": {
+        "mean": 0.058,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.710555,
+        "half95": 0.0311414
+      },
+      "turns": {
+        "mean": 318.4405,
+        "p10": 232,
+        "p50": 307,
+        "p90": 420,
+        "sd": 75.1238594,
+        "half95": 3.2924483
+      },
+      "finishedTurns": {
+        "mean": 318.4405,
+        "p10": 232,
+        "p50": 307,
+        "p90": 420,
+        "sd": 75.1238594,
+        "half95": 3.2924483
+      },
+      "firstOut": {
+        "mean": 210.9695,
+        "p10": 147,
+        "p50": 205,
+        "p90": 279,
+        "sd": 52.1745116,
+        "half95": 2.2866488
+      },
+      "wait": {
+        "mean": 107.471,
+        "p10": 39,
+        "p50": 96,
+        "p90": 188,
+        "sd": 61.3547257,
+        "half95": 2.6889894
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        563,
+        517,
+        474,
+        446
+      ],
+      "stationCount": 1162,
+      "stationWins": 944,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 741,
+      "firstGroupTurn": {
+        "mean": 33.582,
+        "p10": 18,
+        "p50": 30,
+        "p90": 54,
+        "sd": 15.8176286,
+        "half95": 0.6932381
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1995,
+          "wins": 713,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1241,
+          "neutral": 0.2566316
+        },
+        {
+          "when": 60,
+          "unique": 1747,
+          "wins": 1465,
+          "neutral": 0.3592349
+        }
+      ],
+      "weak": {
+        "count": 4283,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3315044,
+        "left": {
+          "mean": 83.4907775,
+          "p10": 4,
+          "p50": 72,
+          "p90": 179,
+          "sd": 71.7934762,
+          "half95": 2.1501414
+        },
+        "until": {
+          "mean": 21.7966379,
+          "p10": 2,
+          "p50": 14,
+          "p90": 53,
+          "sd": 24.40427,
+          "half95": 0.730883
+        },
+        "long": 490
+      },
+      "bankruptAny": 2000,
+      "cash15": 1703.4925,
+      "averages": {
+        "actions": 1160.7465,
+        "rolls": 371.593,
+        "direct": 28.0535,
+        "draws": 53.643,
+        "casino": 13.1185,
+        "auctions": 32.8945,
+        "sold": 18.454,
+        "discount": 1443.3915,
+        "auctionValue": 3994.165,
+        "trades": 4.4875,
+        "builds": 72.159,
+        "mortgages": 37.0855,
+        "expired": 25.9025,
+        "redeems": 8.2265,
+        "debts": 34.884,
+        "rent": 12791.8235,
+        "taxes": 2420.45,
+        "salary": 8231.55,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 469.5575
+      }
+    },
+    "pot": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        542,
+        496,
+        487,
+        475
+      ],
+      "margin": {
+        "mean": 0.0335,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7124827,
+        "half95": 0.0312259
+      },
+      "turns": {
+        "mean": 332.208,
+        "p10": 241,
+        "p50": 318,
+        "p90": 432,
+        "sd": 89.898741,
+        "half95": 3.939986
+      },
+      "finishedTurns": {
+        "mean": 332.208,
+        "p10": 241,
+        "p50": 318,
+        "p90": 432,
+        "sd": 89.898741,
+        "half95": 3.939986
+      },
+      "firstOut": {
+        "mean": 210.231,
+        "p10": 147,
+        "p50": 202,
+        "p90": 283,
+        "sd": 59.8324711,
+        "half95": 2.6222737
+      },
+      "wait": {
+        "mean": 121.977,
+        "p10": 52,
+        "p50": 111,
+        "p90": 203,
+        "sd": 69.7680246,
+        "half95": 3.0577185
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        590,
+        510,
+        465,
+        435
+      ],
+      "stationCount": 1301,
+      "stationWins": 1099,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 716,
+      "firstGroupTurn": {
+        "mean": 31.835,
+        "p10": 17,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.330665,
+        "half95": 0.5842422
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1996,
+          "wins": 617,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1997,
+          "wins": 1211,
+          "neutral": 0.2576365
+        },
+        {
+          "when": 60,
+          "unique": 1802,
+          "wins": 1515,
+          "neutral": 0.3679245
+        }
+      ],
+      "weak": {
+        "count": 3812,
+        "wins": 1,
+        "open": 0,
+        "neutral": 0.3286114,
+        "left": {
+          "mean": 95.1198846,
+          "p10": 3,
+          "p50": 87,
+          "p90": 196,
+          "sd": 82.2594857,
+          "half95": 2.6113532
+        },
+        "until": {
+          "mean": 22.3778536,
+          "p10": 1,
+          "p50": 12,
+          "p90": 57,
+          "sd": 29.0350132,
+          "half95": 0.9218465
+        },
+        "long": 484
+      },
+      "bankruptAny": 2000,
+      "cash15": 2246.3305,
+      "averages": {
+        "actions": 1203.319,
+        "rolls": 387.889,
+        "direct": 32.0755,
+        "draws": 56.0195,
+        "casino": 13.8315,
+        "auctions": 19.1945,
+        "sold": 14.9045,
+        "discount": 961.926,
+        "auctionValue": 3305.18,
+        "trades": 5.872,
+        "builds": 101.0375,
+        "mortgages": 39.973,
+        "expired": 23.89,
+        "redeems": 12.521,
+        "debts": 34.9375,
+        "rent": 17680.063,
+        "taxes": 2499.8,
+        "salary": 10841.45,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 1101.264
+      }
+    },
+    "safe": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        515,
+        480,
+        515,
+        490
+      ],
+      "margin": {
+        "mean": 0.0125,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7089394,
+        "half95": 0.0310706
+      },
+      "turns": {
+        "mean": 322.1465,
+        "p10": 240,
+        "p50": 312,
+        "p90": 413,
+        "sd": 73.5576128,
+        "half95": 3.2238045
+      },
+      "finishedTurns": {
+        "mean": 322.1465,
+        "p10": 240,
+        "p50": 312,
+        "p90": 413,
+        "sd": 73.5576128,
+        "half95": 3.2238045
+      },
+      "firstOut": {
+        "mean": 212.014,
+        "p10": 156,
+        "p50": 208,
+        "p90": 273,
+        "sd": 50.7832874,
+        "half95": 2.2256757
+      },
+      "wait": {
+        "mean": 110.1325,
+        "p10": 43,
+        "p50": 101,
+        "p90": 187,
+        "sd": 61.3610262,
+        "half95": 2.6892655
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        538,
+        516,
+        462,
+        484
+      ],
+      "stationCount": 1284,
+      "stationWins": 1070,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 728,
+      "firstGroupTurn": {
+        "mean": 28.7655,
+        "p10": 13,
+        "p50": 26,
+        "p90": 48,
+        "sd": 14.4556907,
+        "half95": 0.6335486
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1997,
+          "wins": 408,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1999,
+          "wins": 1261,
+          "neutral": 0.2545023
+        },
+        {
+          "when": 60,
+          "unique": 1796,
+          "wins": 1495,
+          "neutral": 0.3668801
+        }
+      ],
+      "weak": {
+        "count": 4123,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3294729,
+        "left": {
+          "mean": 85.6922144,
+          "p10": 4,
+          "p50": 77,
+          "p90": 179,
+          "sd": 72.1304758,
+          "half95": 2.201751
+        },
+        "until": {
+          "mean": 21.0800388,
+          "p10": 2,
+          "p50": 13,
+          "p90": 53,
+          "sd": 23.7516954,
+          "half95": 0.72501
+        },
+        "long": 465
+      },
+      "bankruptAny": 2000,
+      "cash15": 2198.3345,
+      "averages": {
+        "actions": 1232.265,
+        "rolls": 376.096,
+        "direct": 20.608,
+        "draws": 54.407,
+        "casino": 13.3285,
+        "auctions": 31.546,
+        "sold": 24.528,
+        "discount": 1303.406,
+        "auctionValue": 5360.84,
+        "trades": 4.723,
+        "builds": 89.3005,
+        "mortgages": 36.817,
+        "expired": 22.9455,
+        "redeems": 10.5695,
+        "debts": 33.284,
+        "rent": 15742.7205,
+        "taxes": 2440.05,
+        "salary": 10725.55,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 729.3655
+      }
+    },
+    "bid": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        491,
+        505,
+        491,
+        513
+      ],
+      "margin": {
+        "mean": -0.011,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7086114,
+        "half95": 0.0310563
+      },
+      "turns": {
+        "mean": 316.4095,
+        "p10": 235,
+        "p50": 306,
+        "p90": 410,
+        "sd": 74.4207567,
+        "half95": 3.2616335
+      },
+      "finishedTurns": {
+        "mean": 316.4095,
+        "p10": 235,
+        "p50": 306,
+        "p90": 410,
+        "sd": 74.4207567,
+        "half95": 3.2616335
+      },
+      "firstOut": {
+        "mean": 207.9165,
+        "p10": 149,
+        "p50": 202,
+        "p90": 273,
+        "sd": 51.5349634,
+        "half95": 2.2586194
+      },
+      "wait": {
+        "mean": 108.493,
+        "p10": 42,
+        "p50": 99,
+        "p90": 187,
+        "sd": 60.6274921,
+        "half95": 2.657117
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        562,
+        504,
+        464,
+        470
+      ],
+      "stationCount": 1261,
+      "stationWins": 1037,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 757,
+      "firstGroupTurn": {
+        "mean": 29.299,
+        "p10": 14,
+        "p50": 26,
+        "p90": 49,
+        "sd": 14.1721566,
+        "half95": 0.6211222
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1994,
+          "wins": 555,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1997,
+          "wins": 1253,
+          "neutral": 0.2569271
+        },
+        {
+          "when": 60,
+          "unique": 1752,
+          "wins": 1487,
+          "neutral": 0.3692922
+        }
+      ],
+      "weak": {
+        "count": 4033,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3292627,
+        "left": {
+          "mean": 85.1398463,
+          "p10": 4,
+          "p50": 76,
+          "p90": 180,
+          "sd": 72.1674178,
+          "half95": 2.2273226
+        },
+        "until": {
+          "mean": 22.2846516,
+          "p10": 1,
+          "p50": 13,
+          "p90": 56,
+          "sd": 26.2000243,
+          "half95": 0.8086185
+        },
+        "long": 505
+      },
+      "bankruptAny": 2000,
+      "cash15": 2021.9795,
+      "averages": {
+        "actions": 1223.1625,
+        "rolls": 369.458,
+        "direct": 21.5355,
+        "draws": 53.451,
+        "casino": 13.1765,
+        "auctions": 32.043,
+        "sold": 24.5415,
+        "discount": 1254.04,
+        "auctionValue": 5312.28,
+        "trades": 4.685,
+        "builds": 87.6725,
+        "mortgages": 38.436,
+        "expired": 23.9795,
+        "redeems": 11.1765,
+        "debts": 34.606,
+        "rent": 15184.9465,
+        "taxes": 2389.55,
+        "salary": 10568.25,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 700.391
+      }
+    },
+    "fast": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        569,
+        500,
+        470,
+        461
+      ],
+      "margin": {
+        "mean": 0.054,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7157794,
+        "half95": 0.0313704
+      },
+      "turns": {
+        "mean": 313.6835,
+        "p10": 231,
+        "p50": 304,
+        "p90": 406,
+        "sd": 73.4855046,
+        "half95": 3.2206442
+      },
+      "finishedTurns": {
+        "mean": 313.6835,
+        "p10": 231,
+        "p50": 304,
+        "p90": 406,
+        "sd": 73.4855046,
+        "half95": 3.2206442
+      },
+      "firstOut": {
+        "mean": 207.2435,
+        "p10": 144,
+        "p50": 202,
+        "p90": 274,
+        "sd": 55.9253702,
+        "half95": 2.4510374
+      },
+      "wait": {
+        "mean": 106.44,
+        "p10": 41,
+        "p50": 98,
+        "p90": 179,
+        "sd": 57.243286,
+        "half95": 2.5087976
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        586,
+        514,
+        451,
+        449
+      ],
+      "stationCount": 1120,
+      "stationWins": 925,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 762,
+      "firstGroupTurn": {
+        "mean": 31.855,
+        "p10": 17,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.5673509,
+        "half95": 0.5946154
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1996,
+          "wins": 602,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 2000,
+          "wins": 1239,
+          "neutral": 0.258875
+        },
+        {
+          "when": 60,
+          "unique": 1727,
+          "wins": 1459,
+          "neutral": 0.3684617
+        }
+      ],
+      "weak": {
+        "count": 3999,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3312495,
+        "left": {
+          "mean": 82.52013,
+          "p10": 4,
+          "p50": 73,
+          "p90": 178,
+          "sd": 69.7989612,
+          "half95": 2.1633627
+        },
+        "until": {
+          "mean": 21.708177,
+          "p10": 1,
+          "p50": 13,
+          "p90": 53,
+          "sd": 25.7774388,
+          "half95": 0.798951
+        },
+        "long": 452
+      },
+      "bankruptAny": 2000,
+      "cash15": 2028.254,
+      "averages": {
+        "actions": 1159.6795,
+        "rolls": 366.0295,
+        "direct": 30.688,
+        "draws": 52.8965,
+        "casino": 12.9885,
+        "auctions": 23.209,
+        "sold": 16.017,
+        "discount": 1098.0075,
+        "auctionValue": 3575.78,
+        "trades": 5.43,
+        "builds": 86.31,
+        "mortgages": 45.4625,
+        "expired": 24.794,
+        "redeems": 17.309,
+        "debts": 39.062,
+        "rent": 14569.5735,
+        "taxes": 2373.35,
+        "salary": 10504,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 646.4665
+      }
+    },
+    "rent": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        557,
+        475,
+        486,
+        482
+      ],
+      "margin": {
+        "mean": 0.0375,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7199673,
+        "half95": 0.031554
+      },
+      "turns": {
+        "mean": 323.997,
+        "p10": 237,
+        "p50": 315,
+        "p90": 419,
+        "sd": 80.5183618,
+        "half95": 3.5288728
+      },
+      "finishedTurns": {
+        "mean": 323.997,
+        "p10": 237,
+        "p50": 315,
+        "p90": 419,
+        "sd": 80.5183618,
+        "half95": 3.5288728
+      },
+      "firstOut": {
+        "mean": 212.844,
+        "p10": 149,
+        "p50": 207,
+        "p90": 281,
+        "sd": 55.0789571,
+        "half95": 2.4139417
+      },
+      "wait": {
+        "mean": 111.153,
+        "p10": 43,
+        "p50": 99,
+        "p90": 191,
+        "sd": 66.0817599,
+        "half95": 2.8961608
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        573,
+        505,
+        472,
+        450
+      ],
+      "stationCount": 1231,
+      "stationWins": 1013,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 714,
+      "firstGroupTurn": {
+        "mean": 31.593,
+        "p10": 17,
+        "p50": 29,
+        "p90": 51,
+        "sd": 14.079221,
+        "half95": 0.6170491
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1996,
+          "wins": 634,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1997,
+          "wins": 1235,
+          "neutral": 0.2563011
+        },
+        {
+          "when": 60,
+          "unique": 1775,
+          "wins": 1475,
+          "neutral": 0.3644601
+        }
+      ],
+      "weak": {
+        "count": 4053,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3323875,
+        "left": {
+          "mean": 85.1495189,
+          "p10": 3,
+          "p50": 75,
+          "p90": 182,
+          "sd": 74.8926929,
+          "half95": 2.3057234
+        },
+        "until": {
+          "mean": 21.5161609,
+          "p10": 1,
+          "p50": 12,
+          "p90": 53,
+          "sd": 27.5645979,
+          "half95": 0.8486321
+        },
+        "long": 456
+      },
+      "bankruptAny": 2000,
+      "cash15": 2033.4405,
+      "averages": {
+        "actions": 1179.5325,
+        "rolls": 378.0785,
+        "direct": 29.862,
+        "draws": 54.7465,
+        "casino": 13.4485,
+        "auctions": 24.52,
+        "sold": 16.7735,
+        "discount": 1161.9005,
+        "auctionValue": 3640.07,
+        "trades": 5.182,
+        "builds": 87.6225,
+        "mortgages": 39.436,
+        "expired": 24.707,
+        "redeems": 11.4045,
+        "debts": 34.908,
+        "rent": 15471.115,
+        "taxes": 2453.75,
+        "salary": 10728.85,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 701.384
+      }
+    },
+    "idle": {
+      "size": 2000,
+      "complete": 1990,
+      "seatWins": [
+        512,
+        543,
+        472,
+        463
+      ],
+      "margin": {
+        "mean": 0.0245,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.6979565,
+        "half95": 0.0305893
+      },
+      "turns": {
+        "mean": 387.341,
+        "p10": 260,
+        "p50": 354,
+        "p90": 543,
+        "sd": 140.3194195,
+        "half95": 6.1497697
+      },
+      "finishedTurns": {
+        "mean": 383.2572864,
+        "p10": 260,
+        "p50": 354,
+        "p90": 537,
+        "sd": 128.2634455,
+        "half95": 5.6354998
+      },
+      "firstOut": {
+        "mean": 241.7266332,
+        "p10": 159,
+        "p50": 230,
+        "p90": 335,
+        "sd": 77.1448765,
+        "half95": 3.3895077
+      },
+      "wait": {
+        "mean": 141.5306533,
+        "p10": 48,
+        "p50": 117,
+        "p90": 252,
+        "sd": 98.8712303,
+        "half95": 4.3440966
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        579,
+        501,
+        468,
+        442
+      ],
+      "stationCount": 1133,
+      "stationWins": 837,
+      "firstGroupCount": 1990,
+      "firstGroupWins": 691,
+      "firstGroupTurn": {
+        "mean": 32.1417085,
+        "p10": 18,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.7437959,
+        "half95": 0.60386
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1987,
+          "wins": 530,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1989,
+          "wins": 1011,
+          "neutral": 0.2536869
+        },
+        {
+          "when": 60,
+          "unique": 1895,
+          "wins": 1464,
+          "neutral": 0.3292876
+        }
+      ],
+      "weak": {
+        "count": 4445,
+        "wins": 0,
+        "open": 3,
+        "neutral": 0.3394638,
+        "left": {
+          "mean": 106.8807649,
+          "p10": 5,
+          "p50": 82,
+          "p90": 238,
+          "sd": 115.0714946,
+          "half95": 3.3828905
+        },
+        "until": {
+          "mean": 27.0826204,
+          "p10": 2,
+          "p50": 14,
+          "p90": 67,
+          "sd": 40.9463395,
+          "half95": 1.2041536
+        },
+        "long": 664
+      },
+      "bankruptAny": 1998,
+      "cash15": 2234.6945,
+      "averages": {
+        "actions": 1283.262,
+        "rolls": 452.1245,
+        "direct": 32.622,
+        "draws": 65.375,
+        "casino": 16.0035,
+        "auctions": 15.7685,
+        "sold": 12.4485,
+        "discount": 694.1525,
+        "auctionValue": 2765.105,
+        "trades": 6.432,
+        "builds": 76.3235,
+        "mortgages": 36.157,
+        "expired": 23.0875,
+        "redeems": 9.638,
+        "debts": 30.348,
+        "rent": 18730.806,
+        "taxes": 2922.75,
+        "salary": 11807.8,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 2.9925,
+        "cash": 1487.259
+      }
+    },
+    "red": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        552,
+        520,
+        467,
+        461
+      ],
+      "margin": {
+        "mean": 0.0455,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7104098,
+        "half95": 0.0311351
+      },
+      "turns": {
+        "mean": 323.1225,
+        "p10": 237,
+        "p50": 312,
+        "p90": 420,
+        "sd": 78.0122647,
+        "half95": 3.4190383
+      },
+      "finishedTurns": {
+        "mean": 323.1225,
+        "p10": 237,
+        "p50": 312,
+        "p90": 420,
+        "sd": 78.0122647,
+        "half95": 3.4190383
+      },
+      "firstOut": {
+        "mean": 213.298,
+        "p10": 147,
+        "p50": 208,
+        "p90": 281,
+        "sd": 59.4992544,
+        "half95": 2.6076698
+      },
+      "wait": {
+        "mean": 109.8245,
+        "p10": 46,
+        "p50": 100,
+        "p90": 185,
+        "sd": 58.0416671,
+        "half95": 2.5437882
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        570,
+        525,
+        478,
+        427
+      ],
+      "stationCount": 1203,
+      "stationWins": 1004,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 702,
+      "firstGroupTurn": {
+        "mean": 32.4525,
+        "p10": 18,
+        "p50": 30,
+        "p90": 51,
+        "sd": 13.9494458,
+        "half95": 0.6113614
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1997,
+          "wins": 596,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1997,
+          "wins": 1224,
+          "neutral": 0.2572609
+        },
+        {
+          "when": 60,
+          "unique": 1779,
+          "wins": 1499,
+          "neutral": 0.3625164
+        }
+      ],
+      "weak": {
+        "count": 3925,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3309766,
+        "left": {
+          "mean": 85.1284076,
+          "p10": 3,
+          "p50": 77,
+          "p90": 183,
+          "sd": 71.6827009,
+          "half95": 2.2425937
+        },
+        "until": {
+          "mean": 21.6878981,
+          "p10": 1,
+          "p50": 13,
+          "p90": 54,
+          "sd": 26.1172993,
+          "half95": 0.8170799
+        },
+        "long": 458
+      },
+      "bankruptAny": 2000,
+      "cash15": 2027.101,
+      "averages": {
+        "actions": 1172.506,
+        "rolls": 377.1385,
+        "direct": 30.4155,
+        "draws": 54.614,
+        "casino": 13.3865,
+        "auctions": 23.8285,
+        "sold": 16.2335,
+        "discount": 1171.6205,
+        "auctionValue": 3613.95,
+        "trades": 5.275,
+        "builds": 87.6645,
+        "mortgages": 39.3985,
+        "expired": 24.6955,
+        "redeems": 11.3635,
+        "debts": 34.611,
+        "rent": 15397.086,
+        "taxes": 2466.8,
+        "salary": 10726.1,
+        "spins": 3.073,
+        "spinNet": -3.95,
+        "bankrupt": 3,
+        "cash": 712.3245
+      }
+    },
+    "hold": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        573,
+        472,
+        501,
+        454
+      ],
+      "margin": {
+        "mean": 0.0595,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7142933,
+        "half95": 0.0313053
+      },
+      "turns": {
+        "mean": 347.356,
+        "p10": 250,
+        "p50": 333,
+        "p90": 457,
+        "sd": 94.4211679,
+        "half95": 4.1381901
+      },
+      "finishedTurns": {
+        "mean": 347.356,
+        "p10": 250,
+        "p50": 333,
+        "p90": 457,
+        "sd": 94.4211679,
+        "half95": 4.1381901
+      },
+      "firstOut": {
+        "mean": 234.0845,
+        "p10": 156,
+        "p50": 222,
+        "p90": 317,
+        "sd": 74.5564128,
+        "half95": 3.2675789
+      },
+      "wait": {
+        "mean": 113.2715,
+        "p10": 43,
+        "p50": 102,
+        "p90": 191,
+        "sd": 64.3879701,
+        "half95": 2.8219272
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        564,
+        539,
+        467,
+        430
+      ],
+      "stationCount": 1207,
+      "stationWins": 980,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 813,
+      "firstGroupTurn": {
+        "mean": 35.0985,
+        "p10": 18,
+        "p50": 32,
+        "p90": 56,
+        "sd": 16.7200352,
+        "half95": 0.7327879
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1994,
+          "wins": 574,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1997,
+          "wins": 1085,
+          "neutral": 0.255091
+        },
+        {
+          "when": 60,
+          "unique": 1846,
+          "wins": 1473,
+          "neutral": 0.3363127
+        }
+      ],
+      "weak": {
+        "count": 4027,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.327746,
+        "left": {
+          "mean": 92.0749938,
+          "p10": 4,
+          "p50": 82,
+          "p90": 195,
+          "sd": 78.8275223,
+          "half95": 2.434687
+        },
+        "until": {
+          "mean": 27.2031289,
+          "p10": 2,
+          "p50": 14,
+          "p90": 72,
+          "sd": 34.9875709,
+          "half95": 1.080635
+        },
+        "long": 698
+      },
+      "bankruptAny": 2000,
+      "cash15": 2181.995,
+      "averages": {
+        "actions": 1215.7075,
+        "rolls": 405.4035,
+        "direct": 31.748,
+        "draws": 58.688,
+        "casino": 14.4415,
+        "auctions": 20.871,
+        "sold": 14.5785,
+        "discount": 967.874,
+        "auctionValue": 3225.4,
+        "trades": 4.785,
+        "builds": 85.272,
+        "mortgages": 38.4325,
+        "expired": 24.1055,
+        "redeems": 10.9975,
+        "debts": 32.5,
+        "rent": 16573.3005,
+        "taxes": 2625.75,
+        "salary": 11276.05,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 883.8485
+      }
+    },
+    "block": {
+      "size": 2000,
+      "complete": 1949,
+      "seatWins": [
+        552,
+        490,
+        458,
+        449
+      ],
+      "margin": {
+        "mean": 0.0515,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7057597,
+        "half95": 0.0309313
+      },
+      "turns": {
+        "mean": 430.556,
+        "p10": 266,
+        "p50": 379,
+        "p90": 629,
+        "sd": 193.6669804,
+        "half95": 8.4878297
+      },
+      "finishedTurns": {
+        "mean": 410.4217547,
+        "p10": 265,
+        "p50": 375,
+        "p90": 591,
+        "sd": 150.2768549,
+        "half95": 6.6717882
+      },
+      "firstOut": {
+        "mean": 283.9466393,
+        "p10": 170,
+        "p50": 255,
+        "p90": 423,
+        "sd": 124.9674012,
+        "half95": 5.5481333
+      },
+      "wait": {
+        "mean": 126.4751154,
+        "p10": 47,
+        "p50": 111,
+        "p90": 218,
+        "sd": 76.4437294,
+        "half95": 3.3938451
+      },
+      "noGroup": 17,
+      "noGroupOpen": 17,
+      "bySeat": [
+        541,
+        518,
+        440,
+        450
+      ],
+      "stationCount": 1074,
+      "stationWins": 832,
+      "firstGroupCount": 1949,
+      "firstGroupWins": 1032,
+      "firstGroupTurn": {
+        "mean": 43.0364289,
+        "p10": 20,
+        "p50": 37,
+        "p90": 73,
+        "sd": 28.6127082,
+        "half95": 1.2703082
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1945,
+          "wins": 484,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1946,
+          "wins": 910,
+          "neutral": 0.252655
+        },
+        {
+          "when": 60,
+          "unique": 1859,
+          "wins": 1398,
+          "neutral": 0.3092613
+        }
+      ],
+      "weak": {
+        "count": 4492,
+        "wins": 1,
+        "open": 38,
+        "neutral": 0.3122032,
+        "left": {
+          "mean": 134.3252449,
+          "p10": 6,
+          "p50": 119,
+          "p90": 276,
+          "sd": 113.3947472,
+          "half95": 3.3161116
+        },
+        "until": {
+          "mean": 59.9050079,
+          "p10": 3,
+          "p50": 32,
+          "p90": 155,
+          "sd": 73.437566,
+          "half95": 2.1569893
+        },
+        "long": 1752
+      },
+      "bankruptAny": 1978,
+      "cash15": 2380.032,
+      "averages": {
+        "actions": 1374.8955,
+        "rolls": 502.813,
+        "direct": 33.8,
+        "draws": 72.581,
+        "casino": 17.7985,
+        "auctions": 14.8345,
+        "sold": 11.3745,
+        "discount": 649.854,
+        "auctionValue": 2514.195,
+        "trades": 3.5455,
+        "builds": 73.6575,
+        "mortgages": 35.2415,
+        "expired": 22.3955,
+        "redeems": 9.5575,
+        "debts": 27.0985,
+        "rent": 18890.9155,
+        "taxes": 3267.8,
+        "salary": 12483.45,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 2.9455,
+        "cash": 1989.9295
+      }
+    },
+    "station": {
+      "size": 2000,
+      "complete": 1999,
+      "seatWins": [
+        558,
+        496,
+        471,
+        474
+      ],
+      "margin": {
+        "mean": 0.042,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7172818,
+        "half95": 0.0314363
+      },
+      "turns": {
+        "mean": 323.774,
+        "p10": 239,
+        "p50": 314,
+        "p90": 422,
+        "sd": 79.5713373,
+        "half95": 3.4873676
+      },
+      "finishedTurns": {
+        "mean": 323.3356678,
+        "p10": 239,
+        "p50": 314,
+        "p90": 422,
+        "sd": 77.1382148,
+        "half95": 3.3815768
+      },
+      "firstOut": {
+        "mean": 212.3906953,
+        "p10": 149,
+        "p50": 206,
+        "p90": 279,
+        "sd": 54.2221355,
+        "half95": 2.3769842
+      },
+      "wait": {
+        "mean": 110.9449725,
+        "p10": 42,
+        "p50": 101,
+        "p90": 191,
+        "sd": 63.1449781,
+        "half95": 2.7681428
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        580,
+        508,
+        470,
+        441
+      ],
+      "stationCount": 1194,
+      "stationWins": 985,
+      "firstGroupCount": 1999,
+      "firstGroupWins": 747,
+      "firstGroupTurn": {
+        "mean": 32.0945473,
+        "p10": 18,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.7403917,
+        "half95": 0.6023498
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1998,
+          "wins": 634,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1200,
+          "neutral": 0.256298
+        },
+        {
+          "when": 60,
+          "unique": 1781,
+          "wins": 1486,
+          "neutral": 0.3626708
+        }
+      ],
+      "weak": {
+        "count": 3941,
+        "wins": 1,
+        "open": 0,
+        "neutral": 0.3303307,
+        "left": {
+          "mean": 85.9434154,
+          "p10": 4,
+          "p50": 77,
+          "p90": 182,
+          "sd": 73.1300704,
+          "half95": 2.2832257
+        },
+        "until": {
+          "mean": 21.6093909,
+          "p10": 2,
+          "p50": 12,
+          "p90": 54,
+          "sd": 26.5433866,
+          "half95": 0.8288278
+        },
+        "long": 452
+      },
+      "bankruptAny": 2000,
+      "cash15": 2043.025,
+      "averages": {
+        "actions": 1174.0785,
+        "rolls": 377.8715,
+        "direct": 30.699,
+        "draws": 54.635,
+        "casino": 13.38,
+        "auctions": 23.7255,
+        "sold": 16.3925,
+        "discount": 1162.4405,
+        "auctionValue": 3642.975,
+        "trades": 5.282,
+        "builds": 86.8955,
+        "mortgages": 39.9065,
+        "expired": 25.2375,
+        "redeems": 11.381,
+        "debts": 35.152,
+        "rent": 15435.8745,
+        "taxes": 2455.3,
+        "salary": 10724.2,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 2.9995,
+        "cash": 680.812
+      }
+    },
+    "amber": {
+      "size": 2000,
+      "complete": 2000,
+      "seatWins": [
+        526,
+        492,
+        504,
+        478
+      ],
+      "margin": {
+        "mean": 0.024,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.7082901,
+        "half95": 0.0310422
+      },
+      "turns": {
+        "mean": 323.269,
+        "p10": 238,
+        "p50": 312,
+        "p90": 422,
+        "sd": 77.780721,
+        "half95": 3.4088904
+      },
+      "finishedTurns": {
+        "mean": 323.269,
+        "p10": 238,
+        "p50": 312,
+        "p90": 422,
+        "sd": 77.780721,
+        "half95": 3.4088904
+      },
+      "firstOut": {
+        "mean": 213.691,
+        "p10": 150,
+        "p50": 208,
+        "p90": 284,
+        "sd": 54.6764874,
+        "half95": 2.3963027
+      },
+      "wait": {
+        "mean": 109.578,
+        "p10": 42,
+        "p50": 98,
+        "p90": 191,
+        "sd": 63.8093154,
+        "half95": 2.7965665
+      },
+      "noGroup": 0,
+      "noGroupOpen": 0,
+      "bySeat": [
+        581,
+        508,
+        468,
+        443
+      ],
+      "stationCount": 1203,
+      "stationWins": 986,
+      "firstGroupCount": 2000,
+      "firstGroupWins": 767,
+      "firstGroupTurn": {
+        "mean": 32.158,
+        "p10": 18,
+        "p50": 29,
+        "p90": 51,
+        "sd": 13.8332467,
+        "half95": 0.6062688
+      },
+      "leader": [
+        {
+          "when": 15,
+          "unique": 1997,
+          "wins": 612,
+          "neutral": 0.25
+        },
+        {
+          "when": 35,
+          "unique": 1998,
+          "wins": 1229,
+          "neutral": 0.2561311
+        },
+        {
+          "when": 60,
+          "unique": 1777,
+          "wins": 1490,
+          "neutral": 0.3631589
+        }
+      ],
+      "weak": {
+        "count": 3973,
+        "wins": 0,
+        "open": 0,
+        "neutral": 0.3306695,
+        "left": {
+          "mean": 85.8676063,
+          "p10": 4,
+          "p50": 76,
+          "p90": 180,
+          "sd": 74.1965802,
+          "half95": 2.3071757
+        },
+        "until": {
+          "mean": 21.6206897,
+          "p10": 1,
+          "p50": 13,
+          "p90": 55,
+          "sd": 26.3830209,
+          "half95": 0.8203918
+        },
+        "long": 457
+      },
+      "bankruptAny": 2000,
+      "cash15": 2046.55,
+      "averages": {
+        "actions": 1172.467,
+        "rolls": 377.4015,
+        "direct": 30.4735,
+        "draws": 54.594,
+        "casino": 13.456,
+        "auctions": 23.61,
+        "sold": 16.103,
+        "discount": 1136.4635,
+        "auctionValue": 3574.45,
+        "trades": 5.3535,
+        "builds": 87.398,
+        "mortgages": 39.3125,
+        "expired": 24.6175,
+        "redeems": 11.4155,
+        "debts": 34.858,
+        "rent": 15402.8055,
+        "taxes": 2441.4,
+        "salary": 10735.4,
+        "spins": 0,
+        "spinNet": 0,
+        "bankrupt": 3,
+        "cash": 674.239
+      }
+    }
+  },
+  "paired": {
+    "late": {
+      "eligible": 2000,
+      "wins": 495,
+      "winChange": {
+        "mean": -0.004,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.5070627,
+        "half95": 0.022223
+      },
+      "duration": {
+        "mean": 46.8125,
+        "p10": -70,
+        "p50": 45,
+        "p90": 165,
+        "sd": 104.5250596,
+        "half95": 4.5810127
+      },
+      "actions": {
+        "mean": 85.258,
+        "p10": -317,
+        "p50": 82,
+        "p90": 486,
+        "sd": 350.3139183,
+        "half95": 15.3531844
+      },
+      "changed": 1032
+    },
+    "poor": {
+      "eligible": 2000,
+      "wins": 345,
+      "winChange": {
+        "mean": -0.079,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4897744,
+        "half95": 0.0214653
+      },
+      "duration": {
+        "mean": 381.242,
+        "p10": -38,
+        "p50": 197,
+        "p90": 911,
+        "sd": 395.222122,
+        "half95": 17.3213732
+      },
+      "actions": {
+        "mean": 833.014,
+        "p10": -210,
+        "p50": 482,
+        "p90": 2096,
+        "sd": 934.3837415,
+        "half95": 40.951173
+      },
+      "changed": 1290
+    },
+    "alt": {
+      "eligible": 2000,
+      "wins": 480,
+      "winChange": {
+        "mean": -0.0115,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.3813666,
+        "half95": 0.0167141
+      },
+      "duration": {
+        "mean": -0.153,
+        "p10": -82,
+        "p50": 0,
+        "p90": 75,
+        "sd": 77.7318642,
+        "half95": 3.4067492
+      },
+      "actions": {
+        "mean": -2.252,
+        "p10": -285,
+        "p50": 0,
+        "p90": 276,
+        "sd": 266.7769114,
+        "half95": 11.6920137
+      },
+      "changed": 600
+    },
+    "reroll60": {
+      "eligible": 2000,
+      "wins": 529,
+      "winChange": {
+        "mean": 0.013,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.5412739,
+        "half95": 0.0237224
+      },
+      "duration": {
+        "mean": -0.033,
+        "p10": -119,
+        "p50": 0,
+        "p90": 123,
+        "sd": 102.7359443,
+        "half95": 4.5026013
+      },
+      "actions": {
+        "mean": 0.785,
+        "p10": -426,
+        "p50": 2,
+        "p90": 435,
+        "sd": 358.6329092,
+        "half95": 15.7177803
+      },
+      "changed": 1144
+    },
+    "reroll140": {
+      "eligible": 2000,
+      "wins": 490,
+      "winChange": {
+        "mean": -0.0065,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4489527,
+        "half95": 0.0196762
+      },
+      "duration": {
+        "mean": -2.503,
+        "p10": -98,
+        "p50": -3,
+        "p90": 92,
+        "sd": 84.4326088,
+        "half95": 3.7004222
+      },
+      "actions": {
+        "mean": -9.019,
+        "p10": -360,
+        "p50": -8,
+        "p90": 332,
+        "sd": 304.6559572,
+        "half95": 13.352136
+      },
+      "changed": 762
+    },
+    "reroll240": {
+      "eligible": 1770,
+      "wins": 484,
+      "winChange": {
+        "mean": -0.0095,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.2782957,
+        "half95": 0.0121968
+      },
+      "duration": {
+        "mean": -0.8335,
+        "p10": -58,
+        "p50": 0,
+        "p90": 56,
+        "sd": 56.9852475,
+        "half95": 2.4974886
+      },
+      "actions": {
+        "mean": -2.5865,
+        "p10": -215,
+        "p50": 0,
+        "p90": 209,
+        "sd": 218.8321783,
+        "half95": 9.5907431
+      },
+      "changed": 329
+    },
+    "noTrade": {
+      "eligible": 2000,
+      "wins": 242,
+      "winChange": {
+        "mean": -0.1305,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4965814,
+        "half95": 0.0217636
+      },
+      "duration": {
+        "mean": 572.079,
+        "p10": 74,
+        "p50": 762,
+        "p90": 942,
+        "sd": 354.6992001,
+        "half95": 15.5453778
+      },
+      "actions": {
+        "mean": 1236.602,
+        "p10": 24,
+        "p50": 1579,
+        "p90": 2181,
+        "sd": 866.9521207,
+        "half95": 37.995852
+      },
+      "changed": 1584
+    },
+    "dearTrade": {
+      "eligible": 2000,
+      "wins": 504,
+      "winChange": {
+        "mean": 0.0005,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4261344,
+        "half95": 0.0186762
+      },
+      "duration": {
+        "mean": 7.133,
+        "p10": -84,
+        "p50": 6,
+        "p90": 99,
+        "sd": 83.4297523,
+        "half95": 3.6564701
+      },
+      "actions": {
+        "mean": 12.58,
+        "p10": -315,
+        "p50": 14,
+        "p90": 335,
+        "sd": 293.534323,
+        "half95": 12.8647089
+      },
+      "changed": 714
+    },
+    "noAuction": {
+      "eligible": 2000,
+      "wins": 464,
+      "winChange": {
+        "mean": -0.0195,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.44634,
+        "half95": 0.0195617
+      },
+      "duration": {
+        "mean": 23.5835,
+        "p10": -76,
+        "p50": 21,
+        "p90": 125,
+        "sd": 92.0617929,
+        "half95": 4.034786
+      },
+      "actions": {
+        "mean": -35.401,
+        "p10": -377,
+        "p50": -26,
+        "p90": 293,
+        "sd": 303.0870982,
+        "half95": 13.2833778
+      },
+      "changed": 792
+    },
+    "start1250": {
+      "eligible": 2000,
+      "wins": 480,
+      "winChange": {
+        "mean": -0.0115,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.4631144,
+        "half95": 0.0202969
+      },
+      "duration": {
+        "mean": 7.6395,
+        "p10": -98,
+        "p50": 7,
+        "p90": 116,
+        "sd": 92.8373035,
+        "half95": 4.0687742
+      },
+      "actions": {
+        "mean": 26.2025,
+        "p10": -342,
+        "p50": 30,
+        "p90": 404,
+        "sd": 321.3977298,
+        "half95": 14.0858766
+      },
+      "changed": 889
+    },
+    "salary150": {
+      "eligible": 2000,
+      "wins": 474,
+      "winChange": {
+        "mean": -0.0145,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4235321,
+        "half95": 0.0185621
+      },
+      "duration": {
+        "mean": -5.263,
+        "p10": -100,
+        "p50": -5,
+        "p90": 101,
+        "sd": 89.2601003,
+        "half95": 3.9119964
+      },
+      "actions": {
+        "mean": -13.5635,
+        "p10": -370,
+        "p50": -22,
+        "p90": 383,
+        "sd": 328.3861503,
+        "half95": 14.3921576
+      },
+      "changed": 777
+    },
+    "pot": {
+      "eligible": 2000,
+      "wins": 468,
+      "winChange": {
+        "mean": -0.0175,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4304491,
+        "half95": 0.0188653
+      },
+      "duration": {
+        "mean": 8.5045,
+        "p10": -89,
+        "p50": 6,
+        "p90": 104,
+        "sd": 96.5915314,
+        "half95": 4.2333105
+      },
+      "actions": {
+        "mean": 29.009,
+        "p10": -331,
+        "p50": 28,
+        "p90": 371,
+        "sd": 326.644509,
+        "half95": 14.3158268
+      },
+      "changed": 765
+    },
+    "safe": {
+      "eligible": 2000,
+      "wins": 169,
+      "winChange": {
+        "mean": -0.167,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4766808,
+        "half95": 0.0208915
+      },
+      "duration": {
+        "mean": -1.557,
+        "p10": -119,
+        "p50": 0,
+        "p90": 116,
+        "sd": 102.9201148,
+        "half95": 4.5106729
+      },
+      "actions": {
+        "mean": 57.955,
+        "p10": -358,
+        "p50": 61,
+        "p90": 478,
+        "sd": 355.8282182,
+        "half95": 15.5948592
+      },
+      "changed": 1132
+    },
+    "bid": {
+      "eligible": 2000,
+      "wins": 232,
+      "winChange": {
+        "mean": -0.1355,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4808902,
+        "half95": 0.0210759
+      },
+      "duration": {
+        "mean": -7.294,
+        "p10": -118,
+        "p50": -4,
+        "p90": 103,
+        "sd": 96.3480567,
+        "half95": 4.2226398
+      },
+      "actions": {
+        "mean": 48.8525,
+        "p10": -338,
+        "p50": 56,
+        "p90": 434,
+        "sd": 334.474581,
+        "half95": 14.6589948
+      },
+      "changed": 1058
+    },
+    "fast": {
+      "eligible": 2000,
+      "wins": 460,
+      "winChange": {
+        "mean": -0.0215,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4172827,
+        "half95": 0.0182882
+      },
+      "duration": {
+        "mean": -10.02,
+        "p10": -105,
+        "p50": -6,
+        "p90": 82,
+        "sd": 84.6967258,
+        "half95": 3.7119977
+      },
+      "actions": {
+        "mean": -14.6305,
+        "p10": -360,
+        "p50": 0,
+        "p90": 316,
+        "sd": 293.6298183,
+        "half95": 12.8688942
+      },
+      "changed": 720
+    },
+    "rent": {
+      "eligible": 2000,
+      "wins": 496,
+      "winChange": {
+        "mean": -0.0035,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.292456,
+        "half95": 0.0128174
+      },
+      "duration": {
+        "mean": 0.2935,
+        "p10": -46,
+        "p50": 0,
+        "p90": 49,
+        "sd": 55.4913507,
+        "half95": 2.4320157
+      },
+      "actions": {
+        "mean": 5.2225,
+        "p10": -165,
+        "p50": 0,
+        "p90": 188,
+        "sd": 199.4792721,
+        "half95": 8.7425646
+      },
+      "changed": 334
+    },
+    "idle": {
+      "eligible": 2000,
+      "wins": 102,
+      "winChange": {
+        "mean": -0.2005,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.44542,
+        "half95": 0.0195214
+      },
+      "duration": {
+        "mean": 63.6375,
+        "p10": -54,
+        "p50": 32,
+        "p90": 218,
+        "sd": 141.4170622,
+        "half95": 6.197876
+      },
+      "actions": {
+        "mean": 108.952,
+        "p10": -268,
+        "p50": 33,
+        "p90": 575,
+        "sd": 397.999845,
+        "half95": 17.4431123
+      },
+      "changed": 800
+    },
+    "red": {
+      "eligible": 2000,
+      "wins": 472,
+      "winChange": {
+        "mean": -0.0155,
+        "p10": -1,
+        "p50": 0,
+        "p90": 1,
+        "sd": 0.5043679,
+        "half95": 0.0221049
+      },
+      "duration": {
+        "mean": -0.581,
+        "p10": -111,
+        "p50": 0,
+        "p90": 109,
+        "sd": 94.9445452,
+        "half95": 4.1611282
+      },
+      "actions": {
+        "mean": -1.804,
+        "p10": -389,
+        "p50": 0,
+        "p90": 394,
+        "sd": 328.3350949,
+        "half95": 14.38992
+      },
+      "changed": 1020
+    },
+    "hold": {
+      "eligible": 2000,
+      "wins": 448,
+      "winChange": {
+        "mean": -0.0275,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4084448,
+        "half95": 0.0179009
+      },
+      "duration": {
+        "mean": 23.6525,
+        "p10": -57,
+        "p50": 0,
+        "p90": 126,
+        "sd": 94.344455,
+        "half95": 4.134828
+      },
+      "actions": {
+        "mean": 41.3975,
+        "p10": -255,
+        "p50": 0,
+        "p90": 395,
+        "sd": 297.8870303,
+        "half95": 13.0554747
+      },
+      "changed": 648
+    },
+    "block": {
+      "eligible": 2000,
+      "wins": 162,
+      "winChange": {
+        "mean": -0.1705,
+        "p10": -1,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.4455659,
+        "half95": 0.0195278
+      },
+      "duration": {
+        "mean": 106.8525,
+        "p10": -52,
+        "p50": 55,
+        "p90": 302,
+        "sd": 197.0912206,
+        "half95": 8.6379036
+      },
+      "actions": {
+        "mean": 200.5855,
+        "p10": -276,
+        "p50": 98,
+        "p90": 739,
+        "sd": 513.442251,
+        "half95": 22.5025988
+      },
+      "changed": 997
+    },
+    "station": {
+      "eligible": 2000,
+      "wins": 551,
+      "winChange": {
+        "mean": 0.024,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.2710364,
+        "half95": 0.0118787
+      },
+      "duration": {
+        "mean": 0.0705,
+        "p10": -44,
+        "p50": 0,
+        "p90": 48,
+        "sd": 53.3987476,
+        "half95": 2.3403033
+      },
+      "actions": {
+        "mean": -0.2315,
+        "p10": -167,
+        "p50": 0,
+        "p90": 175,
+        "sd": 193.5904402,
+        "half95": 8.4844751
+      },
+      "changed": 286
+    },
+    "amber": {
+      "eligible": 2000,
+      "wins": 505,
+      "winChange": {
+        "mean": 0.001,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0,
+        "sd": 0.2145274,
+        "half95": 0.0094021
+      },
+      "duration": {
+        "mean": -0.4345,
+        "p10": -29,
+        "p50": 0,
+        "p90": 25,
+        "sd": 46.4930588,
+        "half95": 2.0376481
+      },
+      "actions": {
+        "mean": -1.843,
+        "p10": -115,
+        "p50": 0,
+        "p90": 92,
+        "sd": 171.7861216,
+        "half95": 7.5288587
+      },
+      "changed": 203
+    }
+  },
+  "mix": {
+    "base": {
+      "rate": {
+        "mean": 0.345625,
+        "p10": 0,
+        "p50": 0.25,
+        "p90": 0.5,
+        "sd": 0.2147037,
+        "half95": 0.0094098
+      },
+      "wins": 2765,
+      "seats": [
+        730,
+        674,
+        698,
+        663
+      ]
+    },
+    "safe": {
+      "rate": {
+        "mean": 0.090125,
+        "p10": 0,
+        "p50": 0,
+        "p90": 0.25,
+        "sd": 0.1536491,
+        "half95": 0.006734
+      },
+      "wins": 721,
+      "seats": [
+        206,
+        161,
+        173,
+        181
+      ]
+    },
+    "bid": {
+      "rate": {
+        "mean": 0.26525,
+        "p10": 0,
+        "p50": 0.25,
+        "p90": 0.5,
+        "sd": 0.2129615,
+        "half95": 0.0093335
+      },
+      "wins": 2122,
+      "seats": [
+        515,
+        537,
+        535,
+        535
+      ]
+    },
+    "fast": {
+      "rate": {
+        "mean": 0.299,
+        "p10": 0,
+        "p50": 0.25,
+        "p90": 0.5,
+        "sd": 0.2358534,
+        "half95": 0.0103367
+      },
+      "wins": 2392,
+      "seats": [
+        618,
+        606,
+        594,
+        574
+      ]
+    }
+  },
+  "groups": {
+    "brick": {
+      "buy": 120,
+      "step": 110,
+      "hitsPer100": 4.0200843,
+      "levels": [
+        {
+          "cost": 120,
+          "expected": 0.5646496,
+          "payback": 212.5211922
+        },
+        {
+          "cost": 230,
+          "expected": 0.8862563,
+          "payback": 259.5186024
+        },
+        {
+          "cost": 340,
+          "expected": 1.7725126,
+          "payback": 191.8180974
+        },
+        {
+          "cost": 450,
+          "expected": 3.0196576,
+          "payback": 149.0235163
+        },
+        {
+          "cost": 560,
+          "expected": 4.5294865,
+          "payback": 123.6343247
+        },
+        {
+          "cost": 670,
+          "expected": 6.4413237,
+          "payback": 104.0158871
+        }
+      ],
+      "first": 2797,
+      "won": 769
+    },
+    "sky": {
+      "buy": 320,
+      "step": 180,
+      "hitsPer100": 6.7677476,
+      "levels": [
+        {
+          "cost": 320,
+          "expected": 1.4938872,
+          "payback": 214.2062682
+        },
+        {
+          "cost": 500,
+          "expected": 2.257308,
+          "payback": 221.5027777
+        },
+        {
+          "cost": 680,
+          "expected": 4.2876323,
+          "payback": 158.5956887
+        },
+        {
+          "cost": 860,
+          "expected": 7.1082232,
+          "payback": 120.9866336
+        },
+        {
+          "cost": 1040,
+          "expected": 10.6055889,
+          "payback": 98.0615041
+        },
+        {
+          "cost": 1220,
+          "expected": 14.7797293,
+          "payback": 82.5454899
+        }
+      ],
+      "first": 1192,
+      "won": 502
+    },
+    "rose": {
+      "buy": 440,
+      "step": 330,
+      "hitsPer100": 7.2916499,
+      "levels": [
+        {
+          "cost": 440,
+          "expected": 2.7725219,
+          "payback": 158.7002802
+        },
+        {
+          "cost": 770,
+          "expected": 3.4533584,
+          "payback": 222.9713569
+        },
+        {
+          "cost": 1100,
+          "expected": 6.5175462,
+          "payback": 168.7751738
+        },
+        {
+          "cost": 1430,
+          "expected": 10.5771296,
+          "payback": 135.1973596
+        },
+        {
+          "cost": 1760,
+          "expected": 15.439642,
+          "payback": 113.9922804
+        },
+        {
+          "cost": 2090,
+          "expected": 21.3959018,
+          "payback": 97.6822579
+        }
+      ],
+      "first": 1123,
+      "won": 363
+    },
+    "amber": {
+      "buy": 560,
+      "step": 330,
+      "hitsPer100": 8.4444359,
+      "levels": [
+        {
+          "cost": 560,
+          "expected": 4.2826221,
+          "payback": 130.7610124
+        },
+        {
+          "cost": 890,
+          "expected": 5.1270657,
+          "payback": 173.5885703
+        },
+        {
+          "cost": 1220,
+          "expected": 9.5754955,
+          "payback": 127.4085498
+        },
+        {
+          "cost": 1550,
+          "expected": 15.2076869,
+          "payback": 101.9221405
+        },
+        {
+          "cost": 1880,
+          "expected": 21.8276299,
+          "payback": 86.1293695
+        },
+        {
+          "cost": 2210,
+          "expected": 29.5709302,
+          "payback": 74.735559
+        }
+      ],
+      "first": 1074,
+      "won": 620
+    },
+    "red": {
+      "buy": 680,
+      "step": 480,
+      "hitsPer100": 8.2176505,
+      "levels": [
+        {
+          "cost": 680,
+          "expected": 5.4985409,
+          "payback": 123.6691727
+        },
+        {
+          "cost": 1160,
+          "expected": 6.3725768,
+          "payback": 182.0299743
+        },
+        {
+          "cost": 1640,
+          "expected": 11.5424117,
+          "payback": 142.0846911
+        },
+        {
+          "cost": 2120,
+          "expected": 17.8551774,
+          "payback": 118.7330684
+        },
+        {
+          "cost": 2600,
+          "expected": 25.4005907,
+          "payback": 102.3598243
+        },
+        {
+          "cost": 3080,
+          "expected": 33.9172969,
+          "payback": 90.8091235
+        }
+      ],
+      "first": 830,
+      "won": 306
+    },
+    "gold": {
+      "buy": 800,
+      "step": 480,
+      "hitsPer100": 7.5364479,
+      "levels": [
+        {
+          "cost": 800,
+          "expected": 6.2245186,
+          "payback": 128.5239958
+        },
+        {
+          "cost": 1280,
+          "expected": 7.0270034,
+          "payback": 182.1544577
+        },
+        {
+          "cost": 1760,
+          "expected": 12.8014395,
+          "payback": 137.484538
+        },
+        {
+          "cost": 2240,
+          "expected": 19.3295204,
+          "payback": 115.8849237
+        },
+        {
+          "cost": 2720,
+          "expected": 27.1101687,
+          "payback": 100.3313566
+        },
+        {
+          "cost": 3200,
+          "expected": 36.3981065,
+          "payback": 87.9166613
+        }
+      ],
+      "first": 538,
+      "won": 214
+    },
+    "teal": {
+      "buy": 920,
+      "step": 630,
+      "hitsPer100": 7.3146352,
+      "levels": [
+        {
+          "cost": 920,
+          "expected": 7.3186197,
+          "payback": 125.706764
+        },
+        {
+          "cost": 1550,
+          "expected": 8.3426686,
+          "payback": 185.7918692
+        },
+        {
+          "cost": 2180,
+          "expected": 14.7578218,
+          "payback": 147.7182761
+        },
+        {
+          "cost": 2810,
+          "expected": 22.1960278,
+          "payback": 126.5992285
+        },
+        {
+          "cost": 3440,
+          "expected": 30.8549999,
+          "payback": 111.4892241
+        },
+        {
+          "cost": 4070,
+          "expected": 41.21906,
+          "payback": 98.7407281
+        }
+      ],
+      "first": 283,
+      "won": 81
+    },
+    "blue": {
+      "buy": 750,
+      "step": 410,
+      "hitsPer100": 4.4483421,
+      "levels": [
+        {
+          "cost": 750,
+          "expected": 5.824131,
+          "payback": 128.7745753
+        },
+        {
+          "cost": 1160,
+          "expected": 6.4913823,
+          "payback": 178.6984558
+        },
+        {
+          "cost": 1570,
+          "expected": 11.0612545,
+          "payback": 141.9368838
+        },
+        {
+          "cost": 1980,
+          "expected": 16.5414383,
+          "payback": 119.6993853
+        },
+        {
+          "cost": 2390,
+          "expected": 22.9112905,
+          "payback": 104.315381
+        },
+        {
+          "cost": 2800,
+          "expected": 30.4138714,
+          "payback": 92.063255
+        }
+      ],
+      "first": 2162,
+      "won": 832
+    },
+    "station": {
+      "buy": 800,
+      "step": 0,
+      "hitsPer100": 10.6558975,
+      "levels": [
+        {
+          "cost": 800,
+          "expected": 11.4797468,
+          "payback": 69.687948
+        }
+      ],
+      "first": 0,
+      "won": 0
+    },
+    "utility": {
+      "buy": 300,
+      "step": 0,
+      "hitsPer100": 5.2904421,
+      "levels": [
+        {
+          "cost": 300,
+          "expected": 2.9622202,
+          "payback": 101.2753894
+        }
+      ],
+      "first": 0,
+      "won": 0
+    }
+  },
+  "control": {
+    "wins": 503,
+    "size": 2000,
+    "complete": 2000,
+    "seatWins": [
+      541,
+      476,
+      494,
+      489
+    ],
+    "margin": {
+      "mean": 0.026,
+      "p10": -1,
+      "p50": 0,
+      "p90": 1,
+      "sd": 0.7173432,
+      "half95": 0.031439
+    },
+    "turns": {
+      "mean": 323.7035,
+      "p10": 237,
+      "p50": 314,
+      "p90": 422,
+      "sd": 79.7604755,
+      "half95": 3.495657
+    },
+    "finishedTurns": {
+      "mean": 323.7035,
+      "p10": 237,
+      "p50": 314,
+      "p90": 422,
+      "sd": 79.7604755,
+      "half95": 3.495657
+    },
+    "firstOut": {
+      "mean": 213.0455,
+      "p10": 150,
+      "p50": 207,
+      "p90": 281,
+      "sd": 54.9485496,
+      "half95": 2.4082264
+    },
+    "wait": {
+      "mean": 110.658,
+      "p10": 42,
+      "p50": 100,
+      "p90": 188,
+      "sd": 65.2322747,
+      "half95": 2.8589305
+    },
+    "noGroup": 0,
+    "noGroupOpen": 0,
+    "bySeat": [
+      583,
+      507,
+      468,
+      442
+    ],
+    "stationCount": 1205,
+    "stationWins": 992,
+    "firstGroupCount": 2000,
+    "firstGroupWins": 741,
+    "firstGroupTurn": {
+      "mean": 32.135,
+      "p10": 18,
+      "p50": 29,
+      "p90": 51,
+      "sd": 13.7936183,
+      "half95": 0.604532
+    },
+    "leader": [
+      {
+        "when": 15,
+        "unique": 1996,
+        "wins": 637,
+        "neutral": 0.25
+      },
+      {
+        "when": 35,
+        "unique": 1998,
+        "wins": 1221,
+        "neutral": 0.2562563
+      },
+      {
+        "when": 60,
+        "unique": 1769,
+        "wins": 1458,
+        "neutral": 0.3637648
+      }
+    ],
+    "weak": {
+      "count": 4027,
+      "wins": 2,
+      "open": 0,
+      "neutral": 0.332071,
+      "left": {
+        "mean": 85.4507077,
+        "p10": 4,
+        "p50": 76,
+        "p90": 180,
+        "sd": 74.9687018,
+        "half95": 2.3155025
+      },
+      "until": {
+        "mean": 21.5162733,
+        "p10": 1,
+        "p50": 12,
+        "p90": 53,
+        "sd": 26.452634,
+        "half95": 0.8172258
+      },
+      "long": 455
+    },
+    "bankruptAny": 2000,
+    "cash15": 2042.8365,
+    "averages": {
+      "actions": 1174.31,
+      "rolls": 377.8045,
+      "direct": 30.42,
+      "draws": 54.7065,
+      "casino": 13.4275,
+      "auctions": 24.088,
+      "sold": 16.077,
+      "discount": 1150.988,
+      "auctionValue": 3572.555,
+      "trades": 5.3175,
+      "builds": 87.5245,
+      "mortgages": 39.3065,
+      "expired": 24.665,
+      "redeems": 11.4365,
+      "debts": 34.8875,
+      "rent": 15449.727,
+      "taxes": 2445.8,
+      "salary": 10717.4,
+      "spins": 0,
+      "spinNet": 0,
+      "bankrupt": 3,
+      "cash": 693.34
+    }
+  },
+  "rotation": {
+    "size": 8000,
+    "complete": 8000,
+    "seatWins": [
+      2069,
+      1978,
+      2000,
+      1953
+    ],
+    "margin": {
+      "mean": 0.0145,
+      "p10": -1,
+      "p50": 0,
+      "p90": 1,
+      "sd": 0.7089447,
+      "half95": 0.0155354
+    },
+    "turns": {
+      "mean": 314.3235,
+      "p10": 238,
+      "p50": 305,
+      "p90": 401,
+      "sd": 71.2824329,
+      "half95": 1.5620452
+    },
+    "finishedTurns": {
+      "mean": 314.3235,
+      "p10": 238,
+      "p50": 305,
+      "p90": 401,
+      "sd": 71.2824329,
+      "half95": 1.5620452
+    },
+    "firstOut": {
+      "mean": 208.845875,
+      "p10": 150,
+      "p50": 206,
+      "p90": 269,
+      "sd": 49.2627443,
+      "half95": 1.0795175
+    },
+    "wait": {
+      "mean": 105.477625,
+      "p10": 40,
+      "p50": 95,
+      "p90": 182,
+      "sd": 60.4367403,
+      "half95": 1.3243785
+    },
+    "noGroup": 0,
+    "noGroupOpen": 0,
+    "bySeat": [
+      2053,
+      2010,
+      1986,
+      1951
+    ],
+    "stationCount": 4972,
+    "stationWins": 4193,
+    "firstGroupCount": 8000,
+    "firstGroupWins": 2916,
+    "firstGroupTurn": {
+      "mean": 27.174375,
+      "p10": 9,
+      "p50": 25,
+      "p90": 47,
+      "sd": 14.7440205,
+      "half95": 0.3230926
+    },
+    "leader": [
+      {
+        "when": 15,
+        "unique": 7996,
+        "wins": 1413,
+        "neutral": 0.25
+      },
+      {
+        "when": 35,
+        "unique": 7992,
+        "wins": 5159,
+        "neutral": 0.2561311
+      },
+      {
+        "when": 60,
+        "unique": 7115,
+        "wins": 6098,
+        "neutral": 0.369911
+      }
+    ],
+    "weak": {
+      "count": 16891,
+      "wins": 0,
+      "open": 0,
+      "neutral": 0.3293667,
+      "left": {
+        "mean": 82.2190516,
+        "p10": 4,
+        "p50": 74,
+        "p90": 174,
+        "sd": 69.6159581,
+        "half95": 1.049874
+      },
+      "until": {
+        "mean": 22.2530934,
+        "p10": 2,
+        "p50": 14,
+        "p90": 54,
+        "sd": 24.3540311,
+        "half95": 0.3672817
+      },
+      "long": 1990
+    },
+    "bankruptAny": 8000,
+    "cash15": 2183.488,
+    "averages": {
+      "actions": 1307.987875,
+      "rolls": 366.781625,
+      "direct": 12.522625,
+      "draws": 53.05475,
+      "casino": 13.028875,
+      "auctions": 39.78725,
+      "sold": 33.453,
+      "discount": 1285.40625,
+      "auctionValue": 7151.4375,
+      "trades": 4.464125,
+      "builds": 87.2095,
+      "mortgages": 47.016625,
+      "expired": 23.637875,
+      "redeems": 19.991375,
+      "debts": 39.60425,
+      "rent": 14869.52625,
+      "taxes": 2370.525,
+      "salary": 10540.75,
+      "spins": 0,
+      "spinNet": 0,
+      "bankrupt": 3,
+      "cash": 706.151375
+    },
+    "sameSeat": 89
+  },
+  "exposure": {
+    "visits": [
+      108328,
+      74256,
+      76331,
+      77730,
+      84034,
+      105946,
+      83982,
+      86927,
+      86069,
+      85815,
+      84297,
+      98321,
+      99709,
+      84393,
+      92959,
+      102440,
+      103622,
+      102311,
+      107274,
+      108360,
+      107087,
+      100047,
+      105021,
+      97572,
+      113063,
+      108604,
+      96466,
+      96138,
+      100305,
+      92324,
+      93653,
+      95190,
+      93436,
+      95212,
+      87916,
+      85874,
+      80976,
+      76284,
+      76678,
+      91893
+    ],
+    "rolls": 3780667
+  }
+}
