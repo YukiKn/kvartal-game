@@ -1,8 +1,9 @@
 import { z } from 'zod'
+import { CUPS_MAX_BET } from './cupsLimits.ts'
 
 export const CUPS_COUNT = 3
 export const CUPS_MULTIPLIER = 3
-export const CUPS_MAX_BET = 100_000
+export { CUPS_MAX_BET }
 export const CUPS_MAX_BALANCE = 1_000_000_000
 export const CUPS_HISTORY_LIMIT = 16
 
