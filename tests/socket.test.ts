@@ -205,6 +205,71 @@ test('меню показує активні лобі, зберігає прив
   assert.deepEqual(updatedLobby.arcadeRules, { ...defaultArcadeRules, ...rules })
   assert.equal(updatedLobby.players?.length, 2)
   assertLobbyPrivacy(updatedLobby)
+  await t.test('Налаштування кімнати оновлюються для всіх сесій, права перевіряє сервер', async () => {
+    const [owner, left, right, viewer, other] = await Promise.all(Array.from({length:5}, () => connect()))
+    const config = { ...defaultRules, maxPlayers:2 }
+    const { code } = await value<Session>(owner, 'create', { name:'Організатор', color:0, listed:true, rules:config })
+    const join = (name:string, spectator=false) => ({ code, profile:{name,color:1}, spectator, fromList:true })
+    const results = await Promise.all([request<Session>(left,'join',join('Олег')), request<Session>(right,'join',join('Роман'))])
+    assert.equal(results.filter(r=>r.ok).length,1)
+    const peer = results[0].ok ? left : right
+    const view = await value<Session>(viewer,'join',join('Глядач',true))
+    await until(()=>owner.state?.room.spectators===1)
+    const next = {...config, turnSeconds:40, miniGames:false, trading:'turn' as const}
+    const change = {type:'rules', rules:next, revision:0, access:{listed:true,registeredOnly:false,password:'RoomPass8'}}
+    assert.equal((await request(peer,'action',change)).ok,false)
+    assert.equal((await request(viewer,'action',change)).ok,false)
+    assert.equal((await request(owner,'action',{...change,rules:{...next,allowSpectators:false}})).ok,false)
+    await value(peer,'action',{type:'ready',ready:true,revision:0})
+    await value(owner,'action',change)
+    for(const client of [owner,peer,viewer]){
+      const updated = await until(()=>client.state?.room.settingsRevision===1 && client.state.room)
+      assert.deepEqual(updated.rules,next)
+      assert.ok(updated.passwordProtected)
+      assert.ok(updated.settingsNotice?.includes('пароль'))
+      assert.ok(updated.players.every(p=>!p.ready))
+      assert.equal(JSON.stringify(updated).includes('RoomPass8'),false)
+      assert.equal('passwordHash' in updated,false)
+    }
+    const item=await until(()=>other.list?.find(x=>x.code===code && x.passwordProtected))
+    assert.deepEqual(item.rules,next)
+    assertLobbyPrivacy(item)
+    assert.equal((await request(peer,'action',{type:'ready',ready:true,revision:0})).ok,false)
+    assert.equal((await request(other,'join',join('Новий глядач',true))).ok,false)
+    const guest = await connect()
+    const invalid = await request(guest,'create',{name:'Іван',color:0,mode:'poker',rules:next})
+    assert.ok(!invalid.ok && invalid.error.includes('мініігри'))
+    await value(guest,'join',{...join('Новий глядач',true),password:'RoomPass8'})
+    await until(()=>guest.state?.room.settingsRevision===1)
+    await value(guest,'detach',null)
+    for (const mode of ['durak','poker','blackjack','roulette','miner','cups']){
+      const switched=await request(peer,'mode',mode)
+      assert.ok(!switched.ok && switched.error.includes('вимкнено'))
+    }
+    for (const [event,payload] of [
+      ['durak',{type:'sit',buy:10}], ['poker',{type:'sit',buy:10}], ['blackjack',{type:'sit',buy:10}],
+      ['roulette',{type:'confirm',round:1,bet:1,pick:{kind:'number',value:1}}],
+      ['cups',{type:'start',bet:1}], ['cardAction',{type:'grant',revision:0,to:peer.state!.you,amount:10}],
+    ] as const){
+      const res=await request(peer,event,payload)
+      assert.ok(!res.ok && res.error.includes('вимкнено'),event)
+    }
+    await value(viewer,'detach',null)
+    await until(()=>owner.state?.room.spectators===0)
+    await value(owner,'action',{type:'rules',revision:1,rules:{...next,allowSpectators:false},
+      access:{listed:false,registeredOnly:false}})
+    await until(()=>other.list?.every(x=>x.code!==code))
+    assert.equal((await request(viewer,'resume',view.token)).ok,false)
+    assert.equal((await request(viewer,'join',{...join('Глядач',true),fromList:false,password:'RoomPass8'})).ok,false)
+    await value(owner,'action',{type:'rules',revision:2,rules:next,access:{listed:false,registeredOnly:false,password:null}})
+    await until(()=>peer.state?.room.settingsRevision===3 && !peer.state.room.passwordProtected)
+    await value(owner,'action',{type:'ready',ready:true,revision:3})
+    await value(peer,'action',{type:'ready',ready:true,revision:3})
+    await value(owner,'action',{type:'start'})
+    assert.equal((await request(owner,'listing',true)).ok,false)
+    assert.equal((await request(owner,'action',{type:'rules',revision:3,rules:defaultRules})).ok,false)
+    assert.equal((await request(owner,'arcadeRules',defaultArcadeRules)).ok,false)
+  })
 })
 
 test('шість гравців і глядач синхронізують партію та відновлюють її після рестарту', { timeout: 60000 }, async t => {
