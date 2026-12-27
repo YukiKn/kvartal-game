@@ -6,7 +6,7 @@ import type { PublicRoom } from '../shared/protocol.ts'
 import { TokenIcon } from './Icons.tsx'
 import { Dice } from './Panels.tsx'
 
-export const rollMotionDuration = 1230
+export const rollMotionDuration = 960
 
 export function VictorySummary({ room }: { room: PublicRoom }) {
   const winner = room.players.find(player => player.id === room.winner)
@@ -34,20 +34,24 @@ export function BoardEffects({ room, account }: { room: PublicRoom; account: boo
     if (observed.current === room.rollNumber) return
     observed.current = room.rollNumber
     rollStartedAt.current = performance.now()
-    if (!room.dice || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (!room.dice || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     showRoll(room.rollNumber)
-    const timeout = setTimeout(() => showRoll(0), rollMotionDuration)
-    return () => clearTimeout(timeout)
+    const timeout = window.setTimeout(() => showRoll(0), rollMotionDuration)
+    const onVisibility = () => { if (document.hidden) showRoll(0) }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { window.clearTimeout(timeout); document.removeEventListener('visibilitychange', onVisibility) }
   }, [room.rollNumber])
   useEffect(() => {
     const id = room.card?.id
     if (observedCard.current === id) return
     observedCard.current = id
-    if (id === undefined || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    if (id === undefined || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const delay = Math.max(0, rollMotionDuration - (performance.now() - rollStartedAt.current))
-    const appear = setTimeout(() => showCard(id), delay)
-    const disappear = setTimeout(() => showCard(null), delay + 2400)
-    return () => { clearTimeout(appear); clearTimeout(disappear) }
+    const appear = window.setTimeout(() => { if (!document.hidden) showCard(id) }, delay)
+    const disappear = window.setTimeout(() => showCard(null), delay + 2100)
+    const onVisibility = () => { if (document.hidden) { window.clearTimeout(appear); showCard(null) } }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => { window.clearTimeout(appear); window.clearTimeout(disappear); document.removeEventListener('visibilitychange', onVisibility) }
   }, [room.card?.id])
   const roller = room.players.find(player => player.id === room.roller)
   if (room.status === 'finished' && room.winner && !dismissed) {

@@ -1,5 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { CupSoda, HandCoins, RotateCw, Sparkles, Wallet } from 'lucide-react'
+import { useReducedMotion } from './useMotion.ts'
 import { CUPS_MAX_BET, type CupIndex, type CupSwap, type CupsAction, type CupsTurn } from '../shared/cups.ts'
 import type { CardGameView, PublicRoom } from '../shared/protocol.ts'
 
@@ -28,21 +29,6 @@ function easeInOutSine(t: number) {
 
 function easeOutCubic(t: number) {
   return 1 - (1 - t) ** 3
-}
-
-function useReducedMotion() {
-  const [reduced, setReduced] = useState(() =>
-    typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches,
-  )
-  useEffect(() => {
-    if (typeof window === 'undefined') return
-    const query = window.matchMedia('(prefers-reduced-motion: reduce)')
-    const onChange = (event: MediaQueryListEvent) => setReduced(event.matches)
-    setReduced(query.matches)
-    query.addEventListener('change', onChange)
-    return () => query.removeEventListener('change', onChange)
-  }, [])
-  return reduced
 }
 
 type SwapStep = {
@@ -361,7 +347,7 @@ export function CupsTable({ room, soloHistory, game, you, host, grant, pending, 
       return
     }
 
-    if (reducedMotion || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (reducedMotion || document.hidden || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       clearTransforms()
       setSettledRevision(round.revision)
       return
@@ -452,9 +438,23 @@ export function CupsTable({ room, soloHistory, game, you, host, grant, pending, 
       rafId = window.requestAnimationFrame(tick)
     }
 
+    const settleNow = () => {
+      if (cancelled) return
+      cancelled = true
+      window.cancelAnimationFrame(rafId)
+      clearTransforms()
+      setSettledRevision(round.revision)
+    }
+
+    const onVisibility = () => {
+      if (document.hidden) settleNow()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
     rafId = window.requestAnimationFrame(tick)
     return () => {
       cancelled = true
+      document.removeEventListener('visibilitychange', onVisibility)
       observer.disconnect()
       window.cancelAnimationFrame(rafId)
       clearTransforms()

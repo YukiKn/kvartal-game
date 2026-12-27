@@ -588,16 +588,25 @@
   background: radial-gradient(circle at 30% 22%, #ffffffb8, transparent 58%), linear-gradient(160deg, var(--token), color-mix(in srgb, var(--token) 62%, #000));
   color: #fff; left: 0; top: 0;
   transform: translate3d(calc(var(--pawn-x) - 50%),calc(var(--pawn-y) - 50%),0);
-  transition: transform .145s cubic-bezier(.25,.5,.38,1), box-shadow .2s;
-  animation: token-drop .45s cubic-bezier(.22,1,.36,1) backwards;
+  transition: transform .115s cubic-bezier(.22,.9,.32,1), box-shadow .2s;
+  animation: token-drop .38s cubic-bezier(.22,1,.36,1) backwards;
 }
 .board .token svg { filter: drop-shadow(0 1px 1px #0007); }
-.board .token-current { animation: token-drop .45s cubic-bezier(.22,1,.36,1) backwards, token-hop 1.6s ease-in-out .5s 1, token-beacon 1.2s ease-in-out 1; }
-@keyframes token-drop { from { scale: 1.7; opacity: 0; } }
-@keyframes token-hop { 0%, 70%, 100% { translate: 0 0; } 82% { translate: 0 -14%; } 92% { translate: 0 0; } }
+.board .token-current { animation: token-drop .38s cubic-bezier(.22,1,.36,1) backwards, token-beacon 2.2s ease-in-out infinite; }
+.board .token-moving { z-index: 9; will-change: transform; }
+.board .token-moving svg { animation: token-stride .16s ease-in-out infinite alternate; }
+.board .token-landed { z-index: 9; }
+.board .token-landed svg { animation: token-land .34s cubic-bezier(.22,1.28,.36,1) both; }
+@keyframes token-drop { from { scale: 1.5; opacity: 0; } }
+@keyframes token-stride { from { transform: translate3d(0, -12%, 0) scale(1.06); } to { transform: translate3d(0, 0, 0) scale(.96); } }
+@keyframes token-land {
+  0% { transform: translate3d(0, -18%, 0) scale(1.12); }
+  55% { transform: translate3d(0, 4%, 0) scale(.94); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
 @media (prefers-reduced-motion: reduce) {
   .pawn-picker > button, .pawn-picker > button svg, .board .token { transition: none; animation: none; }
-  .pawn-picker > button[aria-pressed=true], .board .token, .board .token-current { animation: none; }
+  .pawn-picker > button[aria-pressed=true], .board .token, .board .token-current, .board .token-moving svg, .board .token-landed svg { animation: none; }
   .pawn-picker > button:hover:not([aria-pressed=true]), .pawn-picker > button:hover svg { transform: none; }
 }
 

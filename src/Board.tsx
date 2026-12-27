@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
 import { Dice5, LockKeyhole, Star, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { toCrowns } from '../shared/money.ts'
@@ -26,8 +26,43 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
   const players = room?.players
   const movement = room?.movement
   const [animated, setAnimated] = useState<{ id: string; position: number; serial: number }>()
+  const [landedId, setLandedId] = useState<string | null>(null)
+  const [assetFx, setAssetFx] = useState<Record<number, 'bought' | 'built' | 'sold' | 'mortgaged'>>({})
   const [zoomed, setZoomed] = useState(false)
   const previous = useRef<typeof room>(undefined)
+  const previousAssets = useRef<{ code?: string; assets?: PublicRoom['assets'] }>({})
+
+  // Diff property ownership/building/mortgage changes for non-blocking visual confirmation.
+  useEffect(() => {
+    const prev = previousAssets.current
+    previousAssets.current = { code: room?.code, assets: room?.assets }
+    if (!room?.assets || !prev.assets || prev.code !== room.code) {
+      setAssetFx({})
+      return
+    }
+    if (document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+
+    const nextFx: Record<number, 'bought' | 'built' | 'sold' | 'mortgaged'> = {}
+    const keys = new Set([...Object.keys(prev.assets), ...Object.keys(room.assets)])
+    for (const key of keys) {
+      const id = Number(key)
+      const before = prev.assets[id]
+      const after = room.assets[id]
+      if (!before && after?.owner) nextFx[id] = 'bought'
+      else if (before?.owner && !after?.owner) nextFx[id] = 'sold'
+      else if (before && after && before.owner !== after.owner) nextFx[id] = 'bought'
+      else if (before && after && !before.mortgaged && after.mortgaged) nextFx[id] = 'mortgaged'
+      else if (before && after && before.mortgaged && !after.mortgaged) nextFx[id] = 'bought'
+      else if (before && after && after.level > before.level) nextFx[id] = 'built'
+      else if (before && after && after.level < before.level) nextFx[id] = 'sold'
+    }
+    if (!Object.keys(nextFx).length) return
+    setAssetFx(nextFx)
+    const timer = window.setTimeout(() => setAssetFx({}), 600)
+    return () => window.clearTimeout(timer)
+  }, [room?.code, room?.assets])
+
+  // Timestamp-driven token stepping: frame-rate independent and resilient to background tabs.
   useLayoutEffect(() => {
     const last = previous.current
     previous.current = room
@@ -35,23 +70,77 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
     const path = movement?.path.slice(alreadyPlayed) ?? []
     const priorPosition = last?.players.find(player => player.id === movement?.player)?.position
     if (!movement || !path.length || priorPosition === undefined || last?.code !== room?.code
-      || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      || document.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       setAnimated(undefined)
       return
     }
+
+    const totalSteps = path.length
+    const leadIn = last?.rollNumber !== room?.rollNumber ? 560 : 0
+    const stepDurations = path.map((_, idx) => {
+      const remaining = totalSteps - 1 - idx
+      const base = Math.min(120, Math.floor(1500 / totalSteps))
+      return remaining === 0 ? Math.min(165, base + 42) : remaining === 1 ? Math.min(140, base + 18) : base
+    })
+    const stepOffsets: number[] = []
+    let acc = 0
+    for (const d of stepDurations) {
+      acc += d
+      stepOffsets.push(acc)
+    }
+    const totalDuration = leadIn + acc
+
     setAnimated({ id: movement.player, position: priorPosition, serial: movement.serial })
-    let step = 0
-    const wait = Math.min(145, Math.floor(2200 / path.length))
-    const delay = last?.rollNumber !== room?.rollNumber ? 820 : 0
-    let interval: ReturnType<typeof setInterval> | undefined
-    const start = setTimeout(() => {
-      interval = setInterval(() => {
-        setAnimated({ id: movement.player, position: path[step++], serial: movement.serial })
-        if (step >= path.length) clearInterval(interval)
-      }, wait)
-    }, delay)
-    const clear = setTimeout(() => setAnimated(undefined), delay + wait * (path.length + 1))
-    return () => { clearTimeout(start); clearInterval(interval); clearTimeout(clear) }
+    setLandedId(null)
+
+    let rafId = 0
+    let landTimer = 0
+    let startTime: number | null = null
+    let lastStepShown = -1
+    let cancelled = false
+
+    const settleInstant = () => {
+      if (cancelled) return
+      cancelled = true
+      if (rafId) cancelAnimationFrame(rafId)
+      setAnimated(undefined)
+    }
+
+    const onVisibility = () => {
+      if (document.hidden) settleInstant()
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+
+    const tick = (now: number) => {
+      if (cancelled) return
+      if (startTime === null) startTime = now
+      const elapsed = now - startTime
+      if (elapsed >= totalDuration) {
+        setAnimated(undefined)
+        setLandedId(movement.player)
+        landTimer = window.setTimeout(() => setLandedId(null), 360)
+        cancelled = true
+        return
+      }
+      if (elapsed >= leadIn) {
+        const moveElapsed = elapsed - leadIn
+        let idx = 0
+        while (idx < totalSteps - 1 && moveElapsed >= stepOffsets[idx]) idx++
+        if (idx !== lastStepShown) {
+          lastStepShown = idx
+          setAnimated({ id: movement.player, position: path[idx], serial: movement.serial })
+        }
+      }
+      rafId = requestAnimationFrame(tick)
+    }
+
+    rafId = requestAnimationFrame(tick)
+    return () => {
+      cancelled = true
+      document.removeEventListener('visibilitychange', onVisibility)
+      if (rafId) cancelAnimationFrame(rafId)
+      if (landTimer) window.clearTimeout(landTimer)
+    }
   }, [room?.code, room?.rollNumber, movement?.serial, movement?.path.length])
 
   const shown = players?.filter(player => !player.bankrupt) ?? []
@@ -102,7 +191,7 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
       const description = [cell.name, valueDescription, owner && 'Власник: ' + owner.name,
         asset?.mortgaged ? 'У заставі' : development, active && 'Тут гравець ' + held.name,
         yours && 'Тут ваша фішка'].filter(Boolean).join(' · ')
-      return <button key={cell.id} className={`tile ${side} tile-${cell.kind}${isProperty ? ' tile-property' : ''}${occupied ? ' owned' : ''}${asset?.mortgaged ? ' mortgaged' : ''}${active ? ' tile-active' : ''}${yours ? ' tile-you' : ''}${focusedOwner && isProperty ? asset?.owner === focusedOwner.id ? ' ownership-match' : ' ownership-muted' : ''}`}
+      return <button key={cell.id} className={`tile ${side} tile-${cell.kind}${isProperty ? ' tile-property' : ''}${occupied ? ' owned' : ''}${asset?.mortgaged ? ' mortgaged' : ''}${assetFx[cell.id] ? ' tile-fx-' + assetFx[cell.id] : ''}${active ? ' tile-active' : ''}${yours ? ' tile-you' : ''}${focusedOwner && isProperty ? asset?.owner === focusedOwner.id ? ' ownership-match' : ' ownership-muted' : ''}`}
         type="button" aria-label={description} title={description} onClick={() => select(cell)}
         style={{ '--accent': accent, '--owner-color': owner ? colors[owner.color] : undefined,
           '--focus-color': active ? colors[held.color] : yours ? colors[self.color] : undefined,
@@ -139,7 +228,7 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
       const px = center(x) + (horizontal ? spread : x === 0 ? -edge : edge)
       const py = center(y) + (horizontal ? (y === 10 ? edge : -edge) : spread)
       return <div key={player.id} title={player.name} aria-label={`${player.name} · ${board[pos].name}`}
-        className={`token${isCurrent ? ' token-current' : ''}${player.id === you ? ' token-you' : ''}${here.length >= 3 ? ' token-group' : ''}`}
+        className={`token${isCurrent ? ' token-current' : ''}${player.id === you ? ' token-you' : ''}${animated?.id === player.id ? ' token-moving' : ''}${landedId === player.id ? ' token-landed' : ''}${here.length >= 3 ? ' token-group' : ''}`}
         style={{ '--pawn-x': px + 'cqw', '--pawn-y': py + 'cqw', '--token': colors[player.color] } as CSSProperties}>
         <TokenIcon token={player.token} size={20} />
       </div>

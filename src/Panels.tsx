@@ -4,6 +4,7 @@ import { Avatar, Tags } from './Badge.tsx'
 import { modeLabels } from '../shared/protocol.ts'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
+import { useAnimatedNumber } from './useMotion.ts'
 import { ArrowLeftRight, Banknote, Building2, Check, ChevronDown, CircleHelp,
   Clock3, Coins, Crown, Eye, Flag, Gavel, History, House, LockKeyhole, MessageCircle,
   Send, Settings2, Ticket, UserMinus, Users, X } from 'lucide-react'
@@ -117,6 +118,16 @@ export function BoardRuleFields({draft, setDraft}: {draft: Rules; setDraft: (val
   </fieldset>
 }
 
+function AnimatedBalance({ amount, resetKey }: { amount: number; resetKey: string }) {
+  const { displayValue, delta, trend, pulseKey } = useAnimatedNumber(amount, { duration: 400, resetKey })
+  return <span className={`balance-wrap${trend ? ' is-' + trend : ''}`}>
+    <b>{money(displayValue)}</b>
+    {trend && delta !== 0 && <em key={pulseKey} className={`balance-delta is-${trend}`} aria-hidden="true">
+      {delta > 0 ? '+' : '−'}{money(Math.abs(delta))}
+    </em>}
+  </span>
+}
+
 export function Players({ room, you, owned, act, pending, negotiate, ownerFocus, focusOwner, openProfile }: {
   room: PublicRoom; you: string | null; owned: () => void; act: Act; pending: boolean; negotiate: (player: string) => void
   ownerFocus?: string; focusOwner: (player: string) => void; openProfile?:(id:string)=>void
@@ -147,7 +158,7 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
             <small>{player.id===you && 'Ви · '}{player.online ? player.modes.map(id=>modeLabels[id]).join(' / ') : 'Поза мережею'}
               {player.jailed ? ' · У в’язниці' : ''}</small>
           </div>
-          {!lobby ? <div className="player-balance"><b>{player.withdrawn ? 'Вийшов' : player.bankrupt ? 'Банкрутство' : money(player.cash)}</b>
+          {!lobby ? <div className="player-balance">{player.withdrawn ? <b>Вийшов</b> : player.bankrupt ? <b>Банкрутство</b> : <AnimatedBalance amount={player.cash} resetKey={`${room.code}:${player.id}`} />}
             {!player.bankrupt && <button className="player-properties" type="button" disabled={!propertyCount}
               aria-pressed={ownerFocus === player.id} aria-label={`Виділити компанії · ${player.name}`}
               title="Виділити компанії на полі" onClick={() => focusOwner(player.id)}>
@@ -416,7 +427,7 @@ export function TradeNotice({ room, trade, you, pending, act, counter }: {
   const board = useBoard()
   const received = trade.to === you
   const member = room.players.find(player => player.id === (received ? trade.from : trade.to))
-  return <article className="trade-notice">
+  return <article key={`${trade.id}-${trade.revision ?? 1}`} className="trade-notice">
     <h3><ArrowLeftRight size={16} /> {(trade.revision ?? 1) > 1 ? 'Зустрічна пропозиція' : 'Пропозиція обміну'} · {member?.name}</h3>
     <p><b>Ви віддаєте</b> {summarize(board, received ? trade.want : trade.offer)}</p>
     <p><b>Ви отримуєте</b> {summarize(board, received ? trade.offer : trade.want)}</p>

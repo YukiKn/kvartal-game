@@ -14,7 +14,7 @@ const POCKET_INNER_R = 101
 const NUMBER_R = 125.5
 const BALL_START_R = 154
 const BALL_REST_R = 109
-const SPIN_MS = 5800
+const SPIN_MS = 4600
 const DEFAULT_BETTING_MS = 14_000
 const QUICK_CHIPS = [10, 25, 50, 100] as const
 
@@ -142,7 +142,7 @@ export function RouletteWheel({
     const ball = ballRef.current
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
 
-    if (!rotor || motion.matches) {
+    if (!rotor || document.hidden || motion.matches) {
       if (rotor) rotor.style.transform = `rotate(${targetDeg}deg)`
       if (ball) ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
       onSpinPhaseRef.current?.('idle')
@@ -164,6 +164,7 @@ export function RouletteWheel({
       cancelled = true
       if (rafId) cancelAnimationFrame(rafId)
       motion.removeEventListener('change', finishOnReduce)
+      document.removeEventListener('visibilitychange', finishOnHide)
       rotor.style.transform = `rotate(${targetDeg}deg)`
       if (ball) ball.style.transform = `rotate(0deg) translateY(-${BALL_REST_R}px)`
       onSpinPhaseRef.current?.('idle')
@@ -173,7 +174,11 @@ export function RouletteWheel({
     const finishOnReduce = () => {
       if (motion.matches) settleInstant()
     }
+    const finishOnHide = () => {
+      if (document.hidden) settleInstant()
+    }
     motion.addEventListener('change', finishOnReduce)
+    document.addEventListener('visibilitychange', finishOnHide)
 
     const tick = (now: number) => {
       if (cancelled) return
@@ -181,35 +186,38 @@ export function RouletteWheel({
       const u = Math.min(1, (now - startTime) / SPIN_MS)
       const rem = 1 - u
 
-      if (!rolledPhaseSent && u >= 0.52) {
+      if (!rolledPhaseSent && u >= 0.48) {
         rolledPhaseSent = true
         onSpinPhaseRef.current?.('rolling')
       }
 
-      // Smooth physical deceleration for the wheel rotor (5–6 full turns)
-      const wheelEase = 1 - Math.pow(rem, 2.6)
+      // Smooth physical deceleration for the wheel rotor (5 full turns + pocket offset)
+      const wheelEase = 1 - Math.pow(rem, 2.75)
       const rotorDeg = startDeg + totalWheelDelta * wheelEase
 
-      // Continuous C¹ ball trajectory relative to the moving winning pocket
-      const winPocket = -totalWheelDelta * Math.pow(rem, 2.6)
+      // Continuous C¹ ball trajectory with damped harmonic pocket settle
+      const winPocket = -totalWheelDelta * Math.pow(rem, 2.75)
       let hop = 0
-      if (u > 0.72 && u < 0.985) {
-        const w = (u - 0.72) / 0.265
-        const env = Math.sin(Math.PI * w) * Math.pow(1 - w, 1.35)
-        hop = env * 3.6 * Math.sin(w * Math.PI * 5)
+      if (u > 0.68 && u < 0.97) {
+        const w = (u - 0.68) / 0.29
+        const env = Math.sin(Math.PI * w) * Math.pow(1 - w, 1.55)
+        hop = env * 4.1 * Math.sin(w * Math.PI * 6)
       }
-      const ballDeg = -1440 + winPocket + rel0 * Math.pow(rem, 3.6) + hop
+      const ballDeg = -1440 + winPocket + rel0 * Math.pow(rem, 3.85) + hop
 
-      // Ball radius: outer track -> deflector drop & bounce -> pocket roll-in
+      // Ball radius: outer track -> deflector micro-taps -> pocket settle
       let ballR = BALL_START_R
-      if (u > 0.50 && u < 0.78) {
-        const s = (u - 0.50) / 0.28
-        const drop = 1 - Math.pow(1 - s, 2.25)
-        const bounce = 7.2 * Math.pow(1 - s, 1.85) * Math.abs(Math.sin(s * Math.PI * 3.5))
+      if (u > 0.48 && u < 0.76) {
+        const s = (u - 0.48) / 0.28
+        const drop = 1 - Math.pow(1 - s, 2.3)
+        const bounce = 7.8 * Math.pow(1 - s, 1.9) * Math.abs(Math.sin(s * Math.PI * 4))
         ballR = BALL_START_R + (BALL_REST_R - BALL_START_R) * drop + bounce
-      } else if (u >= 0.78) {
-        const settle = u < 0.92 ? 1.8 * Math.sin(((u - 0.78) / 0.14) * Math.PI) : 0
+      } else if (u >= 0.76 && u < 0.96) {
+        const s = (u - 0.76) / 0.2
+        const settle = 2.1 * Math.pow(1 - s, 1.6) * Math.sin(s * Math.PI * 2.5)
         ballR = BALL_REST_R + settle
+      } else if (u >= 0.96) {
+        ballR = BALL_REST_R
       }
 
       rotor.style.transform = `rotate(${rotorDeg.toFixed(3)}deg)`
@@ -226,6 +234,7 @@ export function RouletteWheel({
 
     return () => {
       motion.removeEventListener('change', finishOnReduce)
+      document.removeEventListener('visibilitychange', finishOnHide)
       cancelled = true
       if (rafId) cancelAnimationFrame(rafId)
     }

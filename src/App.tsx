@@ -151,7 +151,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
   return <section className="control-bar" aria-label="Поточні дії">
     <div className="control-main">
       {winner ? <span className="trophy"><Trophy size={23} /></span> : <Dice result={room?.dice} n={room?.rollNumber} />}
-      <div className="turn-info"><h2>{title}</h2>{detail && <p>{detail}</p>}</div>
+      <div key={`${room?.turn ?? 'x'}-${room?.phase ?? 'x'}`} className="turn-info"><h2>{title}</h2>{detail && <p>{detail}</p>}</div>
       {active && <Timer room={room} offset={offset} />}
     </div>
     {rentCharge && <div className={`rent-charge${rentCharge.paid ? '' : ' rent-debt'}`} role="status">

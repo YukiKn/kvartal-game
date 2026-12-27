@@ -407,20 +407,27 @@ input[type=checkbox] { accent-color: var(--gold); width: 15px; height: 15px; mar
 .die-face.face-4 { transform: rotateX(-90deg) translateZ(calc(var(--cube) / 2)); }
 .die-face.face-5 { transform: rotateY(-90deg) translateZ(calc(var(--cube) / 2)); }
 .die-face.face-6 { transform: rotateY(180deg) translateZ(calc(var(--cube) / 2)); }
-.rolled .die-city { animation: city-dice-jump .8s ease-out both; }
-.rolled .die-cube { animation: city-dice-spin .8s cubic-bezier(.11,.66,.3,.98) both; }
-.rolled .die-city:nth-child(2), .rolled .die-city:nth-child(2) .die-cube { animation-delay: .075s; }
-@keyframes city-dice-spin {
-  from { transform: rotateX(calc(var(--rx) - 720deg)) rotateY(calc(var(--ry) - 540deg)); }
-  78% { transform: rotateX(calc(var(--rx) - 14deg)) rotateY(calc(var(--ry) + 12deg)); }
-  to { transform: rotateX(var(--rx)) rotateY(var(--ry)); }
+.rolled .die-city { animation: city-dice-jump .74s cubic-bezier(.22,.85,.32,1) both; }
+.rolled .die-cube { animation: city-dice-spin-a .74s cubic-bezier(.14,.72,.28,1) both; }
+.rolled .die-city:nth-child(2) { animation-delay: .055s; }
+.rolled .die-city:nth-child(2) .die-cube { animation-name: city-dice-spin-b; animation-delay: .055s; }
+@keyframes city-dice-spin-a {
+  from { transform: rotateX(calc(var(--rx) - 720deg)) rotateY(calc(var(--ry) - 540deg)) rotateZ(-35deg); }
+  74% { transform: rotateX(calc(var(--rx) + 12deg)) rotateY(calc(var(--ry) - 10deg)) rotateZ(4deg); }
+  to { transform: rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(0deg); }
+}
+@keyframes city-dice-spin-b {
+  from { transform: rotateX(calc(var(--rx) + 540deg)) rotateY(calc(var(--ry) - 720deg)) rotateZ(42deg); }
+  72% { transform: rotateX(calc(var(--rx) - 14deg)) rotateY(calc(var(--ry) + 11deg)) rotateZ(-4deg); }
+  to { transform: rotateX(var(--rx)) rotateY(var(--ry)) rotateZ(0deg); }
 }
 @keyframes city-dice-jump {
-  from { transform: translateY(-20px) translateX(-4px) scale(.73); opacity: .58; }
-  40% { transform: translateY(-7px) scale(.97); opacity: 1; }
-  66% { transform: translateY(0) scale(1.07); }
-  81% { transform: translateY(-3px) scale(1); }
-  to { transform: translateY(0); }
+  0% { transform: translate3d(-4px, -22px, 0) scale(.74); opacity: .55; }
+  38% { transform: translate3d(0, 0, 0) scale(1.06, .94); opacity: 1; }
+  56% { transform: translate3d(0, -8px, 0) scale(.97, 1.03); }
+  74% { transform: translate3d(0, 0, 0) scale(1.03, .98); }
+  88% { transform: translate3d(0, -2px, 0) scale(1); }
+  100% { transform: translate3d(0, 0, 0); }
 }
 .roulette-layout { display: grid; grid-template-columns: minmax(0,1fr) minmax(140px, .9fr); align-items: center; gap: 12px; }
 .roulette-display { width: 100%; max-width: 230px; position: relative; isolation: isolate; aspect-ratio: 1;

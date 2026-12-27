@@ -106,12 +106,16 @@
   min-height: clamp(134px, 21vw, 182px);
   padding: 22px 4px 10px;
   border: 0;
-  border-radius: 14px;
+  border-radius: var(--r-md);
   background: transparent;
   color: inherit;
   cursor: pointer;
   touch-action: manipulation;
-  transition: background-color 0.16s ease;
+  transition: background-color var(--dur-fast) ease, transform var(--dur-fast) var(--ease-out);
+}
+
+.cups-cup-btn:enabled:active {
+  transform: translate3d(0, 2px, 0) scale(0.98);
 }
 
 .cups-cup-btn:disabled {

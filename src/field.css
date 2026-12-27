@@ -82,6 +82,9 @@
 @supports (top:anchor(bottom)) {
   .preferences {position-anchor:--prefs;top:calc(anchor(bottom) + 8px);right:max(12px,anchor(right))}
 }
+@media (max-width: 520px) {
+  .preferences {position-anchor:none;inset:56px 12px auto auto;right:12px;width:min(280px,calc(100vw - 24px))}
+}
 .preferences>div,.preferences>button {
   background:none;border:0;width:100%;display:flex;align-items:center;gap:10px;
   padding:6px 12px;min-height:44px;font-size:14px;font-weight:680;

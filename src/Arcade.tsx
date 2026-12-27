@@ -21,6 +21,7 @@ import type { DurakHandOrder } from '../shared/cards.ts'
 import { Modal } from './Panels.tsx'
 import { CardPrint, Cavern, Crystal, ScoreArc, CardFan } from './TableArt.tsx'
 import { ModeArt } from './ModeArt.tsx'
+import { useAnimatedNumber } from './useMotion.ts'
 import './arcade.css'
 import './tables.css'
 import './durak.css'
@@ -497,6 +498,17 @@ type Props = {chat:ReactNode;durak?:DurakView;table?:PokerView; offset:number; s
   openProfile?:(id:string)=>void
   pending: boolean; act: CardAct; invite: () => void; error: string; clear: () => void}
 const fmt = (n: number) => n.toLocaleString('uk-UA') + ' ◎'
+function AnimatedClubBalance({ balance, loaded = true, resetKey }: { balance: number; loaded?: boolean; resetKey: string }) {
+  const { displayValue, delta, trend, pulseKey } = useAnimatedNumber(balance, { duration: 400, resetKey })
+  return <strong className={`club-balance${trend ? ' is-' + trend : ''}`} aria-label={'Баланс · ' + fmt(balance)}>
+    <Wallet size={16} aria-hidden="true" />
+    <span>{loaded ? fmt(displayValue) : '…'}</span>
+    {loaded && trend && delta !== 0 && <em key={pulseKey} className={`balance-delta is-${trend}`} aria-hidden="true">
+      {delta > 0 ? '+' : '−'}{fmt(Math.abs(delta))}
+    </em>}
+  </strong>
+}
+
 export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {balance:0}, balances, pending, act, invite, error, clear,openProfile}: Props) {
   const [wallet, setWallet] = useState(false)
   const [target, setTarget] = useState(you ?? '')
@@ -526,7 +538,7 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
       {chat}
       {playing && <button type="button" className="club-invite" aria-label="Гравці лобі" title="Гравці лобі" aria-expanded={showPlayers} onClick={()=>setShowPlayers(v=>!v)}><Users size={16}/>{room.players.filter(p=>p.online).length}</button>}
       {mode==='poker' && <button type="button" className="club-invite combos-toggle" aria-label="Комбінації" title="Комбінації" onClick={()=>setShowGuide(true)}><Spade size={16}/><span>Комбінації</span></button>}
-      {you && <strong className="club-balance" aria-label={'Баланс · '+fmt(balance)}><Wallet size={16}/><span key={balance}>{fmt(balance)}</span></strong>}
+      {you && <AnimatedClubBalance balance={balance} resetKey={`${room.code}:${you}`} />}
       {host && <button className="button secondary" onClick={grant} title="Видати фішки" aria-label="Видати фішки"><HandCoins size={17}/><span>Видати фішки</span></button>}
     </header>
     {(!playing || showPlayers) && <Roster room={room} you={you} mode={mode} openProfile={openProfile}/>}
@@ -757,10 +769,7 @@ export function SoloArcade({
         <button type="button" className="club-invite" onClick={onHelp}>
           <CircleHelp size={15} aria-hidden="true" /> Правила
         </button>
-        <strong className="club-balance" aria-label={'Баланс · ' + fmt(balance)}>
-          <Wallet size={16} aria-hidden="true" />
-          <span key={balance}>{loaded ? fmt(balance) : '…'}</span>
-        </strong>
+        <AnimatedClubBalance balance={balance} loaded={loaded} resetKey={`solo:${mode}:${loaded ? 1 : 0}`} />
         {canRefill && (
           <button type="button" className="button primary" onClick={() => void runSolo({ type: 'refill' })}>
             <HandCoins size={16} aria-hidden="true" /> Поповнити 1 000 ◎
