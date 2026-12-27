@@ -1,12 +1,13 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { ArrowRight, Crown, Eye, History, LockKeyhole, Plus, Search, ShieldCheck, Users, X } from 'lucide-react'
+import { detectPreset, presetNames } from '../shared/roomSettings.ts'
 import { colors } from '../shared/board.ts'
 import {
   countModeActivity,
   formatLobbyRules,
   groupLobbiesByMode,
   homeModeOrder,
-  primaryLobbyMode,
+  primaryLobbyMode, isWatchOnly,
   type LobbyPlayerInfo,
 } from '../shared/lobby.ts'
 import type { GameMode, LobbyInfo, Session } from '../shared/protocol.ts'
@@ -137,12 +138,14 @@ export function LobbyDirectory({
 
   const renderCard = (room: LobbyInfo, cardMode: GameMode) => {
     const [modeLabel] = modes[cardMode]
-    const watch = room.playing || room.seats >= 6
+    const capacity = room.rules?.maxPlayers ?? 6
+    const watch = isWatchOnly(room)
+    const canWatch = room.rules?.allowSpectators !== false
     const session = saved.find(s => s.code === room.code && s.playerId !== null)
-      ?? (watch ? saved.find(s => s.code === room.code) : undefined)
-    const action = session ? 'Повернутися' : watch ? 'Дивитися' : 'Увійти'
-    const statusKind = room.playing ? 'playing' : room.seats >= 6 ? 'full' : 'open'
-    const statusLabel = room.playing ? 'Гра триває' : room.seats >= 6 ? 'Місць немає' : 'Очікування'
+      ?? (watch && canWatch ? saved.find(s => s.code === room.code) : undefined)
+    const action = session ? 'Повернутися' : watch ? canWatch ? 'Дивитися' : 'Без глядачів' : 'Увійти'
+    const statusKind = room.playing ? 'playing' : room.seats >= capacity ? 'full' : 'open'
+    const statusLabel = room.playing ? 'Гра триває' : room.seats >= capacity ? 'Місць немає' : 'Очікування'
     const rules = formatLobbyRules(room, cardMode)
     const players = lobbyPlayers(room, cardMode)
     const extraSeats = !room.players?.length && room.seats > players.length ? room.seats - players.length : 0
@@ -151,7 +154,7 @@ export function LobbyDirectory({
       ? []
       : Array.from(new Set(room.modes.length > 1 ? room.modes : [primaryMode]))
         .filter(mode => mode !== cardMode)
-    const freeSeats = Math.max(0, 6 - room.seats)
+    const freeSeats = Math.max(0, capacity - room.seats)
     const footerNote = session
       ? 'Є збережена сесія'
       : room.playing
@@ -169,9 +172,9 @@ export function LobbyDirectory({
           </div>
           <div className="lobby-card-badges">
             <code className="lobby-code" title="Код кімнати">{room.code}</code>
-            <span className="lobby-seats" title={`Зайнято ${room.seats} з 6 місць`}>
+            <span className="lobby-seats" title={`Зайнято ${room.seats} з ${capacity} місць`}>
               <Users size={13} aria-hidden="true" />
-              <span>{room.seats}/6</span>
+              <span>{room.seats}/{capacity}</span>
             </span>
           </div>
         </div>
@@ -184,6 +187,7 @@ export function LobbyDirectory({
           {room.passwordProtected && <span className="lobby-access-badge">
             <LockKeyhole size={12} aria-hidden="true" /> Пароль
           </span>}
+          {!canWatch && <span className="lobby-access-badge">Без глядачів</span>}
           {room.registeredOnly && <span className="lobby-access-badge">
             <ShieldCheck size={12} aria-hidden="true" /> З акаунтом
           </span>}
@@ -198,7 +202,7 @@ export function LobbyDirectory({
       </div>
 
       <div className="lobby-rules-block">
-        <span className="lobby-section-label">Правила гри</span>
+        <span className="lobby-section-label">{cardMode === 'board' && room.rules ? presetNames[detectPreset(room.rules)] : 'Правила гри'}</span>
         <ul className="lobby-rules" aria-label="Правила гри">
           {rules.map(rule => <li
             key={rule}
@@ -259,7 +263,7 @@ export function LobbyDirectory({
         <button
           type="button"
           className={`lobby-card-cta ${session ? 'is-resume' : watch ? 'is-watch' : 'is-join'}`}
-          disabled={disabled}
+          disabled={disabled || (!session && watch && !canWatch)}
           aria-label={`${action} · ${room.host} · ${modeLabel} · ${room.code}`}
           onClick={() => session ? resume(session, cardMode) : join(room, cardMode, watch)}
         >

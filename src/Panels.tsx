@@ -1,3 +1,4 @@
+import { applyPreset, detectPreset, presetNames, tradeLabels, tradeRestriction, type Preset } from '../shared/roomSettings.ts'
 import { completionOptions, mortgageFee, rentChanges, tradeBalances } from '../shared/trade.ts'
 import { initialCapital, lapBonus } from '../shared/board.ts'
 import { MessageContent, StickerPicker } from './ChatSticker.tsx'
@@ -14,7 +15,7 @@ import { canMortgage, colors, developmentLevels, houseCost, groupRentMultiplier,
   mortgageDurationTurns, properties, rentLabel, rentRate, stationRents, turnCountLabel, utilityRates } from '../shared/board.ts'
 import { category, mapText, type MapCell as Cell } from './boardMaps.ts'
 import { crownStep, fromCrowns, toCrowns } from '../shared/money.ts'
-import { defaultRules } from '../shared/protocol.ts'
+import { defaultRules, maxLobbySalary } from '../shared/protocol.ts'
 import type { Action, Bundle, Entry, Message, PublicRoom, Rules, Trade as TradeValue } from '../shared/protocol.ts'
 import { CellIcon, TokenIcon, tokenNames, useBoard } from './Icons.tsx'
 import { ownerInitials } from './ownership.ts'
@@ -98,8 +99,11 @@ export function RulesContent({ rules = defaultRules }: { rules?: Rules }) {
 }
 
 export function BoardRuleFields({draft, setDraft}: {draft: Rules; setDraft: (value: Rules) => void}) {
+  const [custom, setCustom] = useState(false)
+  const preset = custom ? 'custom' : detectPreset(draft)
+  const change = (rules: Rules) => { setCustom(true); setDraft(rules) }
   const numeric = [
-    ['startCash', 'Капітал, ₡', 500, 5000, crownStep], ['salary', 'За старт, ₡', 0, 1000, crownStep],
+    ['startCash', 'Капітал, ₡', 500, 5000, crownStep], ['salary', 'За старт, ₡', 0, maxLobbySalary, crownStep],
     ['turnSeconds', 'На дію, с', 30, 240, 1], ['auctionSeconds', 'На ставку, с', 10, 90, 1],
   ] as const
   const flags = [
@@ -110,13 +114,30 @@ export function BoardRuleFields({draft, setDraft}: {draft: Rules; setDraft: (val
   ] as const
   return <fieldset className="creation-rules">
     <legend>Квартал</legend>
+    <label className="field">Режим партії
+      <select value={preset} onChange={e => {
+        const id = e.target.value as Preset
+        setCustom(id === 'custom')
+        setDraft(applyPreset(id, draft))
+      }}>{(Object.keys(presetNames) as Preset[]).map(key => <option key={key} value={key}>{presetNames[key]}</option>)}</select>
+    </label>
+    <small className="preset-note">{preset === 'quick' ? 'Короткі таймери, нові обміни у свій хід, без рулетки на полі.'
+      : preset === 'strategy' ? 'Більше часу для переговорів і ставок.' : preset === 'classic' ? 'Стандартні правила «Кварталу».'
+      : 'Налаштуйте суми й таймери для своєї компанії.'} Таймер оновлюється на кожну дію.</small>
+    <label className="field">Торгівля між гравцями
+      <select value={draft.trading} onChange={e => change({ ...draft, trading: e.target.value as Rules['trading'] })}>
+        {Object.entries(tradeLabels).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+      </select>
+    </label>
     <div className="form-grid">{numeric.map(([key, label, min, max, step]) => <label className="field" key={key}>{label}
-      <input type="number" min={min * step} max={max * step} step={step} required
+      <input type="number" disabled={key === 'auctionSeconds' && !draft.auctions} min={min * step} max={max * step} step={step} required
         value={Number.isFinite(draft[key]) ? draft[key] * step : ''}
-        onChange={event => setDraft({ ...draft, [key]: event.target.valueAsNumber / step })} />
+        onChange={event => change({ ...draft, [key]: event.target.valueAsNumber / step })} />
     </label>)}</div>
+    <small className="preset-note">За коло можна отримати від 0 до {money(maxLobbySalary)}. З 15-го кола максимум {money(100)}, з 30-го виплати припиняються.</small>
     {flags.map(([key, label]) => <label className="check-line listing-choice" key={key}><input type="checkbox" checked={draft[key]}
-      onChange={event => setDraft({ ...draft, [key]: event.target.checked })} />{label}</label>)}
+      onChange={event => change({ ...draft, [key]: event.target.checked,
+        ...(key === 'auctions' && !event.target.checked ? { auctionSeconds: defaultRules.auctionSeconds } : {}) })} />{label}</label>)}
   </fieldset>
 }
 
@@ -139,7 +160,7 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
   const playing = room.status === 'playing'
   const lobby = room.status === 'lobby'
   return <section className="panel players-panel">
-    <div className="panel-head"><h2><Users size={20} /> Гравці</h2><span className="muted">{room.players.length} / 6</span></div>
+    <div className="panel-head"><h2><Users size={20} /> Гравці</h2><span className="muted">{room.players.length} / {room.rules.maxPlayers}</span></div>
     <div className="player-list">
       {room.players.map((player, index) => {
         const active = playing && room.turn === index
@@ -176,8 +197,9 @@ export function Players({ room, you, owned, act, pending, negotiate, ownerFocus,
               {'price' in position ? position.label ?? position.name : position.name}</span>
           </div>}
           {playing && self && !self.bankrupt && !player.bankrupt && self.id !== player.id && <button className="player-trade text-button"
-            disabled={pending || room.phase === 'auction'} aria-label={related ? `Переглянути обмін · ${player.name}` : `Запропонувати обмін · ${player.name}`}
-            onClick={() => negotiate(player.id)}><ArrowLeftRight size={15} />{related ? 'Умови обміну' : 'Запропонувати обмін'}</button>}
+            disabled={pending || (!related && !!tradeRestriction(room, you ?? '', true))}
+            title={!related ? tradeRestriction(room, you ?? '', true) : undefined} aria-label={related ? `Переглянути обмін · ${player.name}` : `Запропонувати обмін · ${player.name}`}
+            onClick={() => negotiate(player.id)}><ArrowLeftRight size={15} />{related ? 'Умови обміну' : tradeRestriction(room, you ?? '', true) ? 'Обмін недоступний' : 'Запропонувати обмін'}</button>}
           {lobby && room.host === you && player.id !== you && !player.online && <button className="icon-button remove-seat"
             aria-label={`Звільнити місце · ${player.name}`} title="Звільнити місце" disabled={pending}
             onClick={() => void act({ type: 'removeOffline', id: player.id })}><UserMinus size={14} /></button>}
@@ -394,7 +416,8 @@ function BundleFields({ title, player, room, value, set }: {
 const emptyBundle: Bundle = { cash: 0, cells: [], passes: 0 }
 type TradeTerms = Pick<TradeValue, 'from' | 'to' | 'offer' | 'want'>
 function tradeIssue(room: PublicRoom, terms: TradeTerms) {
-  if (room.phase === 'auction') return 'Дочекайтеся завершення аукціону.'
+  const paused = tradeRestriction(room, terms.from, false)
+  if (paused) return paused
   if (![terms.offer, terms.want].some(b => b.cells.length || b.passes || b.cash)) return 'Додайте майно, крони або перепустку.'
   for (const [id, bundle] of [[terms.from, terms.offer], [terms.to, terms.want]] as const) {
     const p = room.players.find(x => x.id === id && !x.bankrupt)
@@ -435,7 +458,7 @@ export function TradeHint({ room, you, choose }: {
 }) {
   const board = useBoard()
   const [hidden, setHidden] = useState(false)
-  if (hidden || !room.tradeHint || room.phase === 'auction' || room.status !== 'playing') return null
+  if (hidden || !room.tradeHint || tradeRestriction(room, you, true) || room.status !== 'playing') return null
   const options = completionOptions(room.assets).filter(x => x.buyer === you && room.tradeHint!.cells.includes(x.cell))
   if (!options.length) return null
   return <article className="trade-notice">
@@ -459,7 +482,8 @@ export function TradeForm({ room, you, send, pending, targetId, counter, suggest
   const peer = peers.find(player => player.id === target)
   const stale = Boolean(counter && !room.trades.some(trade => trade.id === counter.id))
   const terms = { from: you, to: target, offer, want }
-  const issue = tradeIssue(room, terms)
+  const restriction = tradeRestriction(room, you, !counter)
+  const issue = restriction ?? tradeIssue(room, terms)
   return <form className="trade-form" onSubmit={event => {
     event.preventDefault()
     if (peer && !stale && !issue) void send({ type: 'trade', to: peer.id, offer, want, counter: counter?.id })
@@ -474,7 +498,8 @@ export function TradeForm({ room, you, send, pending, targetId, counter, suggest
       : 'Виберіть компанії в обох колонках. Додайте крони з потрібного боку, якщо домовились про доплату.'}</p>
     {peer && <div className="form-grid"><BundleFields title="Ви віддаєте" player={self} room={room} set={setOffer} value={offer} />
       <BundleFields title="Ви отримуєте" player={peer} room={room} set={setWant} value={want} /></div>}
-    {peer && !stale && <TradePreview room={room} terms={terms} />}
+    {restriction && <p role="status">{restriction}</p>}
+    {peer && !stale && !restriction && <TradePreview room={room} terms={terms} />}
     <button className="button primary" disabled={pending || !peer || stale || !!issue}>
       <ArrowLeftRight size={16} /> {counter ? 'Надіслати зустрічну' : 'Запропонувати обмін'}</button>
   </form>
@@ -496,7 +521,7 @@ export function TradeNotice({ room, trade, you, pending, act, counter }: {
     <TradePreview room={room} terms={trade} />
     <div className="action-group">{received && <button className="button primary" disabled={pending || !!tradeIssue(room, trade)}
       onClick={() => void act({ type: 'accept', id: trade.id })}>Прийняти</button>}
-      {received && <button type="button" className="button secondary" disabled={pending || room.phase === 'auction'}
+      {received && <button type="button" className="button secondary" disabled={pending || !!tradeRestriction(room, trade.to, false)}
         onClick={counter}>Зустрічна пропозиція</button>}
       <button className="button secondary" disabled={pending || room.phase === 'auction'}
         onClick={() => void act({ type: 'reject', id: trade.id })}>{received ? 'Відхилити' : 'Скасувати'}</button></div>
