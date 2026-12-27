@@ -1,7 +1,7 @@
 import { DatabaseSync } from 'node:sqlite'
 import { quoteValid } from '../shared/trade.ts'
 import { tokenIds } from '../shared/city.ts'
-import { defaultArcadeRules } from '../shared/protocol.ts'
+import { defaultArcadeRules, defaultRules } from '../shared/protocol.ts'
 import type { CardGameState, CupsGameState, Entry, Message, RoomState, RoulettePayment } from '../shared/protocol.ts'
 
 export type SoloState = { version?: number; game: CardGameState; cupsGame?: CupsGameState; achievements?: string[] }
@@ -27,7 +27,7 @@ export function decodeRoom(serialized: string) {
   room.turnNumber ??= room.status === 'playing' ? 1 : 0
   room.arcadeRules ??= { ...defaultArcadeRules }
   room.registeredOnly ??= false
-  room.rules.roulette ??= true
+  room.rules = { ...defaultRules, ...room.rules }
   room.roulette ??= null
   room.rouletteUsed ??= false
   room.pendingDeck ??= null

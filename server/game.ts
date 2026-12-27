@@ -5,7 +5,9 @@ import { formatUnits as money } from '../shared/money.ts'
 import type { Property } from '../shared/board.ts'
 import { rouletteChancePercent, rouletteColor, rouletteMaximum, rouletteNames, tokenIds } from '../shared/city.ts'
 import type { TokenId } from '../shared/city.ts'
-import { defaultRules } from '../shared/protocol.ts'
+import { rulesSchema } from '../shared/validation.ts'
+import { tradeRestriction } from '../shared/roomSettings.ts'
+import { defaultArcadeRules, defaultRules, maxLobbySalary } from '../shared/protocol.ts'
 import type { Action, Bundle, Deck, Debt, Entry, Player, RoomState, Trade } from '../shared/protocol.ts'
 
 type Random = (min: number, max: number) => number
@@ -545,7 +547,58 @@ export function withdrawPlayer(room: RoomState, id: string, online: Set<string>,
       ?? members.find(p => online.has(p.id)) ?? members.find(p => !p.bankrupt) ?? members[0])?.id ?? ''
   }
 }
+function updateSettings(room: RoomState, player: Player, action: Extract<Action, { type: 'rules' }>, now: number) {
+  requireGame(room.host === player.id, 'Правила налаштовує організатор.')
+  const parsed = rulesSchema.safeParse(action.rules)
+  requireGame(parsed.success, 'Перевірте суми, кількість місць і тривалість дій.')
+  const next = parsed.data
+  const arcade = action.arcadeRules ?? room.arcadeRules ?? defaultArcadeRules
+  requireGame(next.maxPlayers >= room.players.length, 'Не можна прибрати вже зайняті місця. Відключені гравці теж зберігають місце.')
+  const tables = [room.durak, room.poker, room.blackjack]
+  const changingArcade = (Object.keys(arcade) as (keyof typeof arcade)[]).some(k => arcade[k] !== (room.arcadeRules ?? defaultArcadeRules)[k])
+  if (changingArcade || !next.miniGames) {
+    requireGame(!tables.some(table => table?.hand?.deadline || (table?.hand && table.hand.turn !== -1)),
+      'Дочекайтеся завершення роздачі.')
+    requireGame(arcade.durakDeck !== 24 || (room.durak?.waiting.length ?? 0) <= 4,
+      'За столом понад чотири гравці. Оберіть колоду на 36 або 52 карти.')
+  }
+  if (!next.miniGames) {
+    requireGame(!tables.some(table => table?.waiting.length) && !room.rouletteGame?.pending?.bets.length &&
+      !Object.values(room.cardGames ?? {}).some(g => g.miner?.status === 'playing' || g.cups?.status === 'playing'),
+      'Перед вимкненням мініігор завершіть ставки та звільніть місця за картковими столами.')
+  }
+  const access = action.access
+  const changes: string[] = []
+  const labels: Record<keyof typeof next, string> = {
+    startCash: 'стартовий капітал', salary: 'виплата за коло', turnSeconds: 'час на дію',
+    auctionSeconds: 'час на ставку', auctions: 'аукціони', trading: 'обміни', evenBuilding: 'забудова',
+    parkPot: 'джекпот', roulette: 'рулетка на полі', miniGames: 'мініігри', maxPlayers: 'місця', allowSpectators: 'глядачі',
+  }
+  for (const key of Object.keys(labels) as (keyof typeof next)[]) {
+    if (next[key] !== room.rules[key]) changes.push(labels[key])
+  }
+  if (changingArcade) changes.push('правила мініігор')
+  if (access) {
+    if (access.listed !== !!room.listed) changes.push('видимість')
+    if (access.registeredOnly !== !!room.registeredOnly) changes.push('доступ за акаунтом')
+    if (access.password !== undefined && (access.password !== null || room.passwordHash)) changes.push('пароль')
+    room.listed = access.listed
+    room.registeredOnly = access.registeredOnly
+  }
+  if (!changes.length) return
+  room.rules = next
+  room.arcadeRules = { ...arcade }
+  if (!next.miniGames && room.rouletteGame) delete room.rouletteGame.pending
+  for (const member of room.players) member.ready = false
+  room.settingsRevision = (room.settingsRevision ?? 0) + 1
+  room.settingsNotice = 'Організатор змінив налаштування (' + changes.join(', ') + '). Готовність скинуто.'
+  log(room, room.settingsNotice, 'room', now)
+}
+
 function lobbyAction(room: RoomState, player: Player, action: Action, now: number, random: Random, online: Set<string>) {
+  if ((action.type === 'ready' || action.type === 'rules') && action.revision !== undefined) {
+    requireGame(action.revision === (room.settingsRevision ?? 0), 'Правила вже змінилися. Перевірте актуальні умови.')
+  }
   switch (action.type) {
     case 'profile':
       requireGame(!room.players.some(item => item !== player && item.color === action.profile.color), 'Цей колір уже зайнятий.')
@@ -555,9 +608,7 @@ function lobbyAction(room: RoomState, player: Player, action: Action, now: numbe
       player.ready = action.ready
       break
     case 'rules':
-      requireGame(room.host === player.id, 'Правила налаштовує організатор.')
-      room.rules = action.rules
-      for (const member of room.players) member.ready = false
+      updateSettings(room, player, action, now)
       break
     case 'removeOffline': {
       requireGame(room.host === player.id, 'Звільнити місце може організатор.')
@@ -570,6 +621,9 @@ function lobbyAction(room: RoomState, player: Player, action: Action, now: numbe
     case 'start':
       requireGame(room.host === player.id, 'Партію запускає організатор.')
       requireGame(room.players.length >= 2, 'Потрібно щонайменше двоє гравців.')
+      requireGame(room.rules.salary <= maxLobbySalary, 'Зменште виплату за коло в налаштуваннях кімнати.')
+      requireGame(rulesSchema.safeParse(room.rules).success && room.players.length <= room.rules.maxPlayers,
+        'Перевірте правила та кількість учасників перед стартом.')
       requireGame(room.players.every(item => item.ready && online.has(item.id)), 'Дочекайтеся готовності всіх гравців.')
       start(room, now, random)
       break
@@ -624,6 +678,10 @@ export function applyAction(room: RoomState, playerId: string, action: Action, n
   requireGame(room.status === 'playing', 'Партію завершено.')
   requireGame(room.deadline === null || now < room.deadline, 'Час дії минув.')
   if (action.type === 'bid' || action.type === 'pass') return auctionAction(room, player, action, now)
+  if (action.type === 'trade' || action.type === 'accept') {
+    const restriction = tradeRestriction(room, player.id, action.type === 'trade' && !action.counter)
+    if (restriction) throw new GameError(restriction)
+  }
   if (action.type === 'trade') return proposeTrade(room, player, action, now)
   if (action.type === 'accept' || action.type === 'reject') {
     const trade = room.trades.find(offer => offer.id === action.id)
