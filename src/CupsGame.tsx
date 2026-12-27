@@ -326,6 +326,12 @@ export function CupsTable({ room, soloHistory, game, you, host, grant, pending, 
 
   const [bet, setBet] = useState(() => String(Math.min(balance || 25, 25)))
   const [settledRevision, setSettledRevision] = useState<string | null>(null)
+  const submittingRef = useRef(false)
+  const runCups = (action: CupsAction) => {
+    if (pending || submittingRef.current) return
+    submittingRef.current = true
+    void send(action).finally(() => { submittingRef.current = false })
+  }
 
   const slotRefs = useRef<(HTMLDivElement | null)[]>([null, null, null])
   const moverRefs = useRef<(HTMLSpanElement | null)[]>([null, null, null])
@@ -463,6 +469,7 @@ export function CupsTable({ room, soloHistory, game, you, host, grant, pending, 
 
   const maxBet = Math.min(CUPS_MAX_BET, balance)
   const parsedBet = Number(bet)
+  const betOverBalance = Boolean(you && balance > 0 && bet.trim() !== '' && Number.isFinite(parsedBet) && parsedBet > maxBet)
   const validBet = bet.trim() !== '' && Number.isSafeInteger(parsedBet) && parsedBet >= 1 && parsedBet <= maxBet
   const adjustBet = (nextValue: number) => {
     const clamped = Math.max(1, Math.min(maxBet, Math.floor(nextValue)))
@@ -542,7 +549,7 @@ export function CupsTable({ room, soloHistory, game, you, host, grant, pending, 
                         disabled={!canPick}
                         onClick={() => {
                           if (round && canPick) {
-                            void send({ type: 'pick', cup: index, revision: round.revision })
+                            runCups({ type: 'pick', cup: index, revision: round.revision })
                           }
                         }}
                       >
@@ -592,7 +599,7 @@ export function CupsTable({ room, soloHistory, game, you, host, grant, pending, 
               className="cups-bet-panel"
               onSubmit={event => {
                 event.preventDefault()
-                if (canStart) void send({ type: 'start', bet: parsedBet })
+                if (canStart) runCups({ type: 'start', bet: parsedBet })
               }}
             >
               <label className="cups-bet-field">
@@ -658,6 +665,7 @@ export function CupsTable({ room, soloHistory, game, you, host, grant, pending, 
                 <RotateCw size={17} className={shuffling ? 'cups-spin-icon' : undefined} />
                 {startLabel}
               </button>
+              {betOverBalance && <p className="cups-notice is-warning" role="alert">Ставка перевищує ваш баланс ({fmt(maxBet)}).</p>}
 
               <p className="cups-rule-hint">
                 Ставка списується одразу. За вгаданий стаканчик виплата <strong>×3</strong> разом зі ставкою (чистий виграш <strong>×2</strong>).

@@ -142,3 +142,25 @@ test('roulette auto-timer starts without bets, spins empty rounds when active, a
   assert.equal(room.rouletteGame?.pending, undefined)
   assert.equal(room.rouletteGame?.history.length, 1)
 })
+
+test('ensureRouletteRound refreshes a stale empty pending window and allows late joiners into active rounds', () => {
+  const host = playerFor(randomUUID(), { name: 'Організатор', color: 0 })
+  const late = playerFor(randomUUID(), { name: 'Новий гравець', color: 1 })
+  const room = createRoom('AUTO2', host, 0)
+  room.cardGames = { [host.id]: { balance: 100 } }
+
+  // Stale empty pending round gets refreshed to a fresh betting window.
+  room.rouletteGame = { serial: 2, history: [], pending: { opensAt: 1000, deadline: 1000 + BETTING_MS, bets: [] } }
+  assert.equal(ensureRouletteRound(room, 60_000), true)
+  assert.deepEqual(room.rouletteGame.pending, { opensAt: 60_000, deadline: 60_000 + BETTING_MS, bets: [] })
+
+  // Host places a bet, then a new player joins mid-round and can also bet before deadline.
+  confirmRouletteBet(room, host.id, rouletteSchema.parse({ type: 'confirm', round: 3, bet: 10, pick: { kind: 'color', value: 'red' } }), 61_000)
+  room.players.push(late)
+  room.cardGames[late.id] = { balance: 50 }
+  assert.equal(ensureRouletteRound(room, 62_000), false)
+  confirmRouletteBet(room, late.id, rouletteSchema.parse({ type: 'confirm', round: 3, bet: 20, pick: { kind: 'color', value: 'black' } }), 62_000)
+  const spin = settleRoulette(room, 60_000 + BETTING_MS, () => 2, true)
+  assert.equal(spin?.results.length, 2)
+  assert.equal(room.cardGames[late.id].balance, 70)
+})

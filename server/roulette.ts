@@ -36,7 +36,13 @@ export function roulettePayout(number: number, pick: RoulettePick, stake: number
 
 export function ensureRouletteRound(room: RoomState, now = Date.now()): boolean {
   const wheel = room.rouletteGame ??= { serial: 0, history: [] }
-  if (wheel.pending) return false
+  if (wheel.pending) {
+    if (wheel.pending.bets.length === 0 && now >= wheel.pending.deadline) {
+      wheel.pending = { opensAt: now, deadline: now + BETTING_MS, bets: [] }
+      return true
+    }
+    return false
+  }
   wheel.pending = { opensAt: now, deadline: now + BETTING_MS, bets: [] }
   return true
 }

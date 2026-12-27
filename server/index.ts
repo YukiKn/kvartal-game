@@ -122,6 +122,15 @@ web.use('/api/auth', createAuthRouter({
     if (id) void loadBadges([id])
   },
   onlineIds: () => [...presence.keys()],
+  onlineActivity: () => {
+    const map = new Map<string, { game?: string }>()
+    for (const socket of io.sockets.sockets.values()) {
+      const id: string | undefined = socket.data.authUser?.id
+      if (!id || !socket.data.identity?.code) continue
+      map.set(id, { game: socket.data.mode ?? 'board' })
+    }
+    return map
+  },
   notifyDirect: (id, kind='direct') => io.to('account:'+id).emit('communityChanged',kind),
   canInviteToRoom: async (userId, code) => {
     const room = await store.get(code)
@@ -314,6 +323,10 @@ async function recordGameStats(
         SELECT user_id,game,1,CASE WHEN won THEN 1 ELSE 0 END FROM inserted
         ON CONFLICT(user_id,game) DO UPDATE SET played=kvartal_auth_game_stats.played+1,
           wins=kvartal_auth_game_stats.wins+EXCLUDED.wins`, [eventId, player.accountId, game, won])
+      const opponents = Math.max(0, participantsIds.length - 1)
+      await db.query(`INSERT INTO kvartal_match_history(event_id,user_id,game,won,opponents)
+        VALUES($1,$2,$3,$4,$5) ON CONFLICT(event_id,user_id) DO NOTHING`,
+      [eventId, player.accountId, game, won, opponents])
       const extras = extraAchievementsByAccount?.get(player.accountId!)
         ?? (game === 'miner' ? minerRoundAchievements(room.cardGames?.[player.id]?.miner)
           : game === 'cups' ? cupsRoundAchievements(won)

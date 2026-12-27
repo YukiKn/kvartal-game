@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto'
+import { randomInt, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { PokerHand, PokerSeat, PokerView, RoomState } from '../shared/protocol.ts'
 import { bestPoker, compareScores, deck } from './cardGames.ts'
@@ -78,7 +78,7 @@ function advance(room: RoomState, h: PokerHand, after: number, now: number) {
   if (actors.length < 2 || h.revealed === 5) return settle(room,h)
   h.revealed = h.revealed === 0 ? 3 : h.revealed+1
   h.price = 0
-  h.minRaise = 2
+  h.minRaise = (room.arcadeRules?.pokerBlind ?? 1) * 2
   for (const p of h.seats) {
     p.street = 0
     p.actedAt = null
@@ -143,6 +143,8 @@ export function pokerAction(room: RoomState, id: string, a: PokerAction, online:
   if (a.type==='stand') return removePokerPlayer(room,id)
   if (a.type==='sit') {
     ensure(!table.waiting.some(p=>p.id===id),'Ви вже за столом.')
+    const minBuy = (room.arcadeRules?.pokerBlind ?? 1) * 2
+    ensure(a.buy >= minBuy, `Мінімальна сума за столом — ${minBuy} ◎.`)
     ensure((room.cardGames?.[id]?.balance ?? 0)>=a.buy,'Недостатньо фішок.')
     table.waiting.push({id,buy:a.buy})
     return
@@ -163,12 +165,13 @@ export function pokerAction(room: RoomState, id: string, a: PokerAction, online:
   const big = (small+1)%seats.length
   const blind=room.arcadeRules?.pokerBlind ?? 1
   const bigBlind=blind*2
-  put(seats[small],blind)
-  put(seats[big],bigBlind)
+  put(seats[small], Math.min(seats[small].stack, blind))
+  put(seats[big], Math.min(seats[big].stack, bigBlind))
   seats[small].action = 'Малий блайнд'
   seats[big].action = 'Великий блайнд'
   table.waiting = []
-  table.hand = {seats,button,board:cards.splice(-5),revealed:0,turn:-1,deadline:null,revision:'',price:bigBlind,minRaise:bigBlind,
+  const maxBlind = Math.max(seats[small].street, seats[big].street)
+  table.hand = {seats,button,board:cards.splice(-5),revealed:0,turn:-1,deadline:null,revision:'',price:maxBlind,minRaise:bigBlind,
     message:`Блайнди ${blind} / ${bigBlind} ◎`,showdown:false}
   advance(room,table.hand,big,now)
 }
@@ -240,7 +243,10 @@ export function blackjackAction(room:RoomState,id:string,a:BlackjackAction,onlin
   if (a.type==='stop' || a.type==='hit') {
     ensure(h?.deadline && h.deadline>now && h.revision===a.revision && h.seats[h.turn].id===id,'Цей хід недоступний.')
     const p = h.seats[h.turn]
-    if (a.type==='hit') p.hand.push(h.board.pop()!)
+    if (a.type==='hit') {
+      ensure(h.board.length > 0, 'У колоді закінчилися карти.')
+      p.hand.push(h.board.pop()!)
+    }
     const total = blackjackValue(p.hand)
     p.action = a.type==='stop' ? 'Стоп' : total>21 ? 'Перебір' : total===21 ? '21' : 'Взято карту'
     h.message = p.name+' · '+p.action
@@ -262,6 +268,10 @@ export function blackjackAction(room:RoomState,id:string,a:BlackjackAction,onlin
   ensure(ready.some(p=>p.id===id) || room.host===id,'Спершу сядьте за стіл.')
   ensure(ready.length>=2,'Потрібно двоє або більше гравців.')
   const cards = Array.from({length:room.arcadeRules?.blackjackDecks ?? 1},()=>deck()).flat()
+  for (let i = cards.length - 1; i > 0; i--) {
+    const j = randomInt(i + 1)
+    ;[cards[i], cards[j]] = [cards[j], cards[i]]
+  }
   const seats:PokerSeat[] = ready.map(({id,buy})=>{
     room.cardGames![id].balance-=buy
     const hand = cards.splice(-2)

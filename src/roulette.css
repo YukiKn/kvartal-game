@@ -8,7 +8,7 @@
   padding: clamp(14px, 2.4vw, 26px);
   border: 1px solid var(--edge);
   border-radius: var(--r-md);
-  background: radial-gradient(ellipse at 42% 8%, #2e1d27 0%, #141117 78%);
+  background: radial-gradient(ellipse at 42% 8%, #381e24 0%, #1a1013 78%);
   box-shadow: none;
 }
 
@@ -137,20 +137,25 @@
   gap: 12px;
   width: 100%;
   padding: 10px 13px;
-  border: 1px solid rgba(32, 208, 149, 0.45);
-  border-radius: 12px;
-  background: rgba(16, 48, 52, 0.62);
+  border: 1px solid color-mix(in srgb, var(--mint) 48%, transparent);
+  border-radius: var(--r-md);
+  background: color-mix(in srgb, var(--mint-soft) 78%, var(--surface));
   transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
+.casino-auto-timer.is-intermission {
+  border-color: var(--border-strong);
+  background: var(--surface-2);
+}
+
 .casino-auto-timer.is-closing {
-  border-color: rgba(245, 187, 61, 0.72);
-  background: rgba(74, 48, 18, 0.56);
+  border-color: color-mix(in srgb, var(--coin-gold) 70%, transparent);
+  background: rgba(74, 48, 18, 0.48);
 }
 
 .casino-auto-timer.is-spinning {
-  border-color: rgba(69, 88, 255, 0.66);
-  background: rgba(31, 42, 92, 0.72);
+  border-color: color-mix(in srgb, var(--accent) 62%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 82%, var(--surface));
 }
 
 .casino-timer-pill {
@@ -158,26 +163,32 @@
   display: grid;
   place-items: center;
   min-width: 52px;
-  height: 42px;
+  height: 40px;
   padding: 0 8px;
-  border-radius: 999px;
-  border: 1.5px solid rgba(32, 208, 149, 0.68);
-  background: #0c1f24;
-  color: #8bf2bd;
+  border-radius: var(--r-sm);
+  border: 1px solid color-mix(in srgb, var(--mint) 62%, transparent);
+  background: var(--bg-field);
+  color: var(--mint-ink);
   font: 800 15px/1 var(--display);
   font-variant-numeric: tabular-nums;
 }
 
+.casino-auto-timer.is-intermission .casino-timer-pill {
+  border-color: var(--border-strong);
+  background: var(--bg-field);
+  color: var(--ink);
+}
+
 .casino-auto-timer.is-closing .casino-timer-pill {
-  border-color: rgba(245, 187, 61, 0.85);
+  border-color: color-mix(in srgb, var(--coin-gold) 78%, transparent);
   background: #2b1d0c;
   color: #ffd97d;
 }
 
 .casino-auto-timer.is-spinning .casino-timer-pill {
-  border-color: rgba(114, 130, 255, 0.75);
-  background: #141c44;
-  color: #c5ceff;
+  border-color: color-mix(in srgb, var(--accent) 68%, transparent);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
   letter-spacing: 0.08em;
 }
 
@@ -201,18 +212,21 @@
 }
 
 .casino-auto-timer.is-closing .casino-countdown-bar i {
-  background: linear-gradient(90deg, #ff7b54, #f5bb3d);
+  background: var(--coin-gold);
+}
+
+.casino-auto-timer.is-intermission .casino-countdown-bar i {
+  background: var(--muted);
 }
 
 .casino-auto-timer.is-spinning .casino-countdown-bar i {
-  background: linear-gradient(90deg, #4558ff, #8a98ff, #20d095);
-  background-size: 200% 100%;
-  animation: casino-bar-flow 1.4s linear infinite;
+  background: var(--accent);
+  animation: casino-bar-flow 1.4s ease-in-out infinite;
 }
 
 @keyframes casino-bar-flow {
-  0% { background-position: 0% 50%; }
-  100% { background-position: 200% 50%; }
+  0%, 100% { opacity: 0.65; }
+  50% { opacity: 1; }
 }
 
 /* Result banner */
@@ -223,20 +237,20 @@
   width: 100%;
   min-height: 70px;
   padding: 11px 13px;
-  border: 1px solid #2f3861;
-  border-radius: 12px;
-  background: #181e3c;
+  border: 1px solid var(--edge);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
 }
 
 .casino-result.is-win {
-  border-color: rgba(32, 208, 149, 0.65);
-  background: rgba(16, 62, 54, 0.72);
-  box-shadow: 0 0 22px rgba(32, 208, 149, 0.16);
+  border-color: color-mix(in srgb, var(--mint) 62%, transparent);
+  background: color-mix(in srgb, var(--mint-soft) 84%, var(--surface));
+  box-shadow: none;
 }
 
 .casino-result.is-spinning {
-  border-color: rgba(69, 88, 255, 0.62);
-  background: rgba(31, 42, 92, 0.72);
+  border-color: color-mix(in srgb, var(--accent) 58%, transparent);
+  background: color-mix(in srgb, var(--accent-soft) 82%, var(--surface));
 }
 
 .casino-countdown-body {
@@ -258,7 +272,7 @@
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: linear-gradient(90deg, #4558ff, #20d095);
+  background: var(--mint);
   transition: width 120ms linear;
 }
 
@@ -278,12 +292,12 @@
   padding: 7px 10px;
   border: 1px solid #2f3861;
   border-radius: 9px;
-  background: #181e3c;
+  background: var(--surface-2);
   font-size: 12px;
 }
 
 .casino-pending-bets li.is-mine {
-  border-color: rgba(32, 208, 149, 0.52);
+  border-color: color-mix(in srgb, var(--mint) 52%, transparent);
   background: rgba(16, 62, 54, 0.56);
 }
 
@@ -619,7 +633,7 @@
   padding: 10px 13px;
   border: 1px solid #2f3861;
   border-radius: 10px;
-  background: #181e3c;
+  background: var(--surface-2);
 }
 
 .casino-selection-bar > div {
@@ -672,7 +686,7 @@
 }
 
 .casino-chip-btn[aria-pressed="true"] {
-  background: #4558ff;
+  background: var(--accent);
   color: #ffffff;
 }
 
@@ -700,16 +714,16 @@
   padding: 9px 12px;
   border: 1px solid #2f3863;
   border-radius: 8px;
-  background: #181e3c;
+  background: var(--surface-2);
   color: #ffffff;
   font: 720 16px var(--display);
   font-variant-numeric: tabular-nums;
 }
 
 .casino-wager-row input:focus-visible {
-  outline: 2px solid #4558ff;
+  outline: 2px solid var(--accent);
   outline-offset: -1px;
-  border-color: #4558ff;
+  border-color: var(--accent);
 }
 
 .casino-spin-btn {
@@ -831,7 +845,7 @@
   padding: 9px 11px;
   border: 1px solid #2b345c;
   border-radius: 10px;
-  background: #181e3c;
+  background: var(--surface-2);
 }
 
 .casino-history li .roulette-result-number {

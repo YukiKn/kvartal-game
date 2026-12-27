@@ -190,3 +190,92 @@ test('спільнота · пошук, приватність, чат, друж
   assert.equal((await call('Bohdan',chat)).messages.length,0)
   assert(events.includes('chat') && events.includes('profiles'))
 })
+
+test('соціальна платформа · статуси у грі, блокування, вимкнення повідомлень, історія та рейтинг', async t => {
+  const pg = new PGlite()
+  t.after(() => pg.close())
+  const db: AuthDatabase = { query: async (sql, args) => args ? pg.query(sql, args) : (await pg.exec(sql)).at(-1)! }
+  await initializeAuthDatabase(db)
+  await initializeAuthDatabase(db)
+  for (const name of ['Owner', 'Olena', 'Bohdan', 'Stepan']) {
+    await db.query(`INSERT INTO kvartal_auth_users (id,email,username,role,email_verified_at)
+      VALUES ($1,$2,$3,$4,NOW())`, ['uid-' + name, name + '@example.org', name, name === 'Owner' ? 'admin' : 'user'])
+    await db.query(`INSERT INTO kvartal_auth_sessions(token_hash,user_id,expires_at)
+      VALUES ($1,$2,NOW()+INTERVAL '1 day')`, [createHash('sha256').update(name).digest('hex'), 'uid-' + name])
+  }
+  await db.query(`INSERT INTO kvartal_auth_game_stats VALUES
+    ('uid-Olena','board',10,7),('uid-Olena','poker',4,2),
+    ('uid-Bohdan','board',5,2),('uid-Stepan','poker',6,5)`)
+  await db.query(`INSERT INTO kvartal_match_history(event_id,user_id,game,won,opponents) VALUES
+    ('e1','uid-Olena','board',true,3),
+    ('e2','uid-Olena','board',true,2),
+    ('e3','uid-Olena','poker',false,1)`)
+
+  const activity = new Map<string, { game?: string }>([['uid-Olena', { game: 'poker' }]])
+  const app = express()
+  app.use(express.json())
+  app.use('/api/auth', createAuthRouter({
+    db,
+    ready: () => true,
+    onlineIds: () => ['uid-Olena', 'uid-Bohdan'],
+    onlineActivity: () => activity,
+    canInviteToRoom: (id, code) => id === 'uid-Olena' && code === 'ROOM9',
+  }))
+  const server = app.listen(0, '127.0.0.1')
+  await once(server, 'listening')
+  t.after(() => { server.close() })
+  const port = (server.address() as { port: number }).port
+  async function call(user: string, path: string, method = 'GET', body?: unknown, status = 200) {
+    const response = await fetch(`http://127.0.0.1:${port}/api/auth/${path}`, {
+      method,
+      headers: { Cookie: 'kvartal_auth=' + user, 'Content-Type': 'application/json' },
+      body: body !== undefined ? JSON.stringify(body) : undefined,
+    })
+    const result = await response.json() as any
+    assert.equal(response.status, status, `${path} ${JSON.stringify(result)}`)
+    return result
+  }
+
+  // Статуси: Olena в грі, Bohdan онлайн, Stepan офлайн
+  const olenaProfile = await call('Bohdan', 'community/players/uid-Olena')
+  assert.deepEqual(olenaProfile.activity, { state: 'in-game', game: 'poker' })
+  assert.equal(olenaProfile.recentMatches.length, 3)
+  assert.equal(olenaProfile.winStreak.best, 2)
+  assert.equal((await call('Bohdan', 'community/players/uid-Stepan')).activity.state, 'offline')
+
+  // Дружба + рейтинг (усі vs друзі vs фільтр режиму)
+  await call('Olena', 'friends/request', 'POST', { username: 'Bohdan' })
+  await call('Bohdan', 'friends/respond', 'POST', { friendId: 'uid-Olena', accept: true })
+  const lbAll = await call('Olena', 'community/leaderboard?game=all&scope=all')
+  assert.deepEqual(lbAll.leaders.map((l: { username: string }) => l.username), ['Olena', 'Stepan', 'Bohdan'])
+  assert.equal(lbAll.leaders[0].email, undefined)
+  const lbFriends = await call('Olena', 'community/leaderboard?game=all&scope=friends')
+  assert.deepEqual(lbFriends.leaders.map((l: { username: string }) => l.username), ['Olena', 'Bohdan'])
+  const lbPoker = await call('Olena', 'community/leaderboard?game=poker&scope=all')
+  assert.equal(lbPoker.leaders[0].username, 'Stepan')
+
+  // Вимкнення повідомлень (mute): зберігає дружбу, ховає чат і непрочитані
+  await call('Stepan', 'community/chat', 'POST', { body: 'Повідомлення від Степана' }, 201)
+  await call('Stepan', 'community/direct/uid-Olena', 'POST', { body: 'Привіт у приват' }, 201)
+  assert.equal((await call('Olena', 'community/direct/unread')).unread, 1)
+  await call('Olena', 'community/mutes/uid-Stepan', 'POST')
+  assert.equal((await call('Olena', 'community/direct/unread')).unread, 0)
+  assert.equal((await call('Olena', 'community/chat')).messages.length, 0)
+  assert.equal((await call('Olena', 'social')).muted.length, 1)
+  await call('Olena', 'community/mutes/uid-Stepan', 'DELETE')
+  assert.equal((await call('Olena', 'community/direct/unread')).unread, 1)
+  assert.equal((await call('Olena', 'community/chat')).messages.length, 1)
+
+  // Блокування: не можна блокувати себе або власника; розриває дружбу й блокує DM/дружбу/інвайти
+  await call('Olena', 'community/blocks/uid-Olena', 'POST', undefined, 400)
+  await call('Olena', 'community/blocks/uid-Owner', 'POST', undefined, 403)
+  await call('Olena', 'community/blocks/uid-Bohdan', 'POST')
+  assert.equal((await call('Olena', 'social')).friends.length, 0)
+  assert.equal((await call('Olena', 'social')).blocked[0].username, 'Bohdan')
+  await call('Bohdan', 'friends/request', 'POST', { username: 'Olena' }, 403)
+  await call('Bohdan', 'community/direct/uid-Olena', 'POST', { body: 'Спроба' }, 403)
+  await call('Olena', 'community/players/uid-Bohdan/invite', 'POST', { code: 'ROOM9', game: 'board' }, 403)
+  // Розблокування повертає доступ
+  await call('Olena', 'community/blocks/uid-Bohdan', 'DELETE')
+  await call('Olena', 'community/players/uid-Bohdan/invite', 'POST', { code: 'ROOM9', game: 'board' }, 201)
+})

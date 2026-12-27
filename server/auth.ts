@@ -38,6 +38,7 @@ type AuthOptions = {
   adminPassword?: string
   notifyCommunity?: (kind:'chat'|'profiles',id?:string)=>void
   onlineIds?: ()=>string[]
+  onlineActivity?: ()=>Map<string,{game?:string}>
   notifyDirect?: (userId:string,kind?:'direct'|'direct-new'|'direct-read')=>void
   canInviteToRoom?: (userId: string, code: string) => boolean | Promise<boolean>
 }
@@ -483,7 +484,7 @@ export function createAuthRouter(options: AuthOptions) {
     return userForSessionToken(db, cookieToken(request), options.ready)
   }
 
-  if (db) router.use('/community', communityRouter(db, signedIn, options.notifyCommunity, options.onlineIds, options.notifyDirect, options.canInviteToRoom))
+  if (db) router.use('/community', communityRouter(db, signedIn, options.notifyCommunity, options.onlineIds, options.notifyDirect, options.canInviteToRoom, options.onlineActivity))
 
   router.put('/profile', async (request, response) => {
     if (!db || !await options.ready()) { response.status(503).json({ error: 'Профіль тимчасово недоступний.' }); return }
@@ -513,7 +514,7 @@ export function createAuthRouter(options: AuthOptions) {
     const user = await signedIn(request)
     if (!user) { response.status(401).json({ error: 'Увійдіть у профіль.' }); return }
     try {
-      const [stats, friends, incoming, outgoing, invites, achievements] = await Promise.all([
+      const [stats, friends, incoming, outgoing, invites, achievements, recentMatches, blocked, muted] = await Promise.all([
         db.query('SELECT game,played,wins FROM kvartal_auth_game_stats WHERE user_id=$1 ORDER BY game', [user.id]),
         db.query(`SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships f JOIN kvartal_auth_users u
           ON u.id=CASE WHEN f.user_id=$1 THEN f.friend_id ELSE f.user_id END
@@ -526,10 +527,31 @@ export function createAuthRouter(options: AuthOptions) {
           JOIN kvartal_auth_users u ON u.id=i.inviter_id WHERE i.invitee_id=$1 AND i.expires_at>NOW()
           AND i.joined_at IS NULL ORDER BY i.created_at DESC`, [user.id]),
         listUserAchievements(db, user.id),
+        db.query(`SELECT id::text, game, won, opponents, played_at AS "playedAt"
+          FROM kvartal_match_history WHERE user_id=$1 ORDER BY played_at DESC, id DESC LIMIT 15`, [user.id]),
+        db.query(`SELECT u.id,u.username FROM kvartal_user_blocks b JOIN kvartal_auth_users u ON u.id=b.blocked_id
+          WHERE b.blocker_id=$1 ORDER BY b.created_at DESC`, [user.id]),
+        db.query(`SELECT u.id,u.username FROM kvartal_user_mutes m JOIN kvartal_auth_users u ON u.id=m.target_id
+          WHERE m.user_id=$1 ORDER BY m.created_at DESC`, [user.id]),
       ])
-      const online=new Set(options.onlineIds?.())
-      response.set('Cache-Control','no-store').json({ user, stats: stats.rows, achievements, friends: friends.rows.map(friend=>({...friend,online:online.has(friend.id)})), incoming: incoming.rows,
-        outgoing: outgoing.rows, invites: invites.rows })
+      const online = new Set(options.onlineIds?.())
+      const activityMap = options.onlineActivity?.() ?? new Map<string, { game?: string }>()
+      response.set('Cache-Control','no-store').json({
+        user,
+        stats: stats.rows,
+        achievements,
+        recentMatches: recentMatches.rows,
+        blocked: blocked.rows,
+        muted: muted.rows,
+        friends: friends.rows.map(friend => {
+          const act = activityMap.get(friend.id)
+          const activity = act ? { state: 'in-game' as const, game: act.game } : { state: online.has(friend.id) ? 'online' as const : 'offline' as const }
+          return { ...friend, online: activity.state !== 'offline', activity }
+        }),
+        incoming: incoming.rows,
+        outgoing: outgoing.rows,
+        invites: invites.rows,
+      })
     } catch (error) {
       console.warn('Не вдалося завантажити соціальний профіль:', error instanceof Error ? error.message : 'помилка бази')
       response.status(503).json({ error: 'Не вдалося завантажити профіль.' })
@@ -566,6 +588,8 @@ export function createAuthRouter(options: AuthOptions) {
       const friendId = String(match.rows[0]?.id ?? '')
       if (!friendId) { response.status(404).json({ error: 'Користувача з таким нікнеймом не знайдено.' }); return }
       if (friendId === user.id) { response.status(400).json({ error: 'Не можна додати себе до друзів.' }); return }
+      const blocked = await db.query('SELECT 1 FROM kvartal_user_blocks WHERE (blocker_id=$1 AND blocked_id=$2) OR (blocker_id=$2 AND blocked_id=$1) LIMIT 1', [user.id, friendId])
+      if (blocked.rows.length) { response.status(403).json({ error: 'Неможливо надіслати запит цьому користувачу.' }); return }
       const reverse = await db.query(`SELECT status FROM kvartal_auth_friendships WHERE user_id=$1 AND friend_id=$2`, [friendId,user.id])
       if (reverse.rows[0]?.status === 'pending') {
         await db.query(`UPDATE kvartal_auth_friendships SET status='accepted' WHERE user_id=$1 AND friend_id=$2`, [friendId,user.id])
@@ -620,7 +644,9 @@ export function createAuthRouter(options: AuthOptions) {
       response.status(403).json({ error: 'Запрошувати друзів можна з власного активного лобі.' }); return
     }
     try {
-      const friends = await db.query(`SELECT friend_id FROM kvartal_auth_friendships WHERE user_id=$1 AND status='accepted'`, [user.id])
+      const friends = await db.query(`SELECT f.friend_id FROM kvartal_auth_friendships f
+        WHERE f.user_id=$1 AND f.status='accepted'
+          AND NOT EXISTS (SELECT 1 FROM kvartal_user_blocks b WHERE (b.blocker_id=$1 AND b.blocked_id=f.friend_id) OR (b.blocker_id=f.friend_id AND b.blocked_id=$1))`, [user.id])
       let sent = 0
       for (const friend of friends.rows) {
         await db.query(`INSERT INTO kvartal_auth_invites (id,inviter_id,invitee_id,room_code,game,expires_at)

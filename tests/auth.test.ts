@@ -104,6 +104,9 @@ class MemoryAuthDatabase implements AuthDatabase {
     if (text.startsWith('SELECT game,played,wins FROM kvartal_auth_game_stats')) return { rows: [] }
     if (text.startsWith('SELECT game, wins FROM kvartal_auth_game_stats')) return { rows: [] }
     if (text.startsWith('SELECT achievement_id AS id, unlocked_at AS "unlockedAt" FROM kvartal_user_achievements')) return { rows: [] }
+    if (text.startsWith('SELECT id::text, game, won, opponents, played_at AS "playedAt" FROM kvartal_match_history')) return { rows: [] }
+    if (text.startsWith('SELECT u.id,u.username FROM kvartal_user_blocks')) return { rows: [] }
+    if (text.startsWith('SELECT u.id,u.username FROM kvartal_user_mutes')) return { rows: [] }
     if (text.startsWith('SELECT DISTINCT u.id,u.username FROM kvartal_auth_friendships')) return { rows: [] }
     if (text.startsWith('SELECT u.id,u.username FROM kvartal_auth_friendships')) return { rows: [] }
     if (text.startsWith('SELECT i.id,i.room_code AS code,i.game,u.username AS inviter FROM kvartal_auth_invites')) return { rows: [] }

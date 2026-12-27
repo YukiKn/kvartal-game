@@ -102,7 +102,7 @@
 .card-layout .club-dock:empty {display:none}
 .card-layout .club-dock {background:#121731;border-top:1px solid #252d52}
 .card-layout .club-status {overflow-wrap:anywhere}
-.card-layout .waiting span,.card-layout .waiting-seat {background:#181e3c;border-color:#2f3861;color:#f6f8ff}
+.card-layout .waiting span,.card-layout .waiting-seat {background:var(--bg-surface-2);border-color:var(--border);color:var(--ink)}
 .card-layout .waiting-seat.is-offline {background:#141936;border-color:#252d52;opacity:.76}
 .card-layout .waiting {color:#e8f1ec}
 .card-layout .club-dock .moves {display:grid;grid-template-columns:minmax(0,1fr) auto;width:min(100%,970px)}
@@ -212,7 +212,7 @@
 .card-layout .my-seat .pc>span small {color:inherit;font-weight:400}
 .card-layout .durak-self .playable button:enabled:hover {z-index:auto}
 .card-layout .hand-bar {background:#121731}
-.card-layout .club-dock .moves form input[type=range] {accent-color:#4558ff;cursor:pointer}
+.card-layout .club-dock .moves form input[type=range] {accent-color:var(--accent);cursor:pointer}
 .card-layout .moves button {font-size:13px}
 .card-layout .club-status b {color:#ffd176}
 .card-layout .club-dock .moves>.club-actions:has(>:only-child) {display:flex}

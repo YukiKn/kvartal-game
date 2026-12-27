@@ -15,6 +15,7 @@ const NUMBER_R = 125.5
 const BALL_START_R = 154
 const BALL_REST_R = 109
 const SPIN_MS = 4600
+const SPIN_CYCLE_MS = 6_800
 const DEFAULT_BETTING_MS = 14_000
 const QUICK_CHIPS = [10, 25, 50, 100] as const
 
@@ -451,22 +452,44 @@ export function RouletteTable({
   const latest = history[0]
   const [revealedSerial, setRevealedSerial] = useState(latest?.id)
   const [spinPhase, setSpinPhase] = useState<'idle' | 'fast' | 'rolling'>('idle')
-  // Hide the new result on the very first render, before starting the wheel.
-  const spinning = latest !== undefined && latest.id !== revealedSerial
-  const shownHistory = spinning ? history.slice(1) : history
+  const submittingRef = useRef(false)
   const [now, setNow] = useState(Date.now)
+  const isLatestStale = latest !== undefined && (now + offset - latest.at >= SPIN_CYCLE_MS)
   useEffect(() => {
-    if (!pendingRound || spinning) return
+    if (latest !== undefined && latest.id !== revealedSerial && isLatestStale) {
+      setRevealedSerial(latest.id)
+    }
+  }, [latest?.id, revealedSerial, isLatestStale])
+  // Hide the new result on the very first render, before starting the wheel (skip stale spins on reconnect).
+  const spinning = latest !== undefined && latest.id !== revealedSerial && !isLatestStale
+  const shownHistory = spinning ? history.slice(1) : history
+  useEffect(() => {
+    if (!pendingRound && !spinning) return
     setNow(Date.now())
     const timer = window.setInterval(() => setNow(Date.now()), 100)
     return () => window.clearInterval(timer)
-  }, [pendingRound?.deadline, spinning])
+  }, [pendingRound?.deadline, pendingRound?.opensAt, spinning])
+  const serverNow = now + offset
+  const opensAt = pendingRound?.opensAt ?? 0
+  const beforeOpening = Boolean(pendingRound && opensAt > serverNow)
+  const opensInMs = beforeOpening ? Math.max(0, opensAt - serverNow) : 0
+  const opensIn = Math.max(1, Math.ceil(opensInMs / 1000))
   const windowMs = pendingRound?.opensAt ? Math.max(1000, pendingRound.deadline - pendingRound.opensAt) : DEFAULT_BETTING_MS
-  const rawRemainingMs = pendingRound ? Math.max(0, pendingRound.deadline - now - offset) : 0
+  const rawRemainingMs = pendingRound ? Math.max(0, pendingRound.deadline - serverNow) : 0
   const remainingMs = Math.min(windowMs, rawRemainingMs)
   const seconds = Math.max(0, Math.ceil(remainingMs / 1000))
-  const progressPct = spinning ? 100 : pendingRound ? Math.max(0, Math.min(100, (remainingMs / windowMs) * 100)) : 0
-  const isClosingSoon = !spinning && Boolean(pendingRound) && seconds > 0 && seconds <= 4
+  const settling = Boolean(!spinning && pendingRound && !beforeOpening && remainingMs <= 0)
+  const intermission = Boolean(!spinning && pendingRound && beforeOpening)
+  const progressPct = spinning
+    ? 100
+    : intermission
+      ? Math.max(0, Math.min(100, (opensInMs / Math.max(1000, SPIN_CYCLE_MS)) * 100))
+      : settling
+        ? 0
+        : pendingRound
+          ? Math.max(0, Math.min(100, (remainingMs / windowMs) * 100))
+          : 0
+  const isClosingSoon = !spinning && !intermission && !settling && Boolean(pendingRound) && seconds > 0 && seconds <= 4
   const myPendingBet = pendingRound?.bets.find(item => item.player === you)
   const roundSerial = (room.rouletteGame?.serial ?? 0) + 1
 
@@ -483,9 +506,9 @@ export function RouletteTable({
 
   const maxBet = Math.min(MAX_BET, balance)
   const parsedBet = Number(bet)
+  const betOverBalance = Boolean(you && balance > 0 && bet.trim() !== '' && Number.isFinite(parsedBet) && parsedBet > maxBet)
   const validBet = bet.trim() !== '' && Number.isSafeInteger(parsedBet) && parsedBet >= 1 && parsedBet <= maxBet
-  const beforeOpening = now + offset < (pendingRound?.opensAt ?? 0)
-  const locked = Boolean(beforeOpening || pending || spinning || myPendingBet)
+  const locked = Boolean(intermission || settling || pending || spinning || myPendingBet)
   const canConfirm = Boolean(you && balance > 0 && !locked && validBet && (!pendingRound || remainingMs > 0))
   const factor = payoutMultiplier(pick)
   const potentialPayout = validBet ? parsedBet * factor : 0
@@ -518,29 +541,37 @@ export function RouletteTable({
             <div
               className={
                 'casino-auto-timer' +
-                (spinning ? ' is-spinning' : isClosingSoon ? ' is-closing' : '')
+                (spinning ? ' is-spinning' : intermission ? ' is-intermission' : settling ? ' is-closing' : isClosingSoon ? ' is-closing' : '')
               }
               aria-live="polite"
             >
               <span className={'casino-timer-pill' + (spinning ? ' is-spinning-badge' : '')} aria-hidden="true">
-                {spinning ? '•••' : pendingRound ? `${seconds} с` : '—'}
+                {spinning ? '•••' : intermission ? `${opensIn} с` : settling ? '0 с' : pendingRound ? `${seconds} с` : '—'}
               </span>
               <div className="casino-countdown-body">
                 <b>
                   {spinning
                     ? (spinPhase === 'rolling' ? 'Кулька докатується по секторах…' : 'Ставки закрито · Колесо обертається…')
-                    : pendingRound
-                      ? (myPendingBet ? 'Ставку прийнято · очікуємо автооберт' : `Автооберт через ${seconds} с — зробіть ставку`)
-                      : 'Підготовка наступного раунду…'}
+                    : intermission
+                      ? `Підсумок раунду · нові ставки через ${opensIn} с`
+                      : settling
+                        ? 'Ставки закрито · запускаємо оберт…'
+                        : pendingRound
+                          ? (myPendingBet ? 'Ставку прийнято · очікуємо автооберт' : `Автооберт через ${seconds} с — зробіть ставку`)
+                          : 'Підготовка наступного раунду…'}
                 </b>
                 <small>
                   {spinning
                     ? 'Спостерігайте за кулькою — виграшний сектор визначиться після зупинки'
-                    : pendingRound
-                      ? (pendingRound.bets.length > 0
-                        ? `Підтверджено ставок у раунді: ${pendingRound.bets.length}`
-                        : 'Колесо крутиться автоматично навіть без ставок')
-                      : 'Зачекайте мить перед новим відліком.'}
+                    : intermission
+                      ? 'Пауза між раундами — готуйте вибір на наступний оберт'
+                      : settling
+                        ? 'Очікуємо результат від сервера…'
+                        : pendingRound
+                          ? (pendingRound.bets.length > 0
+                            ? `Підтверджено ставок у раунді: ${pendingRound.bets.length}`
+                            : 'Колесо крутиться автоматично навіть без ставок')
+                          : 'Зачекайте мить перед новим відліком.'}
                 </small>
                 <span className="casino-countdown-bar" aria-hidden="true">
                   <i style={{ width: `${progressPct}%` }} />
@@ -621,14 +652,17 @@ export function RouletteTable({
             className="casino-bet-panel"
             onSubmit={event => {
               event.preventDefault()
-              if (!canConfirm) return
+              if (!canConfirm || submittingRef.current) return
+              submittingRef.current = true
               // On phones the confirm button sits below the wheel. Follow only our own bet.
               if (stage.current && stage.current.getBoundingClientRect().top < 0) {
                 stage.current.scrollIntoView({
                   block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
                 })
               }
-              void send({ type: 'confirm', round: roundSerial, bet: parsedBet, pick })
+              void send({ type: 'confirm', round: roundSerial, bet: parsedBet, pick }).finally(() => {
+                submittingRef.current = false
+              })
             }}
           >
             <div className="casino-cloth" role="group" aria-label="Ігрове поле рулетки" inert={locked}>
@@ -822,13 +856,16 @@ export function RouletteTable({
                 <CircleDot size={17} className={spinning ? 'casino-spin-icon' : undefined} />
                 {spinning
                   ? (spinPhase === 'rolling' ? 'Кулька докатується…' : 'Колесо крутиться…')
-                  : beforeOpening ? 'Очікуємо відкриття ставок' : myPendingBet
-                    ? 'Ставку підтверджено'
-                    : pendingRound && seconds > 0
-                      ? `Підтвердити ставку · ${seconds} с`
-                      : 'Підтвердити ставку'}
+                  : intermission ? `Ставки через ${opensIn} с`
+                    : settling ? 'Запускаємо оберт…'
+                      : myPendingBet
+                        ? 'Ставку підтверджено'
+                        : pendingRound && seconds > 0
+                          ? `Підтвердити ставку · ${seconds} с`
+                          : 'Підтвердити ставку'}
               </button>
             </div>
+            {betOverBalance && <p className="casino-note is-warning" role="alert">Ставка перевищує ваш баланс ({fmt(maxBet)}).</p>}
 
             {!you ? (
               <p className="casino-note">Увійдіть у кімнату як гравець, щоб робити ставки.</p>

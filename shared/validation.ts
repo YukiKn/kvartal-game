@@ -60,7 +60,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   type('addBot').extend({ difficulty: botDifficultySchema.default('medium'), profile: botProfileSchema.optional() }),
   type('removeBot').extend({ id }),
   type('fillBots').extend({ difficulty: botDifficultySchema.default('medium'), profile: botProfileSchema.optional(), count: z.number().int().min(1).max(5).optional() }),
-  type('start'), type('roll'), type('buy'), type('decline'), type('end'),
+  type('start'), type('rematch'), type('roll'), type('buy'), type('decline'), type('end'),
   type('draw').extend({ deck: z.union([z.literal(0), z.literal(1)]) }),
   type('roulette').extend({ color: z.enum(rouletteColors), stake: z.number().int().min(1).max(rouletteMaximum) }),
   type('skipRoulette'),

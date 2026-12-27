@@ -89,7 +89,10 @@ function ActionBar({ room, you, act, pending, open, offset }: {
   } else if (room?.status === 'finished') {
     title = `Переміг гравець ${winner?.name ?? '—'}`
     detail = 'Партія завершена. Її події залишаються в журналі.'
-    actions = <button className="button secondary" onClick={() => open('victory')}><Trophy size={16} /> Підсумки партії</button>
+    actions = <>
+      {room.host === you && <button className="button primary" disabled={pending} onClick={click('rematch')}><ArrowRight size={16} /> Повторний матч</button>}
+      <button className="button secondary" onClick={() => open('victory')}><Trophy size={16} /> Підсумки партії</button>
+    </>
   } else if (active && current) {
     title = isTurn ? 'Ваш хід' : `Хід · ${current.name}`
     detail = 'Очікуємо на кидок кубиків.'

@@ -67,8 +67,8 @@
 .hand-bar {display:flex;align-items:center;justify-content:center;gap:18px;padding:10px 14px max(10px,env(safe-area-inset-bottom));background:#121731;border-top:1px solid #252d52}
 .hand-bar strong {font:650 14px var(--display);color:#ffd97d;font-variant-numeric:tabular-nums}
 .hand-bar label {display:flex;align-items:center;gap:7px;color:#9aa3cb;font-size:12px;font-weight:600}
-.hand-bar label select {background:#181e3c;border:1px solid #343c64;border-radius:8px;color:#f6f8ff;font:580 12px var(--display);min-height:36px;padding:4px 9px;width:auto;min-width:0;cursor:pointer}
-.hand-bar label select:focus-visible {outline:2px solid #4558ff;outline-offset:2px;border-color:#4558ff}
+.hand-bar label select {background:var(--bg-field);border:1px solid var(--border-strong);border-radius:var(--r-sm);color:var(--ink);font:580 12px var(--display);min-height:36px;padding:4px 9px;width:auto;min-width:0;cursor:pointer}
+.hand-bar label select:focus-visible {outline:2px solid var(--accent);outline-offset:2px;border-color:var(--accent)}
 @media(max-width:780px) {
   .workspace.round-workspace {padding:6px;gap:6px}
   .round-workspace .round-head {gap:6px;flex-wrap:nowrap}

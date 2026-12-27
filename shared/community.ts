@@ -16,13 +16,25 @@ export type Tag = { name: string; tone: Tone }
 export type Style = { avatar: AvatarId; tone: Tone; bio: string }
 export type Badge = Pick<Style,'avatar'|'tone'> & { profileId?:string; photo?:string|null; tags:Tag[] }
 export type CommunityEvent = 'profiles'|'chat'|'direct'|'direct-new'|'direct-read'|'presence'
+export type PresenceState = 'offline' | 'online' | 'in-game'
+export type PresenceInfo = { state: PresenceState; game?: string }
+export type MatchHistoryEntry = { id: string; game: string; won: boolean; opponents: number; playedAt: string }
 export type Member = Style & Badge & {
   online?:boolean
+  activity?: PresenceInfo
   id: string; username: string; admin: boolean; owner: boolean
+}
+export type LeaderboardEntry = Member & {
+  played: number; wins: number; winRate: number; rank: number
 }
 export type PlayerProfile = Member & {
   stats: { game: string; played: number; wins: number }[]
   achievements?: import('./achievements.ts').UnlockedAchievement[]
+  recentMatches?: MatchHistoryEntry[]
+  winStreak?: { current: number; best: number }
+  blocked?: boolean
+  muted?: boolean
+  blockedByPeer?: boolean
   canModerate: boolean
   mutedUntil?: string | null
   relationship: 'pending' | 'incoming' | 'accepted' | null

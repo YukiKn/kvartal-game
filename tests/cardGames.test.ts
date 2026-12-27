@@ -147,6 +147,50 @@ test('мінер приховує міни, виплачує множник од
   applyCardAction(room,id,{type:'minerPick',index:wallet.miner!.mines[0],revision:wallet.miner!.revision})
   assert.equal(wallet.balance,85)
   assert.equal(cardView(wallet)?.miner?.mines?.length,5)
+  // Перевіряємо історію результатів Мінера (найсвіжіший запис — програш, попередній — виграш)
+  const viewHistory = cardView(wallet)?.minerHistory ?? []
+  assert.equal(viewHistory.length, 2)
+  assert.equal(viewHistory[0].status, 'lost')
+  assert.equal(viewHistory[0].payout, 0)
+  assert.equal(viewHistory[1].status, 'won')
+  assert.equal(viewHistory[1].payout, 25)
+
+  // Історія обмежена 16 останніми раундами
+  wallet.balance = 1000
+  for (let i = 0; i < 18; i++) {
+    applyCardAction(room, id, { type: 'minerStart', bet: 1, count: 1 })
+    applyCardAction(room, id, { type: 'minerPick', index: wallet.miner!.mines[0], revision: wallet.miner!.revision })
+  }
+  assert.equal(cardView(wallet)?.minerHistory?.length, 16)
+})
+
+test('покер враховує блайнди 5/10 для minRaise на постфлопі та не допускає замалого стеку',()=>{
+  const {room,ids,online}=setup(2)
+  room.arcadeRules={...defaultArcadeRules,pokerBlind:5}
+  assert.throws(()=>pokerAction(room,ids[0],{type:'sit',buy:9},online,0))
+  ids.forEach(id=>pokerAction(room,id,{type:'sit',buy:50},online,0))
+  pokerAction(room,ids[0],{type:'deal'},online,0)
+  const h=room.poker!.hand!
+  assert.equal(h.minRaise,10)
+  pokerAction(room,ids[0],{type:'move',move:'call',revision:h.revision},online,1)
+  pokerAction(room,ids[1],{type:'move',move:'check',revision:h.revision},online,2)
+  assert.equal(h.revealed,3)
+  assert.equal(h.minRaise,10)
+  assert.throws(()=>pokerAction(room,ids[1],{type:'raise',to:4,revision:h.revision},online,3))
+  pokerAction(room,ids[1],{type:'raise',to:10,revision:h.revision},online,3)
+  assert.equal(h.price,10)
+})
+
+test('блекджек коректно працює з кількома колодами й порожньою колодою',()=>{
+  const {room,ids,online}=setup(2)
+  room.arcadeRules={...defaultArcadeRules,blackjackDecks:4}
+  ids.forEach(id=>blackjackAction(room,id,{type:'sit',buy:10},online,0))
+  blackjackAction(room,ids[0],{type:'deal'},online,0)
+  const h=room.blackjack!.hand!
+  assert.equal(h.board.length, 4*52-4)
+  h.turn=0;h.deadline=60000;h.board=[]
+  h.seats[0].actedAt=null
+  assert.throws(()=>blackjackAction(room,ids[0],{type:'hit',revision:h.revision},online,1))
 })
 
 test('підказки враховують лише власні карти та відкритий стіл',()=>{

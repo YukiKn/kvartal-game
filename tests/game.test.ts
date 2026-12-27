@@ -533,3 +533,29 @@ test('зустрічна пропозиція замінює стару і зб�
   assert.equal(room.assets[1].owner, bob.id)
   assert.equal(room.trades.length, 0)
 })
+
+test('повторний матч доступний лише організатору після фіналу та повністю скидає партію в лобі', () => {
+  const { room, alice, bob, play } = fixture(2)
+  assert.throws(() => play({ type: 'rematch' }, alice), /після завершення/)
+  room.assets[1] = { owner: alice.id, level: 2, mortgaged: false }
+  alice.position = 12
+  alice.cash = 300
+  room.status = 'finished'
+  room.winner = alice.id
+  room.host = alice.id
+  bob.bankrupt = true
+  bob.cash = 0
+
+  assert.throws(() => play({ type: 'rematch' }, bob), /організатор/)
+  play({ type: 'rematch' }, alice)
+  assert.equal(room.status, 'lobby')
+  assert.equal(room.winner, null)
+  assert.deepEqual(room.assets, {})
+  assert.equal(room.round, 1)
+  assert.equal(room.turnNumber, 0)
+  assert.equal(alice.position, 0)
+  assert.equal(alice.cash, 0)
+  assert.equal(bob.bankrupt, false)
+  assert.equal(alice.ready, false)
+  assert.equal(bob.ready, false)
+})

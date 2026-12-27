@@ -572,13 +572,21 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
   const playing = m?.status==='playing'
   const [bet,setBet] = useState(String(Math.min(game.balance || 10,10)))
   const [count,setCount] = useState(m?.count ?? defaultMines)
+  const submittingRef = useRef(false)
+  const runMiner = (action: CardAction) => {
+    if (pending || submittingRef.current) return
+    submittingRef.current = true
+    void act(action).finally(() => { submittingRef.current = false })
+  }
   const activeMines = m?.count ?? count
   const safeTotal = 25 - activeMines
   const n = m?.safe.length ?? 0
   const factor = (k:number)=>'×'+multiplier(activeMines,k).toFixed(2).replace('.',',')
   const maxBet = Math.min(100000, game.balance)
   const parsedBet = Number(bet)
+  const betOverBalance = Boolean(you && game.balance > 0 && bet.trim() !== '' && Number.isFinite(parsedBet) && parsedBet > maxBet)
   const validBet = bet.trim()!=='' && Number.isSafeInteger(parsedBet) && parsedBet>=1 && parsedBet<=maxBet
+  const history = game.minerHistory ?? []
   const adjustBet = (nextValue:number) => {
     const clamped = Math.max(1, Math.min(maxBet, Math.floor(nextValue)))
     setBet(String(clamped))
@@ -630,7 +638,7 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
           style={{'--reveal-delay':distance*32+'ms'} as CSSProperties}
           className={safe?'found':mine?index===m?.hit?'blast':'mine':''}
           aria-label={'Клітинка '+(index+1)+(safe?' · кристал':mine?' · міна':'')} disabled={pending || !playing || safe}
-          onClick={()=>m && void act({type:'minerPick',index,revision:m.revision})}>
+          onClick={()=>m && runMiner({type:'minerPick',index,revision:m.revision})}>
           {safe ? <Crystal/> : mine ? <Bomb/> : <span className="rock-cut" aria-hidden="true"/>}
         </button>
       })}</div>
@@ -647,14 +655,14 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
       {!you ? <p className="miner-dock-note">Увійдіть у кімнату як гравець, щоб робити ставки.</p> : playing ?
         <div className="miner-live-dock">
           {n === 0 && <p className="miner-cash-hint">Відкрийте першу клітинку на полі, щоб забрати виграш.</p>}
-          <button type="button" className={'button primary miner-cash-btn'+(n > 0 ? ' is-ready' : '')} disabled={!n || pending} onClick={()=>void act({type:'minerCash',revision:m.revision})}>
+          <button type="button" className={'button primary miner-cash-btn'+(n > 0 ? ' is-ready' : '')} disabled={!n || pending} onClick={()=>runMiner({type:'minerCash',revision:m.revision})}>
             <Coins size={17}/> {n > 0 ? `Забрати ${fmt(currentCash)} · ${factor(n)}` : `Забрати ${fmt(0)}`}
           </button>
         </div>
         : !game.balance ? <div className="empty-wallet">{host
           ? <button type="button" className="button primary" onClick={grant}><HandCoins size={16}/> Поповнити баланс</button>
           : <p className="miner-dock-note">Попросіть організатора видати вам фішки.</p>}</div>
-        : <form className="miner-setup" onSubmit={e=>{e.preventDefault();if(validBet)void act({type:'minerStart',bet:parsedBet,count})}}>
+        : <form className="miner-setup" onSubmit={e=>{e.preventDefault();if(validBet)runMiner({type:'minerStart',bet:parsedBet,count})}}>
           <div className="miner-setup-grid">
             <div className="miner-mines-group">
               <span className="miner-field-label">Міни <small>· 1-й кристал {factor(1)}</small></span>
@@ -677,9 +685,28 @@ function Miner({game,act,pending,you,error,host,grant,defaultMines}: {game:CardG
               </div>
             </div>
           </div>
+          {betOverBalance && <p className="miner-dock-note is-warning" role="alert">Ставка перевищує ваш баланс ({fmt(maxBet)}).</p>}
           <button type="submit" className="button primary miner-start-btn" disabled={pending || !validBet}><Gem size={17}/> Почати · {validBet ? fmt(parsedBet) : '—'}</button>
         </form>}
     </div>
+    <section className="miner-history" aria-label="Останні раунди">
+      <h2>Останні раунди <span>{history.length}</span></h2>
+      {history.length > 0 ? <ol>
+        {history.slice(0, 8).map(turn => {
+          const won = turn.status === 'won'
+          return <li key={turn.id}>
+            <span className={'miner-history-badge' + (won ? ' is-won' : '')} aria-hidden="true">
+              {won ? `×${turn.multiplier.toFixed(2).replace('.', ',')}` : '✕'}
+            </span>
+            <div>
+              <b>{won ? `Кристалів: ${turn.opened}` : `Підрив на ${turn.opened + 1}-му кроці`}</b>
+              <small>{turn.mines} {turn.mines === 1 ? 'міна' : turn.mines < 5 ? 'міни' : 'мін'} · ставка {fmt(turn.bet)}</small>
+            </div>
+            <strong className={won ? 'paid' : ''}>{won ? '+' + fmt(turn.payout) : '−' + fmt(turn.bet)}</strong>
+          </li>
+        })}
+      </ol> : <p>Тут з’являться результати ваших раундів.</p>}
+    </section>
   </section>
 }
 
@@ -714,12 +741,15 @@ export function SoloArcade({
 }) {
   const [soloKey] = useState(getSoloKey)
   const soloVersion = useRef(0)
+  const busyRef = useRef(false)
   const [data, setData] = useState<SoloView>({ game: { balance: 0 } })
   const [pending, setPending] = useState(false)
   const [loaded, setLoaded] = useState(false)
   const [error, setError] = useState('')
 
   const runSolo = useCallback(async (action: CardAction | CupsAction | { type: 'load' | 'refill' }) => {
+    if (action.type !== 'load' && busyRef.current) return false
+    busyRef.current = true
     setError('')
     setPending(true)
     try {
@@ -730,9 +760,16 @@ export function SoloArcade({
       if (next.unlockedAchievements?.length) onUnlock?.(next.unlockedAchievements)
       return true
     } catch (failure) {
-      setError((failure as Error).message)
+      const message = (failure as Error).message
+      setError(message)
+      if (action.type !== 'load' && message.includes('Стан гри змінився')) {
+        void rpc<SoloView>('solo', { key: soloKey, action: { type: 'load' }, version: soloVersion.current })
+          .then(next => { soloVersion.current = next.commandVersion ?? 0; setData(next); setLoaded(true) })
+          .catch(() => {})
+      }
       return false
     } finally {
+      busyRef.current = false
       setPending(false)
     }
   }, [rpc, soloKey, onUnlock])

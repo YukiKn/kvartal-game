@@ -120,9 +120,14 @@ export type PokerView = {
   waiting: PokerTable['waiting']
   hand?: Omit<PokerHand, 'seats'> & { seats: (PokerSeat & {rank?: number})[]; canRaise: boolean }
 }
+export type MinerTurn = {
+  id: number; bet: number; mines: number; opened: number; multiplier: number; payout: number
+  status: 'won' | 'lost'; at: number
+}
 export type CardGameState = {
   balance: number
   miner?: { bet:number; mines:number[]; safe:number[]; status:'playing'|'won'|'lost'; payout:number; revision:string; hit?:number }
+  minerHistory?: MinerTurn[]
   cups?: CupsRoundState
 }
 export type SoloView = {

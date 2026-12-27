@@ -724,6 +724,50 @@ function proposeTrade(room: RoomState, player: Player, action: Extract<Action, {
 export function applyAction(room: RoomState, playerId: string, action: Action, now: number,
   online = new Set(room.players.map(player => player.id)), random: Random = randomInt) {
   const player = byId(room, playerId)
+  if (action.type === 'rematch') {
+    requireGame(player && !player.withdrawn, 'Дія доступна лише учасникам кімнати.')
+    requireGame(room.status === 'finished', 'Повторний матч доступний після завершення партії.')
+    requireGame(room.host === player.id, 'Повторний матч відкриває організатор.')
+    room.status = 'lobby'
+    room.players = room.players.filter(member => !member.withdrawn)
+    for (const member of room.players) {
+      member.position = 0
+      member.cash = 0
+      member.jailed = false
+      member.jailAttempts = 0
+      member.passes = []
+      member.bankrupt = false
+      member.estateFees = 0
+      member.lapsCompleted = 0
+      member.ready = isBot(member)
+    }
+    room.turn = 0
+    room.round = 1
+    room.turnNumber = 0
+    room.phase = 'roll'
+    room.deadline = null
+    room.dice = null
+    room.roller = null
+    room.doubles = 0
+    room.extra = false
+    room.assets = {}
+    room.auction = null
+    room.debt = null
+    room.rentCharge = null
+    room.builtThisTurn = false
+    room.trades = []
+    room.pot = 0
+    room.winner = null
+    room.estateAuction = []
+    room.pendingDeck = null
+    room.card = null
+    room.roulette = null
+    room.rouletteUsed = false
+    room.movement = null
+    delete room.tradeHint
+    log(room, `${player.name} відкриває повторний матч.`, 'room', now)
+    return
+  }
   requireGame(player && !player.bankrupt, 'Дія доступна лише активним гравцям.')
   if (room.status === 'lobby') return lobbyAction(room, player, action, now, random, online)
   requireGame(room.status === 'playing', 'Партію завершено.')

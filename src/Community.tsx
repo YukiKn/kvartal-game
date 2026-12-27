@@ -3,14 +3,14 @@ import { Avatar, icons } from './Badge.tsx'
 import { AvatarPortrait, portraitLabels } from './AvatarPortraits.tsx'
 import type { CommunityEvent, Conversation, Thread, Letter } from '../shared/community.ts'
 import {
-  ArrowLeft, Check, ChevronDown, ChevronRight, Coins, Crown, CupSoda, Flame, Gem, Layers,
+  ArrowLeft, Ban, Bell, BellOff, Check, ChevronDown, ChevronRight, Coins, Crown, CupSoda, Flame, Gem, History, Layers,
   LockKeyhole, Mail, MessageCircle, Pencil, Search, Send, Shield, ShieldCheck, Spade,
   Sparkles, Swords, Target, Trash2, Trophy, UserPlus, X, Zap, Camera, CircleDot,
 } from 'lucide-react'
 import { MessageContent, StickerPicker } from './ChatSticker.tsx'
 import {
   type StickerId, iconAvatars, portraitAvatars, tones,
-  type Feed, type Member, type PlayerProfile, type Style, type Tag, type Tone,
+  type Feed, type LeaderboardEntry, type MatchHistoryEntry, type Member, type PlayerProfile, type PresenceInfo, type Style, type Tag, type Tone,
 } from '../shared/community.ts'
 import {
   ACHIEVEMENTS, type AchievementIcon, type AchievementRarity, type UnlockedAchievement,
@@ -102,6 +102,13 @@ function useAction(){
   return {busy,run,warning:error?<p className="auth-feedback error" role="alert">{error}</p>:null}
 }
 
+export function PresenceBadge({ activity, online }: { activity?: PresenceInfo; online?: boolean }) {
+  const state = activity?.state ?? (online ? 'online' : 'offline')
+  const gameName = activity?.game ? (modeLabels[activity.game as GameMode] ?? activity.game) : ''
+  const label = state === 'in-game' ? (gameName ? `У грі · ${gameName}` : 'У грі') : state === 'online' ? 'Онлайн' : 'Не в мережі'
+  return <span className="presence" data-online={state !== 'offline'} data-state={state}>{label}</span>
+}
+
 function Name({profile:p}:{profile:Member}){
   return <span className="member-name"><b>{p.username}</b>
     {p.admin&&<span className="member-rank"><ShieldCheck size={14}/>{p.owner?'Власник':'Адмін'}</span>}
@@ -115,7 +122,7 @@ function Banner({ profile: p, preview, unlockedCount }: { profile: Member; previ
       <div className="member-banner-title">
         <Name profile={p} />
         <div className="member-banner-meta">
-          {p.online !== undefined && <span className="presence" data-online={p.online}>{p.online ? 'Онлайн' : 'Не в мережі'}</span>}
+          {(p.online !== undefined || p.activity) && <PresenceBadge activity={p.activity} online={p.online} />}
           {unlockedCount !== undefined && <span className="banner-achievement-pill"><Trophy size={13} aria-hidden="true" />{unlockedCount} / {ACHIEVEMENTS.length}</span>}
         </div>
       </div>
@@ -175,18 +182,21 @@ export function AchievementsSection({ unlocked = [] }: { unlocked?: readonly Unl
     </div> : <p className="member-stats-empty">{filter === 'unlocked' ? 'Поки немає відкритих досягнень. Зіграйте в міні-гру!' : 'Усі досягнення вже відкриті!'}</p>}
   </section>
 }
-export function StatsSection({ stats }: { stats: readonly { game: string; played: number; wins: number }[] }) {
+export function StatsSection({ stats, winStreak }: { stats: readonly { game: string; played: number; wins: number }[]; winStreak?: { current: number; best: number } }) {
   const totalPlayed = stats.reduce((sum, item) => sum + Number(item.played), 0)
   const totalWins = stats.reduce((sum, item) => sum + Number(item.wins), 0)
+  const totalLosses = Math.max(0, totalPlayed - totalWins)
   const winRate = totalPlayed ? Math.round((totalWins / totalPlayed) * 100) : 0
+  const favorite = stats.length ? [...stats].sort((a, b) => Number(b.played) - Number(a.played))[0] : undefined
   return <section className="stats-showcase" aria-label="Статистика ігор">
     <header className="member-stats-head">
-      <div><h3>Статистика</h3><p>Результати за всіма іграми</p></div>
+      <div><h3>Статистика</h3><p>{favorite ? `Найчастіше: ${modeLabels[favorite.game as GameMode] ?? favorite.game}` : 'Результати за всіма іграми'}</p></div>
     </header>
     {totalPlayed > 0 && <div className="stats-kpi-row">
       <div><strong>{totalPlayed}</strong><span>Партій</span></div>
-      <div><strong>{totalWins}</strong><span>Перемог</span></div>
+      <div><strong>{totalWins} / {totalLosses}</strong><span>Перем. / пораз.</span></div>
       <div className="is-rate"><strong>{winRate}%</strong><span>Вінрейт</span></div>
+      {winStreak && winStreak.best > 0 && <div><strong>{winStreak.current} / {winStreak.best}</strong><span>Серія / рекорд</span></div>}
     </div>}
     {stats.length ? <div className="stats-game-grid">
       {stats.map(stat => {
@@ -326,29 +336,132 @@ function Moderation({profile:p,owner,reload}:{profile:PlayerProfile;owner:boolea
   </section>
 }
 
+export function MatchHistorySection({ matches = [] }: { matches?: readonly MatchHistoryEntry[] }) {
+  return <section className="match-history-section" aria-label="Історія матчів">
+    <header className="member-stats-head">
+      <div><h3><History size={16} aria-hidden="true" /> Історія матчів</h3><p>Останні завершені партії</p></div>
+    </header>
+    {matches.length ? <ol className="match-history-list">
+      {matches.map(item => <li key={item.id} className={item.won ? 'is-won' : 'is-lost'}>
+        <span className="match-result-pill">{item.won ? 'Перемога' : 'Поразка'}</span>
+        <div>
+          <b>{modeLabels[item.game as GameMode] ?? item.game}</b>
+          <small>{item.opponents > 0 ? `Суперників: ${item.opponents}` : 'Соло-партія'}</small>
+        </div>
+        <time dateTime={item.playedAt}>{shortDate(item.playedAt)}</time>
+      </li>)}
+    </ol> : <p className="member-stats-empty">Завершених матчів поки немає.</p>}
+  </section>
+}
+
+export function SafetySection({ blocked = [], muted = [], onChanged }: {
+  blocked?: readonly { id: string; username: string }[]
+  muted?: readonly { id: string; username: string }[]
+  onChanged: () => void
+}) {
+  const { busy, run, warning } = useAction()
+  if (!blocked.length && !muted.length) return null
+  return <section className="safety-section" aria-label="Конфіденційність і блокування">
+    {blocked.length > 0 && <div>
+      <h4><Ban size={15} aria-hidden="true" /> Заблоковані ({blocked.length})</h4>
+      <div className="safety-list">{blocked.map(item => <div key={item.id} className="auth-social-row">
+        <span>@{item.username}</span>
+        <button type="button" className="button secondary" disabled={busy} onClick={() => void run(async () => {
+          await request(`/community/blocks/${encodeURIComponent(item.id)}`, undefined, 'DELETE')
+          onChanged()
+        })}>Розблокувати</button>
+      </div>)}</div>
+    </div>}
+    {muted.length > 0 && <div>
+      <h4><BellOff size={15} aria-hidden="true" /> Вимкнені повідомлення ({muted.length})</h4>
+      <div className="safety-list">{muted.map(item => <div key={item.id} className="auth-social-row">
+        <span>@{item.username}</span>
+        <button type="button" className="button secondary" disabled={busy} onClick={() => void run(async () => {
+          await request(`/community/mutes/${encodeURIComponent(item.id)}`, undefined, 'DELETE')
+          onChanged()
+        })}>Увімкнути</button>
+      </div>)}</div>
+    </div>}
+    {warning}
+  </section>
+}
+
+export function Leaderboard({ watch, open }: { watch?: Watch; open: Open }) {
+  const [game, setGame] = useState<'all' | GameMode>('all')
+  const [scope, setScope] = useState<'all' | 'friends'>('all')
+  const path = `/community/leaderboard?game=${encodeURIComponent(game)}&scope=${scope}`
+  const { data, status } = useLive<{ leaders: LeaderboardEntry[]; me: LeaderboardEntry | null }>(path, watch)
+  return <div className="player-hub leaderboard-hub">
+    <div className="leaderboard-controls">
+      <label className="field">Режим
+        <select value={game} onChange={e => setGame(e.target.value as 'all' | GameMode)}>
+          <option value="all">Усі ігри</option>
+          {(Object.keys(modeLabels) as GameMode[]).map(id => <option key={id} value={id}>{modeLabels[id]}</option>)}
+        </select>
+      </label>
+      <div className="leaderboard-scope" role="group" aria-label="Область рейтингу">
+        <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>Усі гравці</button>
+        <button type="button" aria-pressed={scope === 'friends'} onClick={() => setScope('friends')}>Друзі</button>
+      </div>
+    </div>
+    {status}
+    {data && (data.leaders.length ? <ol className="leaderboard-list">
+      {data.leaders.map(row => <li key={row.id} className={data.me?.id === row.id ? 'is-me' : undefined}>
+        <button type="button" onClick={() => open(row.id)}>
+          <span className={`lb-rank${row.rank <= 3 ? ' is-top-' + row.rank : ''}`}>#{row.rank}</span>
+          <Avatar profile={row} />
+          <span className="lb-user"><Name profile={row} /><PresenceBadge activity={row.activity} online={row.online} /></span>
+          <span className="lb-stats"><strong>{row.wins} пер.</strong><small>{row.played} ігор · {row.winRate}%</small></span>
+        </button>
+      </li>)}
+    </ol> : <p className="club-empty">{scope === 'friends' ? 'Додайте друзів або зіграйте партію, щоб з’явився рейтинг.' : 'Поки немає завершених партій у цьому режимі.'}</p>)}
+    {data?.me && data.me.rank > 25 && <div className="leaderboard-me">
+      <span>Ваше місце: <strong>#{data.me.rank}</strong></span>
+      <span>{data.me.wins} перемог · {data.me.played} ігор ({data.me.winRate}%)</span>
+    </div>}
+  </div>
+}
+
 function Profile({id,user,watch,onFriend,write,roomCode,game}:Props&{id:string;onFriend:()=>void;write:Open;roomCode?:string;game:string}){
   const {data:p,status,retry}=useLive<PlayerProfile>(playerPath(id),watch)
   const {busy,run,warning}=useAction()
   const [inviteNote,setInviteNote]=useState('')
   if(!p)return status
   const other=p.id!==user.id && !p.owner
+  const blocked = Boolean(p.blocked || p.blockedByPeer)
   return <>
     <Banner profile={p} unlockedCount={!p.owner ? p.achievements?.length ?? 0 : undefined}/>
     {p.id!==user.id&&<div className="player-profile-actions">
       <div className="member-actions">
-        <button type="button" className="button secondary" onClick={()=>write(p.id)}><Mail size={16}/>Написати</button>
-        {roomCode&&other&&user.role==='user'&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
+        {!blocked && <button type="button" className="button secondary" onClick={()=>write(p.id)}><Mail size={16}/>Написати</button>}
+        {roomCode&&other&&user.role==='user'&&!blocked&&<button type="button" className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
           await request(playerPath(p.id)+'/invite',{code:roomCode,game})
           setInviteNote('Запрошення до гри надіслано.')
         })}><Send size={16}/>Запросити до гри</button>}
-        {other&&user.role==='user'&&<>
+        {other&&user.role==='user'&&!blocked&&<>
         {p.relationship==='accepted'?<span className="profile-relationship">У друзях</span>:p.relationship==='pending'?<span className="profile-relationship">Запит надіслано</span>:
           <button className="button primary" disabled={busy} onClick={()=>void run(async()=>{
             await request('/friends/request',{username:p.username});retry();onFriend()
-          })}><UserPlus size={17}/>{p.relationship==='incoming'?'Прийняти запит':'Додати в друзі'}</button>}
-        {warning}</>}</div>
+          })}><UserPlus size={17}/>{p.relationship==='incoming'?'Прийняти запит':'Додати в друзі'}</button>}</>}
+        {other&&user.role==='user'&&<>
+          <button type="button" className="button secondary" disabled={busy} onClick={()=>void run(async()=>{
+            await request('/community/mutes/'+encodeURIComponent(p.id),undefined,p.muted?'DELETE':'POST')
+            retry();onFriend()
+          })}>{p.muted?<Bell size={15}/>:<BellOff size={15}/>}{p.muted?'Увімкнути повід.':'Вимкнути повід.'}</button>
+          <button type="button" className="button secondary" disabled={busy} onClick={()=>{
+            if(!p.blocked && !window.confirm(`Заблокувати @${p.username}? Це видалить дружбу та заборонить повідомлення й запрошення.`)) return
+            void run(async()=>{
+              await request('/community/blocks/'+encodeURIComponent(p.id),undefined,p.blocked?'DELETE':'POST')
+              retry();onFriend()
+            })
+          }}><Ban size={15}/>{p.blocked?'Розблокувати':'Заблокувати'}</button>
+        </>}
+      </div>
+      {blocked && <p className="member-hint">{p.blocked ? 'Ви заблокували цього користувача.' : 'Взаємодія з цим користувачем недоступна.'}</p>}
+      {warning}
     </div>}{inviteNote&&<small className="profile-action-note" role="status">{inviteNote}</small>}
-    {!p.owner&&<StatsSection stats={p.stats}/>}
+    {!p.owner&&<StatsSection stats={p.stats} winStreak={p.winStreak}/>}
+    {!p.owner&&<MatchHistorySection matches={p.recentMatches ?? []}/>}
     {!p.owner&&<AchievementsSection unlocked={p.achievements ?? []}/>}
     {other&&p.canModerate&&(!p.admin||user.role==='admin')&&<Moderation profile={p} owner={user.role==='admin'} reload={retry}/>}
   </>
@@ -364,7 +477,7 @@ function Directory({watch,open,query,setQuery,admins,setAdmins,online,setOnline}
     {status}
     {data&&(!data.players.length?<p className="club-empty">{query?'За цим нікнеймом нікого не знайдено.':online?'Зараз нікого немає онлайн.':admins?'Інших призначених адміністраторів немає.':'Інших гравців поки немає.'}</p>:
       <div className="member-list">{data.players.map(p=><button key={p.id} onClick={()=>open(p.id)}>
-        <Avatar profile={p}/><span><Name profile={p}/><small className="presence" data-online={p.online}>{p.online?'Онлайн':'Не в мережі'}</small>{p.bio&&<small>{p.bio}</small>}</span><ChevronRight size={17}/>
+        <Avatar profile={p}/><span><Name profile={p}/><PresenceBadge activity={p.activity} online={p.online}/>{p.bio&&<small>{p.bio}</small>}</span><ChevronRight size={17}/>
       </button>)}{data.players.length===30&&<p>Уточніть нікнейм, щоб звузити пошук.</p>}</div>)}
   </>
 }
@@ -522,11 +635,19 @@ function DirectThread({peer,watch,back}:{peer:string;watch?:Watch;back:()=>void}
     })
   }
   const messages=mergeLetters(history,data.messages)
-  const p=data.peer
+  const p=data.peer as Member & { blocked?: boolean; blockedByPeer?: boolean; muted?: boolean }
+  const isBlocked = Boolean(p.blocked || p.blockedByPeer)
   return <div className="player-hub">
     <div className="mail-peer">
       <button className="member-back" aria-label="До діалогів" onClick={back}><ArrowLeft size={20}/></button>
-      <Avatar profile={p}/><div><Name profile={p}/><small className="presence" data-online={p.online}>{p.online?'Онлайн':'Не в мережі'}</small></div>
+      <Avatar profile={p}/><div><Name profile={p}/><PresenceBadge activity={p.activity} online={p.online}/></div>
+      <button type="button" className="icon-button" disabled={busy}
+        title={p.muted ? 'Увімкнути повідомлення' : 'Вимкнути повідомлення'}
+        aria-label={p.muted ? 'Увімкнути повідомлення' : 'Вимкнути повідомлення'}
+        onClick={() => void run(async () => {
+          await request('/community/mutes/' + encodeURIComponent(p.id), undefined, p.muted ? 'DELETE' : 'POST')
+          retry()
+        })}>{p.muted ? <Bell size={17}/> : <BellOff size={17}/>}</button>
     </div>
     <div role="log" aria-label="Особисте листування" className="chat-stream mail-log" ref={log} onScroll={e=>{
       const el=e.currentTarget
@@ -546,11 +667,12 @@ function DirectThread({peer,watch,back}:{peer:string;watch?:Watch;back:()=>void}
     </div>
     {below&&<button className="button secondary" onClick={()=>{if(log.current)log.current.scrollTop=log.current.scrollHeight}}>До нових повідомлень</button>}
     {warning}
+    {isBlocked ? <p className="member-hint">{p.blocked ? 'Ви заблокували цього користувача.' : 'Надсилання повідомлень недоступне.'}</p> :
     <form className="community-input chat-composer" onSubmit={e=>{e.preventDefault();send()}}>
       <input aria-label="Особисте повідомлення" placeholder={'Написати '+p.username} maxLength={1000} readOnly={busy} value={draft} onChange={e=>setDraft(e.target.value)}/>
       <StickerPicker send={send} busy={busy}/>
       <button className="button primary" aria-label="Надіслати особисте повідомлення" disabled={busy||!draft.trim()}><Send size={18}/></button>
-    </form>
+    </form>}
   </div>
 }
 

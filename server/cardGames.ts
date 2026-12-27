@@ -1,7 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { CardGameState, CardGameView, PlayingCard, RoomState } from '../shared/protocol.ts'
-import { cashOut } from '../shared/cards.ts'
+import { cashOut, multiplier } from '../shared/cards.ts'
 export { blackjackValue } from '../shared/cards.ts'
 import { GameError } from './game.ts'
 import { maximumRoulettePayout } from './roulette.ts'
@@ -45,14 +45,34 @@ export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 
     const bet = room.rouletteGame?.pending?.bets.find(item => item.player === action.to)
     const rouletteCredit = bet ? maximumRoulettePayout(bet.pick, bet.stake) : 0
     const cupsCredit = recipient.cups?.status === 'playing' ? recipient.cups.bet * CUPS_MULTIPLIER : 0
-    requireGame(recipient.balance + action.amount + rouletteCredit + cupsCredit <= CUPS_MAX_BALANCE, 'Перевищено ліміт балансу.')
+    const minerCredit = recipient.miner?.status === 'playing'
+      ? cashOut(recipient.miner.bet, recipient.miner.mines.length, 25 - recipient.miner.mines.length)
+      : 0
+    requireGame(recipient.balance + action.amount + rouletteCredit + cupsCredit + minerCredit <= CUPS_MAX_BALANCE, 'Перевищено ліміт балансу.')
     recipient.balance += action.amount
     room.grantRevision = action.revision + 1
     return
   }
   const game = room.cardGames[playerId] ??= { balance: 0 }
+  const pushMinerHistory = (m: NonNullable<CardGameState['miner']>, status: 'won' | 'lost') => {
+    const history = game.minerHistory ?? []
+    const nextId = (history[0]?.id ?? 0) + 1
+    const opened = m.safe.length
+    game.minerHistory = [{
+      id: nextId,
+      bet: m.bet,
+      mines: m.mines.length,
+      opened,
+      multiplier: status === 'won' && opened > 0 ? multiplier(m.mines.length, opened) : 0,
+      payout: status === 'won' ? m.payout : 0,
+      status,
+      at: Date.now(),
+    }, ...history].slice(0, 16)
+  }
   if (action.type === 'minerStart') {
     requireGame(game.miner?.status !== 'playing','Спершу завершіть раунд.')
+    const maxPossible = cashOut(action.bet, action.count, 25 - action.count)
+    requireGame(game.balance - action.bet + maxPossible <= CUPS_MAX_BALANCE, 'Ставка може перевищити ліміт балансу.')
     takeBet(game,action.bet)
     const tiles = Array.from({length:25},(_,i)=>i)
     const mines = Array.from({length:action.count},()=>tiles.splice(randomInt(tiles.length),1)[0])
@@ -66,6 +86,8 @@ export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 
       if (m.mines.includes(action.index)) {
         m.hit = action.index
         m.status = 'lost'
+        m.payout = 0
+        pushMinerHistory(m, 'lost')
         return
       }
       m.safe.push(action.index)
@@ -73,15 +95,17 @@ export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 
     }
     requireGame(m.safe.length,'Відкрийте хоча б одну клітинку.')
     m.status = 'won'
-    m.payout = cashOut(m.bet,m.mines.length,m.safe.length)
+    m.payout = Math.min(CUPS_MAX_BALANCE - game.balance, cashOut(m.bet,m.mines.length,m.safe.length))
     game.balance += m.payout
+    pushMinerHistory(m, 'won')
   }
 }
 export function cardView(game?: CardGameState): CardGameView | undefined {
   if (!game) return undefined
-  const { balance, miner, cups } = game
+  const { balance, miner, minerHistory, cups } = game
   return { balance,
     miner: miner && {...miner, count:miner.mines.length, mines:miner.status==='playing'?undefined:miner.mines},
+    minerHistory,
     cups: cupsRoundView(cups),
   }
 }
