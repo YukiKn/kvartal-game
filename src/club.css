@@ -199,26 +199,26 @@ html[data-theme] .button.danger:enabled:hover {
 
 /* Hero buttons override for dark photographic backdrop */
 html[data-theme] .home-hero .button.primary {
-  color: #14110b;
-  background: #d49b42;
+  color: #ffffff;
+  background: #4b64ff;
   border-color: transparent;
   font-weight: 700;
   box-shadow: none;
 }
 html[data-theme] .home-hero .button.primary:hover {
-  background: #e2ac54;
-  color: #14110b;
+  background: #5f75ff;
+  color: #ffffff;
   box-shadow: none;
 }
 html[data-theme] .home-hero .button.secondary {
-  color: #f2efe8;
-  background: #1c2026;
-  border: 1px solid #454d5a;
+  color: #f1f3f8;
+  background: #1b1f27;
+  border: 1px solid #383f4d;
   box-shadow: none;
 }
 html[data-theme] .home-hero .button.secondary:is(:hover, [aria-expanded=true]) {
-  background: #282e37;
-  border-color: #6b7585;
+  background: #262c36;
+  border-color: #525c6e;
   color: #ffffff;
 }
 
@@ -391,13 +391,13 @@ html[data-theme] :is(.home-hero, .felt) :focus-visible {
   border-radius: var(--r-sm);
 }
 
-/* Mode tabletop tones (restrained, tactile club colors) */
-[data-game=durak] { --table-lit: #203447; --table-deep: #111a24; }
-[data-game=poker] { --table-lit: #183d33; --table-deep: #0e1e1a; }
-[data-game=blackjack] { --table-lit: #1c3a32; --table-deep: #101d19; }
-[data-game=cups] { --table-lit: #2a2433; --table-deep: #14121a; }
-[data-game=roulette] { --table-lit: #381e24; --table-deep: #1a1013; }
-[data-game=miner] { --table-lit: #1c2430; --table-deep: #10141b; }
+/* Mode tabletop tones (restrained midnight-navy club colors) */
+[data-game=durak] { --table-lit: #1f335c; --table-deep: #0e1428; }
+[data-game=poker] { --table-lit: #163d3d; --table-deep: #0c1a24; }
+[data-game=blackjack] { --table-lit: #1c3158; --table-deep: #0c1428; }
+[data-game=cups] { --table-lit: #263059; --table-deep: #0e1326; }
+[data-game=roulette] { --table-lit: #381e2d; --table-deep: #140f20; }
+[data-game=miner] { --table-lit: #1a2847; --table-deep: #0c1021; }
 
 /* Solo auth gate: match 2-column game page layout instead of tall vertical stack */
 .solo-auth-gate {
@@ -563,25 +563,25 @@ html[data-theme] .club-head .club-balance svg {
 
 .workspace .club-play :is(.club-dock, .miner-setup, .casino-bet-panel, .cups-bet-panel) {
   background: #181b20;
-  color: #edeae2;
+  color: #f1f3f8;
   border-color: #2c323c;
   box-shadow: none;
 }
 .workspace .club-play :is(.club-dock, .miner-setup, .casino-bet-panel, .cups-bet-panel) input {
   background: #13161a;
-  color: #edeae2;
+  color: #f1f3f8;
   border: 1px solid #3d4552;
   border-radius: var(--r-sm);
 }
 .workspace .club-play :is(.club-dock, .miner-setup, .casino-bet-panel, .cups-bet-panel) input:focus-visible {
-  outline: 2px solid #d49b42;
+  outline: 2px solid #4b64ff;
   outline-offset: -1px;
-  border-color: #d49b42;
+  border-color: #4b64ff;
 }
 .workspace .club-play .buy-in-presets .quick {
   border-color: #353c48;
   background: #20242b;
-  color: #edeae2;
+  color: #f1f3f8;
   border-radius: var(--r-sm);
 }
 .workspace .club-play .buy-in-presets .quick:enabled:hover {
@@ -589,9 +589,9 @@ html[data-theme] .club-head .club-balance svg {
   border-color: #4c5666;
 }
 .workspace .club-play .buy-in-presets .quick[aria-pressed=true] {
-  background: #d49b42;
+  background: #4b64ff;
   border-color: transparent;
-  color: #14110b;
+  color: #ffffff;
 }
 .workspace .club-play .waiting { color: #e2dfd7; }
 .workspace .club-play .waiting-meta { color: #9ea6b3; }
@@ -664,17 +664,17 @@ html[data-theme] .play-workspace .board-shell {
   font: 700 16px var(--display);
 }
 .workspace .club-play .buy-in { background: #181b20; border-color: #2c323c; }
-.workspace .club-play .waiting .waiting-meta { color: #9ea6b3; border-color: #2c323c; background: #20242b; }
+.workspace .club-play .waiting .waiting-meta { color: #969eab; border-color: #2c323c; background: #20242b; }
 .workspace .club-play .cups-arena {
-  background: radial-gradient(ellipse at 50% 62%, #2a2433 0%, #14121a 78%);
-  border-color: rgba(255, 255, 255, 0.1);
+  background: radial-gradient(ellipse at 50% 62%, #1d222c 0%, #111316 78%);
+  border-color: rgba(255, 255, 255, 0.09);
 }
 .workspace .club-play :is(.cups-empty-balance, .casino-empty-balance, .cups-status-dot, .cups-felt-pad, .cups-slot-label b) {
   background: #181b20;
   border-color: #2c323c;
 }
 .workspace .club-play :is(.cups-quick-btn, .casino-chip-btn, .miner-pill):not([aria-pressed=true]) {
-  color: #edeae2;
+  color: #f1f3f8;
   background: #20242b;
   border-color: #353c48;
   border-radius: var(--r-sm);
@@ -685,8 +685,8 @@ html[data-theme] .play-workspace .board-shell {
   color: #ffffff;
 }
 .workspace .club-play :is(.cups-quick-btn, .casino-chip-btn, .miner-pill)[aria-pressed=true] {
-  background: #d49b42;
-  color: #14110b;
+  background: #4b64ff;
+  color: #ffffff;
   border-color: transparent;
   box-shadow: none;
 }
@@ -700,10 +700,10 @@ html[data-theme] .play-workspace .board-shell {
   border-color: #2c323c;
   box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.45);
 }
-.workspace .casino-cloth .cloth-red:not(.is-selected) { background: rgba(158, 42, 52, 0.34); border-color: rgba(212, 80, 88, 0.45); }
-.workspace .casino-cloth .cloth-black:not(.is-selected) { background: #1d2128; border-color: #343b46; }
-.workspace .casino-cloth .cloth-red.is-covered:not(.is-selected) { background: rgba(186, 54, 65, 0.56); }
-.workspace .casino-cloth .cloth-black.is-covered:not(.is-selected) { background: #2d333e; }
+.workspace .casino-cloth .cloth-red:not(.is-selected) { background: rgba(158, 42, 58, 0.34); border-color: rgba(224, 72, 98, 0.42); }
+.workspace .casino-cloth .cloth-black:not(.is-selected) { background: #1c2026; border-color: #343b46; }
+.workspace .casino-cloth .cloth-red.is-covered:not(.is-selected) { background: rgba(186, 54, 72, 0.56); }
+.workspace .casino-cloth .cloth-black.is-covered:not(.is-selected) { background: #2c323c; }
 .workspace .club-play :is(.cups-topline, .casino-topline) { display: none; }
 .workspace .club-play :is(.cups-layout, .casino-layout) { padding-top: 0; }
 .workspace .club-play .casino-history,
@@ -785,12 +785,12 @@ html[data-theme] .workspace[data-board-map="local"] .board-console::before {
   background: #323944;
 }
 [data-theme=dark] .entry-workspace .city-art {
-  background-image: linear-gradient(180deg, rgba(13, 15, 18, 0.92) 2%, rgba(17, 20, 26, 0.78) 22%, rgba(17, 20, 26, 0.22) 55%, transparent 90%), var(--board-art);
+  background-image: linear-gradient(180deg, rgba(13, 15, 18, 0.92) 2%, rgba(17, 20, 26, 0.78) 22%, rgba(17, 20, 26, 0.2) 55%, transparent 90%), var(--board-art);
 }
 [data-theme=dark] .city-art .city-title {
-  color: #f4f1ea;
-  text-shadow: 0.16cqw 0.22cqw 0 #14110b;
+  color: #f1f3f8;
+  text-shadow: 0.16cqw 0.22cqw 0 #0d0f12;
 }
 [data-theme=dark] .city-art .city-caption {
-  color: #e2b86a;
+  color: #f0b43c;
 }

@@ -8,7 +8,7 @@
   padding: clamp(14px, 2.4vw, 26px);
   border: 1px solid var(--edge);
   border-radius: var(--r-md);
-  background: radial-gradient(ellipse at 42% 8%, #381e24 0%, #1a1013 78%);
+  background: radial-gradient(ellipse at 42% 8%, #2e1d27 0%, #141117 78%);
   box-shadow: none;
 }
 

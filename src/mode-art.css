@@ -1,9 +1,9 @@
-.felt-durak { --sky: #2c4a63; --horizon: #182736; }
-.felt-poker { --sky: #1e5244; --horizon: #102b24; }
-.felt-blackjack { --sky: #274a3e; --horizon: #13251f; }
-.felt-cups { --sky: #4a3345; --horizon: #221720; }
-.felt-roulette { --sky: #59262e; --horizon: #291216; }
-.felt-miner { --sky: #283647; --horizon: #141b24; }
+.felt-durak { --sky: #284173; --horizon: #131e3d; }
+.felt-poker { --sky: #1e4d4d; --horizon: #0f242c; }
+.felt-blackjack { --sky: #223b69; --horizon: #111c38; }
+.felt-cups { --sky: #333f73; --horizon: #141a33; }
+.felt-roulette { --sky: #4d263a; --horizon: #1c1026; }
+.felt-miner { --sky: #223257; --horizon: #0f172e; }
 
 .preview-art {
   position: relative;

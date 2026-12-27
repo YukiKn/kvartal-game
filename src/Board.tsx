@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { Dice5, LockKeyhole, Star, X, ZoomIn, ZoomOut } from 'lucide-react'
+import { Dice5, LocateFixed, LockKeyhole, Star, X, ZoomIn, ZoomOut } from 'lucide-react'
 import { toCrowns } from '../shared/money.ts'
 import { boardCoordinates, colors, developmentLevels, groups, money, mortgageTurnsRemaining, rentChargeLabel,
   rentLabel, rentRate, turnCountLabel } from '../shared/board.ts'
@@ -28,7 +28,11 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
   const [animated, setAnimated] = useState<{ id: string; position: number; serial: number }>()
   const [landedId, setLandedId] = useState<string | null>(null)
   const [assetFx, setAssetFx] = useState<Record<number, 'bought' | 'built' | 'sold' | 'mortgaged'>>({})
-  const [zoomed, setZoomed] = useState(false)
+  const [zoomLevel, setZoomLevel] = useState<1 | 1.5 | 2>(1)
+  const zoomed = zoomLevel > 1
+  const viewportRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<{ id: number; startX: number; startY: number; scrollLeft: number; scrollTop: number; moved: boolean } | null>(null)
+  const suppressClickRef = useRef(false)
   const previous = useRef<typeof room>(undefined)
   const previousAssets = useRef<{ code?: string; assets?: PublicRoom['assets'] }>({})
 
@@ -151,6 +155,67 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
   const position = (player: (typeof shown)[number]) => animated?.id === player.id ? animated.position : player.position
   const landedRent = held && room?.rentCharge?.payer === held.id && position(held) === room.rentCharge.cell
     ? room.rentCharge : null
+
+  const centerOnPawn = (nextZoom: number = zoomLevel) => {
+    const vp = viewportRef.current
+    if (!vp || nextZoom <= 1) return
+    const focusPlayer = held ?? self ?? shown[0]
+    const pos = focusPlayer ? position(focusPlayer) : 0
+    const [cx, cy] = boardCoordinates(pos)
+    const fx = center(cx) / 100
+    const fy = center(cy) / 100
+    const boardWidth = vp.clientWidth * nextZoom
+    const left = Math.max(0, boardWidth * fx - vp.clientWidth / 2)
+    const top = Math.max(0, boardWidth * fy - vp.clientHeight / 2)
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    vp.scrollTo({ left, top, behavior: reduced ? 'auto' : 'smooth' })
+  }
+
+  const changeZoom = (next: 1 | 1.5 | 2) => {
+    setZoomLevel(next)
+    if (next > 1) {
+      requestAnimationFrame(() => centerOnPawn(next))
+    }
+  }
+
+  const onViewportPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (zoomLevel <= 1 || event.pointerType === 'touch') return
+    const vp = viewportRef.current
+    if (!vp) return
+    dragRef.current = {
+      id: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      scrollLeft: vp.scrollLeft,
+      scrollTop: vp.scrollTop,
+      moved: false,
+    }
+    suppressClickRef.current = false
+  }
+  const onViewportPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current
+    const vp = viewportRef.current
+    if (!drag || !vp || drag.id !== event.pointerId) return
+    const dx = event.clientX - drag.startX
+    const dy = event.clientY - drag.startY
+    if (!drag.moved && Math.hypot(dx, dy) > 8) {
+      drag.moved = true
+      suppressClickRef.current = true
+      vp.classList.add('is-panning')
+    }
+    if (drag.moved) {
+      vp.scrollLeft = drag.scrollLeft - dx
+      vp.scrollTop = drag.scrollTop - dy
+    }
+  }
+  const endViewportPan = () => {
+    const vp = viewportRef.current
+    if (vp) vp.classList.remove('is-panning')
+    dragRef.current = null
+    if (suppressClickRef.current) {
+      window.setTimeout(() => { suppressClickRef.current = false }, 50)
+    }
+  }
   return <>
     {focusedOwner && <div className="ownership-focus" role="status"
       style={{ '--owner-color': colors[focusedOwner.color] } as CSSProperties}>
@@ -158,9 +223,12 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
       <span><b>{focusedOwner.name}</b><small>Виділено компаній · {focusedCount}</small></span>
       <button type="button" onClick={clearOwnerFocus} aria-label="Показати власність усіх гравців" title="Показати всіх"><X size={17} /></button>
     </div>}
-    <div style={{ '--board-corner': cornerPercent + '%' } as CSSProperties}
+    <div style={{ '--board-corner': cornerPercent + '%', '--board-zoom': String(zoomLevel) } as CSSProperties}
       className={`board-shell${children ? ' board-play' : ''}${room?.status === 'lobby' ? ' board-lobby' : ''}${zoomed ? ' board-zoom' : ''}`}>
-    <div className="board-viewport"><div className="board" aria-label="Ігрове поле, 40 клітинок">
+    <div className="board-viewport" ref={viewportRef}
+      onPointerDown={onViewportPointerDown} onPointerMove={onViewportPointerMove}
+      onPointerUp={endViewportPan} onPointerCancel={endViewportPan} onPointerLeave={endViewportPan}
+      onClickCapture={event => { if (suppressClickRef.current) { event.stopPropagation(); event.preventDefault(); suppressClickRef.current = false } }}><div className="board" aria-label="Ігрове поле, 40 клітинок">
     <div className="city-art">
       <div className="city-heading">
         <div className="city-title">КВАРТАЛ</div>
@@ -240,9 +308,17 @@ export function GameBoard({ room, you, select, ownerFocus, clearOwnerFocus, chil
       <b>{money(landedRent.amount)}</b>
     </div>}
     {room && <BoardEffects key={room.code} room={room} account={Boolean(you && room.roller === you)} />}</div>
-    <button type="button" className="board-zoom-toggle" aria-pressed={zoomed}
-      onClick={() => setZoomed(value => !value)}>{zoomed ? <ZoomOut size={17} /> : <ZoomIn size={17} />}
-      {zoomed ? 'Показати все поле' : 'Збільшити поле'}</button>
+    <div className="board-zoom-controls" role="group" aria-label="Масштаб ігрового поля">
+      <button type="button" className="board-zoom-btn" disabled={zoomLevel === 1} aria-label="Зменшити поле"
+        onClick={() => changeZoom(zoomLevel === 2 ? 1.5 : 1)}><ZoomOut size={17} /></button>
+      <span className="board-zoom-readout" aria-live="polite">{zoomLevel === 1 ? '1×' : zoomLevel === 1.5 ? '1.5×' : '2×'}</span>
+      <button type="button" className="board-zoom-btn" disabled={zoomLevel === 2} aria-label="Збільшити поле"
+        onClick={() => changeZoom(zoomLevel === 1 ? 1.5 : 2)}><ZoomIn size={17} /></button>
+      {zoomed && <button type="button" className="board-zoom-btn board-zoom-center" aria-label="Центрувати на активній фішці"
+        onClick={() => centerOnPawn()}><LocateFixed size={16} /><span>Центр</span></button>}
+      {zoomed && <button type="button" className="board-zoom-btn board-zoom-reset" aria-label="Показати все поле"
+        onClick={() => changeZoom(1)}><span>Усе поле</span></button>}
+    </div>
     {children && <div className="board-console" aria-label="Центр поля">{children}</div>}
   </div></>
 }

@@ -9,5 +9,5 @@
   const scheme = document.querySelector('meta[name="color-scheme"]')
   if (scheme) scheme.content = theme
   const themeColor = document.querySelector('meta[name="theme-color"]')
-  if (themeColor) themeColor.content = theme === 'light' ? '#fbfaf7' : '#0d0f12'
+  if (themeColor) themeColor.content = theme === 'light' ? '#ffffff' : '#0d0f12'
 }

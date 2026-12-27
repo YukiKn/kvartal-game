@@ -1,0 +1,474 @@
+/* Kvartal Game — Mobile & Tablet Responsive System (strictly scoped <= 1024px & coarse pointers)
+ * Uses DESIGN_SYSTEM.md tokens only; desktop (1440px / 1920px) remains untouched. */
+
+/* Safe global horizontal overflow guard (clip preserves position: sticky) */
+html,
+body {
+  overflow-x: clip;
+}
+
+/* Board zoom bar is hidden on desktop (> 900px) */
+.board-zoom-controls {
+  display: none;
+}
+
+/* --------------------------------------------------------------------------
+ * Touch ergonomics & keyboard safety
+ * -------------------------------------------------------------------------- */
+@media (pointer: coarse), (max-width: 768px) {
+  :is(
+    .button,
+    .icon-button,
+    .home-menu-back,
+    .account-trigger,
+    .club-register,
+    .lobby-card-cta,
+    .lobby-mode-pill,
+    .theme-picker button,
+    .auth-close,
+    .chat-form .send,
+    .chat-form .sticker-toggle,
+    .miner-pill,
+    .cups-quick-btn,
+    .casino-chip-btn,
+    .outside-btn,
+    .board-zoom-btn,
+    .chat-collapse-trigger,
+    .notifications-close,
+    .notification-join
+  ) {
+    min-height: 44px;
+  }
+
+  .icon-button,
+  .auth-close,
+  .chat-form .send,
+  .chat-collapse-trigger,
+  .notifications-close,
+  .theme-picker button {
+    min-width: 44px;
+  }
+
+  /* Prevent iOS Safari zoom on input focus and keep fields above virtual keyboard */
+  input:not([type=checkbox]):not([type=radio]),
+  select,
+  textarea {
+    font-size: 16px;
+    scroll-margin-bottom: 120px;
+  }
+
+  button,
+  a,
+  summary {
+    touch-action: manipulation;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Landscape tablet (<= 1024px)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 1024px) {
+  .topbar .topbar-inner {
+    padding-inline: 16px;
+  }
+  .workspace.entry-workspace {
+    padding-inline: 16px;
+  }
+  .entry-workspace .layout {
+    grid-template-columns: minmax(0, 1fr) 316px;
+    gap: 18px;
+  }
+  .workspace.play-workspace:not(.club-workspace) {
+    --players-size: 300px;
+    --board-size: min(760px, max(420px, 100vw - 348px), calc(100dvh - 80px));
+    padding-inline: 14px;
+  }
+  .play-workspace .layout {
+    gap: 16px;
+  }
+  .solo-auth-gate {
+    grid-template-columns: minmax(0, 1fr) 308px;
+    gap: 16px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Portrait tablet (<= 900px) — single-column generous stage + zoom controls
+ * -------------------------------------------------------------------------- */
+@media (max-width: 900px) {
+  .workspace.entry-workspace .layout,
+  .workspace.play-workspace:not(.club-workspace) .layout {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 16px;
+  }
+  .workspace.entry-workspace .table-column,
+  .workspace.play-workspace:not(.club-workspace) .table-column {
+    width: 100%;
+    max-width: 680px;
+    margin-inline: auto;
+  }
+  .workspace.entry-workspace .sidebar,
+  .workspace.play-workspace:not(.club-workspace) .sidebar {
+    width: 100%;
+    max-width: 680px;
+    margin-inline: auto;
+    max-height: none;
+    margin-top: 0;
+  }
+  /* Entry board stays secondary below lobby form on narrow portrait tablets? Keep board prominent on top */
+  .entry-workspace .layout:has(.entry-panel) .sidebar {
+    order: 0;
+  }
+
+  /* Show 3-step zoom & pan toolbar under the board */
+  .board-zoom-controls {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .board-zoom-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 44px;
+    height: 40px;
+    padding: 0 11px;
+    border: 1px solid var(--edge);
+    border-radius: var(--r-sm);
+    background: var(--surface-2);
+    color: var(--ink);
+    font: 620 12.5px/1 var(--display);
+    white-space: nowrap;
+  }
+  .board-zoom-btn:hover:not(:disabled) {
+    background: var(--highlight);
+    border-color: var(--border-strong);
+  }
+  .board-zoom-btn:disabled {
+    opacity: 0.4;
+  }
+  .board-zoom-readout {
+    min-width: 44px;
+    text-align: center;
+    font: 700 13px/1 var(--display);
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+  .board-zoom-center {
+    color: var(--link);
+    border-color: color-mix(in srgb, var(--accent) 42%, var(--edge));
+  }
+
+  /* Zoomed scrollable/pannable board viewport */
+  .board-shell.board-zoom .board-viewport {
+    height: min(68dvh, 560px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    border-radius: var(--r-md);
+    scrollbar-width: thin;
+  }
+  .board-shell.board-zoom .board-viewport.is-panning {
+    cursor: grabbing;
+  }
+  .board-shell.board-zoom .board {
+    width: calc(100% * var(--board-zoom, 1.5));
+    max-width: none;
+  }
+
+  /* Minigames stack cleanly on portrait tablets */
+  .workspace .casino-layout,
+  .workspace .cups-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .workspace .roulette-wheel-wrap {
+    margin-inline: auto;
+  }
+}
+
+/* 2-column side panels directly below board on portrait tablets (641px–900px) */
+@media (min-width: 641px) and (max-width: 900px) {
+  .workspace.play-workspace:not(.club-workspace) .sidebar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    align-items: start;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Mobile phones (<= 640px) — bottom sheets, compact bars, safe areas
+ * -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  .topbar .topbar-inner {
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+    padding-block: 6px;
+    column-gap: 4px;
+    row-gap: 4px;
+  }
+  .workspace {
+    padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));
+    padding-bottom: max(20px, env(safe-area-inset-bottom));
+  }
+  .workspace.home-workspace {
+    padding-block: 10px max(24px, env(safe-area-inset-bottom));
+  }
+
+  /* Bottom-sheet dialogs for comfortable thumb reach */
+  dialog:is(.modal, .auth-dialog),
+  dialog.auth-dialog.sign-in-dialog,
+  dialog.modal:has(.property-banner),
+  dialog.modal:has(.cell-results),
+  dialog.modal:has(.asset-list) {
+    position: fixed;
+    inset: auto 0 0 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    margin: 0;
+    width: 100%;
+    max-width: none;
+    max-height: 88dvh;
+    border-radius: var(--r-lg) var(--r-lg) 0 0;
+    border-inline: 0;
+    border-bottom: 0;
+    padding-bottom: env(safe-area-inset-bottom);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    dialog:is(.modal, .auth-dialog) {
+      transform: translate3d(0, 24px, 0);
+    }
+    dialog:is(.modal, .auth-dialog)[open] {
+      transform: translate3d(0, 0, 0);
+      @starting-style {
+        transform: translate3d(0, 28px, 0);
+      }
+    }
+  }
+  dialog:is(.modal, .auth-dialog) :is(.modal-body > header, .auth-header) {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: var(--surface);
+    padding-block: 14px 12px;
+    margin-bottom: 12px;
+    border-bottom: 1px solid var(--edge);
+  }
+  .modal-body {
+    padding: 0 14px 16px;
+  }
+  .auth-dialog .auth-card {
+    padding: 0 14px 16px;
+  }
+
+  /* Board zoom viewport tuned for phone height */
+  .board-shell.board-zoom .board-viewport {
+    height: min(64dvh, 470px);
+  }
+  .board-zoom-controls {
+    justify-content: stretch;
+  }
+  .board-zoom-controls .board-zoom-center,
+  .board-zoom-controls .board-zoom-reset {
+    flex: 1 1 auto;
+  }
+
+  /* Control bar, timer, and trade notices */
+  .board-console .control-bar,
+  .control-bar {
+    padding: 11px 12px;
+  }
+  .control-main {
+    gap: 10px;
+    flex-wrap: nowrap;
+  }
+  .timer {
+    min-width: 68px;
+  }
+  .control-actions .button {
+    flex: 1 1 auto;
+    min-height: 44px;
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+  .trade-notice .action-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .trade-notice .action-group .button {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  /* Players & activity chat */
+  .players-panel {
+    padding: 12px;
+  }
+  .player-trade {
+    min-height: 36px;
+    padding-block: 4px;
+  }
+  .board-console .activity,
+  .activity .stream {
+    max-height: min(44dvh, 320px);
+  }
+  .chat-form {
+    padding-bottom: max(9px, env(safe-area-inset-bottom));
+  }
+  .home-screen .home-chat.panel {
+    height: min(50dvh, 380px);
+    min-height: 240px;
+  }
+
+  /* Minigames touch sizing */
+  .workspace .roulette-wheel-wrap {
+    width: min(72vw, 260px);
+  }
+  .workspace .casino-cloth {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+  .workspace .casino-cloth .cloth-cell {
+    min-height: 42px;
+  }
+  .workspace .cups-cup-btn {
+    min-height: 122px;
+  }
+  .workspace .miner-room .miner-grid {
+    width: min(92vw, 340px);
+    max-width: 100%;
+  }
+  .workspace .club-play :is(.cups-quick-btn, .casino-chip-btn, .miner-pill, .buy-in-presets .quick) {
+    min-height: 42px;
+  }
+
+  /* Profiles & achievements inside bottom sheet */
+  .stats-kpi-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .achievements-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .auth-dialog .community-nav {
+    overflow-x: auto;
+    scrollbar-width: none;
+    grid-auto-flow: column;
+    grid-auto-columns: max-content;
+    grid-template-columns: none;
+    gap: 4px;
+  }
+  .auth-dialog .community-nav::-webkit-scrollbar {
+    display: none;
+  }
+  .auth-dialog .community-nav button {
+    padding-inline: 10px;
+    min-height: 40px;
+    white-space: nowrap;
+  }
+
+  /* Popovers stay comfortably inside narrow phones */
+  .preferences {
+    position-anchor: none;
+    inset: 54px 10px auto auto;
+    right: 10px;
+    width: min(280px, calc(100vw - 20px));
+  }
+  .notifications-popover {
+    position-anchor: none;
+    inset: 54px 10px auto 10px;
+    width: auto;
+    max-width: calc(100vw - 20px);
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Small phones (<= 420px, including 360px & 390px)
+ * -------------------------------------------------------------------------- */
+@media (max-width: 420px) {
+  .trade-form .form-grid,
+  .creation-rules .form-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .topbar .club-register {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+  .topbar .brand strong {
+    font-size: 15px;
+  }
+  .workspace .miner-room .miner-hud {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+  }
+  .home-actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .home-actions .button {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+
+/* Very narrow phones (360px) topbar breathing room */
+@media (max-width: 375px) {
+  .topbar .brand {
+    gap: 7px;
+  }
+  .topbar .brand-mark {
+    width: 30px;
+    height: 30px;
+  }
+  .topbar .top-actions .account-trigger {
+    width: 38px;
+    min-width: 38px;
+  }
+  .topbar .top-actions .preferences-toggle {
+    width: 38px;
+    min-width: 38px;
+  }
+  .topbar .table-tools:has(> .field-screen:only-child) button {
+    width: 36px;
+    min-width: 36px;
+  }
+  .topbar .club-register {
+    padding-inline: 8px;
+    min-height: 36px;
+    height: 36px;
+  }
+}
+
+/* --------------------------------------------------------------------------
+ * Landscape phones (short viewport height)
+ * -------------------------------------------------------------------------- */
+@media (max-height: 520px) and (orientation: landscape) {
+  .topbar:has(.topbar-inner) {
+    min-height: 46px;
+  }
+  .topbar .brand-mark {
+    width: 28px;
+    height: 28px;
+  }
+  .workspace.home-workspace {
+    padding-block: 10px 18px;
+  }
+  .home-hero {
+    min-height: 152px;
+    padding: 16px 20px;
+  }
+  .board-shell.board-zoom .board-viewport {
+    height: min(76dvh, 420px);
+  }
+  dialog:is(.modal, .auth-dialog) {
+    max-height: 92dvh;
+  }
+}

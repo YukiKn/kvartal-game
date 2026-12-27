@@ -47,8 +47,8 @@
   border: 1px solid var(--edge);
   box-shadow: none;
   background:
-    linear-gradient(92deg, rgba(13, 15, 18, 0.94) 0%, rgba(13, 15, 18, 0.78) 42%, rgba(13, 15, 18, 0.16) 78%),
-    #14171c url('/club/lviv.webp') center 57% / cover no-repeat;
+    linear-gradient(92deg, rgba(13, 15, 18, 0.94) 0%, rgba(13, 15, 18, 0.76) 42%, rgba(13, 15, 18, 0.16) 78%),
+    #111316 url('/club/lviv.webp') center 57% / cover no-repeat;
 }
 .home-hero-live {
   display: inline-flex;
@@ -57,9 +57,9 @@
   margin-bottom: 10px;
   padding: 4px 9px;
   border-radius: var(--r-xs);
-  background: rgba(13, 15, 18, 0.85);
-  border: 1px solid rgba(58, 166, 117, 0.45);
-  color: #72cfa4;
+  background: rgba(8, 11, 24, 0.85);
+  border: 1px solid rgba(39, 194, 129, 0.45);
+  color: #6be3ad;
   font: 650 11.5px/1.2 var(--display);
   font-variant-numeric: tabular-nums;
 }
@@ -67,7 +67,7 @@
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #3aa675;
+  background: #27c281;
 }
 .home-hero h1 {
   font: 740 clamp(26px, 2.8cqw, 38px)/1.12 var(--display);
@@ -201,7 +201,7 @@
   display: block;
   margin-bottom: 8px;
   border-bottom: 1px solid var(--edge);
-  background: #191d22;
+  background: #14171d;
 }
 .home-mode-card strong {
   position: relative;
@@ -396,7 +396,7 @@
     justify-content: flex-end;
     background:
       linear-gradient(0deg, rgba(13, 15, 18, 0.96) 8%, rgba(13, 15, 18, 0.78) 46%, rgba(13, 15, 18, 0.2) 86%),
-      #14171c url('/club/lviv.webp') 80% top / cover no-repeat;
+      #111316 url('/club/lviv.webp') 80% top / cover no-repeat;
   }
   .home-hero h1 {
     font-size: clamp(23px, 6.5cqw, 30px);

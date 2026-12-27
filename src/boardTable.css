@@ -98,17 +98,17 @@
 }
 .board .tile:is(.east,.west) .tile-icon { grid-row: 1 / span 2; align-self: center; }
 .board .tile:is(.east,.west):not(.tile-tax) .tile-name { grid-row: 1 / span 2; align-self: center; max-width: 8cqw; }
-[data-theme=dark] .board .tile.corner.tile-start { --tile-bg: #d49b42; --special: #14110b; color: #14110b; }
-[data-theme=dark] .board .tile.tile-jail { --tile-bg: #2a3441; --special: #bcc8d6; color: #e4eaf2; }
-[data-theme=dark] .board .tile.tile-casino { --tile-bg: #402431; --special: #e8a7be; color: #f5dce5; }
-[data-theme=dark] .board .tile.tile-arrest { --tile-bg: #4a2528; --special: #ef9c9c; color: #f6dddd; }
-[data-theme=dark] .board .tile.tile-tax { --tile-bg: #3b2429; --special: #e8a89a; color: #f2ded9; }
-[data-theme=dark] .board .tile.tile-civic { --tile-bg: #1a3b31; --special: #7ad1a9; color: #d6f0e3; }
-[data-theme=dark] .board .tile.tile-chance { --tile-bg: #3d301e; --special: #e4be73; color: #f2e2be; }
+[data-theme=dark] .board .tile.corner.tile-start { --tile-bg: #f0b43c; --special: #0c1021; color: #0c1021; }
+[data-theme=dark] .board .tile.tile-jail { --tile-bg: #1d294a; --special: #b4c8f0; color: #e4ecff; }
+[data-theme=dark] .board .tile.tile-casino { --tile-bg: #381d34; --special: #eda4cb; color: #f7dbe8; }
+[data-theme=dark] .board .tile.tile-arrest { --tile-bg: #3d1e2b; --special: #f296a6; color: #fae0e5; }
+[data-theme=dark] .board .tile.tile-tax { --tile-bg: #361f2e; --special: #f0a4b2; color: #f7dfe3; }
+[data-theme=dark] .board .tile.tile-civic { --tile-bg: #123638; --special: #6be3ad; color: #d6f7e8; }
+[data-theme=dark] .board .tile.tile-chance { --tile-bg: #36291e; --special: #f0c26c; color: #f7e6c4; }
 
 /* Shared palette for the board and the two draw piles. */
-.board-console .deck-0 { --deck-ink: #e8be73; --deck-fill: #33271a; --deck-edge: #6b5332; }
-.board-console .deck-1 { --deck-ink: #72cfa4; --deck-fill: #162e25; --deck-edge: #2f5e4d; }
+.board-console .deck-0 { --deck-ink: #f0c26c; --deck-fill: #2c221b; --deck-edge: #634a31; }
+.board-console .deck-1 { --deck-ink: #6be3ad; --deck-fill: #122c2c; --deck-edge: #285751; }
 .board-console .deck-active { background: color-mix(in srgb,var(--deck-ink) 14%,var(--deck-fill)); }
 .board-console .deck-art { box-shadow: none; }
 .workspace[data-game=board] .player-properties:disabled { opacity: 1; background: transparent; }

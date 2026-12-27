@@ -81,14 +81,14 @@
 }
 .roll-overlay {
   pointer-events: none;
-  color: #f4f1ea;
-  background: rgba(13, 15, 18, 0.84);
+  color: #f1f3f8;
+  background: rgba(13, 15, 18, 0.86);
   animation: roll-fade .96s var(--ease-out) both;
   box-shadow: none;
 }
 .roll-overlay::before {
   content: ''; position: absolute; width: 54%; aspect-ratio: 1;
-  border: 1px solid rgba(212, 155, 66, 0.34);
+  border: 1px solid rgba(75, 100, 255, 0.4);
   border-radius: 50%;
   box-shadow: none;
   animation: roll-halo .96s var(--ease-out) both;
@@ -417,25 +417,25 @@ input::placeholder { color: #768783; }
 .deck-0 { --deck-ink: #efc54b; --deck-fill: #23474c; --deck-edge: #587579; }
 .deck-1 { --deck-ink: #a9d0bd; --deck-fill: #21464b; --deck-edge: #587579; }
 .deck-button.deck-active { box-shadow: none; border-color: var(--deck-ink); }
-.roll-overlay, .card-overlay { background: rgba(13, 15, 18, 0.86); }
+.roll-overlay, .card-overlay { background: rgba(13, 15, 18, 0.88); }
 .roll-light { display: none; }
 .roll-player, .roll-total { text-shadow: none; }
-.event-card { border-width: 1px; border-radius: var(--r-lg); background: var(--deck-fill); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55); }
+.event-card { border-width: 1px; border-radius: var(--r-lg); background: var(--deck-fill); box-shadow: 0 18px 44px rgba(0, 0, 0, 0.58); }
 .event-card-emblem { border-radius: var(--r-md); transform: none; background: rgba(255, 255, 255, 0.08); }
-.victory-overlay { color: #f4f1ea; border: 1px solid rgba(212, 155, 66, 0.45); background: rgba(17, 19, 22, 0.94); box-shadow: none; }
+.victory-overlay { color: #f1f3f8; border: 1px solid rgba(75, 100, 255, 0.45); background: rgba(13, 15, 18, 0.94); box-shadow: none; }
 .victory-overlay::before { display: none; }
 .victory-confetti { display: block; }
-.victory-confetti span { background: var(--accent); opacity: 0; }
-.victory-confetti span:nth-child(3n) { background: var(--mint); }
-.victory-confetti span:nth-child(3n+2) { background: #edeae2; }
-.victory-medal { filter: none; color: var(--accent); }
+.victory-confetti span { background: var(--coin-gold); opacity: 0; }
+.victory-confetti span:nth-child(3n) { background: var(--accent); }
+.victory-confetti span:nth-child(3n+2) { background: var(--mint); }
+.victory-medal { filter: none; color: var(--coin-gold); }
 .victory-overlay .victory-medal > svg:first-child { width: clamp(37px, 12cqw, 92px); height: auto; animation: medal-in .7s var(--ease-out) both; }
-.victory-content { color: #f4f1ea; }
-.victory-caption, .modal .victory-caption { color: var(--accent); }
+.victory-content { color: #f1f3f8; }
+.victory-caption, .modal .victory-caption { color: var(--coin-gold); }
 .victory-stats div { border: 1px solid #2c323c; background: #181b20; border-radius: var(--r-md); animation: club-readout .36s var(--ease-out) both; }
 .victory-stats div:nth-child(2) { animation-delay: .06s; }
 .victory-stats div:nth-child(3) { animation-delay: .12s; }
-.victory-stats dt { color: #949ca8; }
+.victory-stats dt { color: #969eab; }
 [data-board-map] { --board-art: url('/lviv-tram.png'); --art-focus: 92%; }
 [data-board-map="world"] { --board-art: url('/board-world.webp'); --art-focus: 70%; }
 [data-board-map="usa"] { --board-art: url('/board-usa.webp'); --art-focus: 83%; }
