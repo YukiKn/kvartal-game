@@ -1,3 +1,4 @@
+import { gzipSync } from 'node:zlib'
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join, relative, sep } from 'node:path'
@@ -24,6 +25,12 @@ function fingerprint() {
 
 if (process.argv[2] === '--stamp') {
   if (!existsSync('dist/index.html')) throw new Error('Збірка гри відсутня.')
+  // Precompress once during the build, never on the live game event loop.
+  for (const name of readdirSync('dist/assets')) {
+    if (!/\.(js|css|svg)$/.test(name)) continue
+    const file = join('dist/assets', name)
+    writeFileSync(file + '.gz', gzipSync(readFileSync(file)))
+  }
   writeFileSync(stamp, fingerprint() + '\n')
 } else if (process.argv[2] === '--check') {
   if (!existsSync('dist/index.html') || !existsSync(stamp) || readFileSync(stamp, 'utf8').trim() !== fingerprint()) {
