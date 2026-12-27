@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bell, Check, Gamepad2, UserRound, Users, X } from 'lucide-react'
-import { modes } from './Arcade.tsx'
-import type { Mode } from './Arcade.tsx'
+import { modes } from './Modes.tsx'
+import type { Mode } from './Modes.tsx'
 import { describeAuthError, request } from './authRequest.ts'
 
 export type SiteNotifications = {

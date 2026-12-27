@@ -5,8 +5,8 @@ import type { ComponentProps, ReactNode } from 'react'
 import { ArrowRight, CircleAlert, Link2, Plus, Dice5, User, Users } from 'lucide-react'
 import type { LobbyInfo } from '../shared/protocol.ts'
 import { countModeActivity, homeModeOrder, isSoloMode, modeSubtitles } from '../shared/lobby.ts'
-import { modes } from './Arcade.tsx'
-import type { Mode } from './Arcade.tsx'
+import { modes } from './Modes.tsx'
+import type { Mode } from './Modes.tsx'
 import { LobbyDirectory } from './LobbyDirectory.tsx'
 
 type DirectoryProps = ComponentProps<typeof LobbyDirectory>

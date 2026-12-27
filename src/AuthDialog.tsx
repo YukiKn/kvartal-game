@@ -105,12 +105,25 @@ export function AuthDialog({ initialMode='login', unread=0, watch, open, user, o
     if (!open || !user || user.role!=='user') { setSocial(undefined); return }
     setUsername(user.username ?? '')
     let active = true
-    const refresh = () => void request<SocialData>('/social').then(data=>{
-      if(active) {setSocial(data);setSocialError('')}
-    }).catch(failure=>{if(active)setSocialError(describeAuthError(failure))})
-    refresh()
-    const timer = window.setInterval(refresh,15000)
-    return () => { active = false; window.clearInterval(timer) }
+    let loading = false
+    const refresh = async () => {
+      if (document.hidden || loading) return
+      loading = true
+      try {
+        const data = await request<SocialData>('/social')
+        if (active) { setSocial(data); setSocialError('') }
+      } catch (failure) {
+        if (active) setSocialError(describeAuthError(failure))
+      } finally { loading = false }
+    }
+    void refresh()
+    document.addEventListener('visibilitychange', refresh)
+    const timer = window.setInterval(refresh, 15000)
+    return () => {
+      active = false
+      window.clearInterval(timer)
+      document.removeEventListener('visibilitychange', refresh)
+    }
   }, [open,user?.id,user?.role])
 
   function choose(next: Mode) {

@@ -1,9 +1,7 @@
 import { useId, type CSSProperties } from 'react'
 import { rouletteColor, wheelOrder } from '../shared/city.ts'
-import type { Mode } from './Arcade.tsx'
+import type { Mode } from './Modes.tsx'
 import { CardMotif, CrystalFacets } from './TableArt.tsx'
-import { CupsShowcase } from './CupsGame.tsx'
-import './mode-art.css'
 
 type CardMode = 'durak' | 'poker' | 'blackjack'
 const star = 'M0-24Q2-2 18 0Q2 2 0 24Q-2 2-18 0Q-2-2 0-24Z'
@@ -185,4 +183,89 @@ export function ModeArt({mode}: {mode:Exclude<Mode,'board'>}) {
         mode==='miner' ? <Gems/> : <g className="cover-hand"><Deal mode={mode} id={id}/></g>}
     </svg>
   </div>
+}
+
+function CupsShowcase() {
+  const uid = useId()
+  return (
+    <svg
+      className="cups-showcase"
+      viewBox="0 0 420 225"
+      aria-hidden="true"
+    >
+      <defs>
+        <radialGradient id={`${uid}-spot`} cx="50%" cy="58%" r="52%">
+          <stop offset="0%" stopColor="#f5d17d" stopOpacity="0.22" />
+          <stop offset="65%" stopColor="#1b5e4d" stopOpacity="0.1" />
+          <stop offset="100%" stopColor="#092925" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id={`${uid}-cup`} x1="0" y1="0" x2="1" y2="0.12">
+          <stop offset="0%" stopColor="#4f1825" />
+          <stop offset="24%" stopColor="#8e2c3f" />
+          <stop offset="46%" stopColor="#ae3d50" />
+          <stop offset="75%" stopColor="#6a1e2f" />
+          <stop offset="100%" stopColor="#3c111c" />
+        </linearGradient>
+        <linearGradient id={`${uid}-brass`} x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stopColor="#8b6428" />
+          <stop offset="28%" stopColor="#f4d585" />
+          <stop offset="52%" stopColor="#fff1c2" />
+          <stop offset="80%" stopColor="#c79742" />
+          <stop offset="100%" stopColor="#77521d" />
+        </linearGradient>
+        <radialGradient id={`${uid}-coin`} cx="38%" cy="32%" r="68%">
+          <stop offset="0%" stopColor="#fff8d4" />
+          <stop offset="45%" stopColor="#f4cb6b" />
+          <stop offset="85%" stopColor="#c88d31" />
+          <stop offset="100%" stopColor="#94621b" />
+        </radialGradient>
+      </defs>
+
+      {/* Table glow and brass arc */}
+      <ellipse cx="210" cy="166" rx="186" ry="44" fill={`url(#${uid}-spot)`} />
+      <ellipse cx="210" cy="176" rx="176" ry="27" fill="none" stroke="#e4c273" strokeOpacity="0.24" strokeDasharray="4 6" />
+
+      {/* Shadows on the felt */}
+      <ellipse cx="92" cy="175" rx="44" ry="12" fill="#041917" opacity="0.58" />
+      <ellipse cx="210" cy="179" rx="40" ry="11" fill="#041917" opacity="0.45" />
+      <ellipse cx="328" cy="175" rx="44" ry="12" fill="#041917" opacity="0.58" />
+
+      {/* Left cup */}
+      <g transform="translate(36 62) scale(0.93)">
+        <path d="M31 24 C31 19 89 19 89 24 L103 108 C103 118 17 118 17 108 Z" fill={`url(#${uid}-cup)`} stroke="#d2ab5d" strokeOpacity="0.5" strokeWidth="1.2" />
+        <ellipse cx="60" cy="23" rx="29" ry="8.5" fill="#7c2436" stroke={`url(#${uid}-brass)`} strokeWidth="2.4" />
+        <path d="M27.8 43 C44 48.5 76 48.5 92.2 43 L93.2 49 C76 54.5 44 54.5 26.8 49 Z" fill={`url(#${uid}-brass)`} />
+        <path d="M60 61 L69 72 L60 83 L51 72 Z" fill="none" stroke="#f3d284" strokeOpacity="0.7" strokeWidth="1.4" />
+        <path d="M17.2 103 C38 112 82 112 102.8 103 L104 110 C82 120 38 120 16 110 Z" fill={`url(#${uid}-brass)`} />
+      </g>
+
+      {/* Right cup */}
+      <g transform="translate(272 62) scale(0.93)">
+        <path d="M31 24 C31 19 89 19 89 24 L103 108 C103 118 17 118 17 108 Z" fill={`url(#${uid}-cup)`} stroke="#d2ab5d" strokeOpacity="0.5" strokeWidth="1.2" />
+        <ellipse cx="60" cy="23" rx="29" ry="8.5" fill="#7c2436" stroke={`url(#${uid}-brass)`} strokeWidth="2.4" />
+        <path d="M27.8 43 C44 48.5 76 48.5 92.2 43 L93.2 49 C76 54.5 44 54.5 26.8 49 Z" fill={`url(#${uid}-brass)`} />
+        <path d="M60 61 L69 72 L60 83 L51 72 Z" fill="none" stroke="#f3d284" strokeOpacity="0.7" strokeWidth="1.4" />
+        <path d="M17.2 103 C38 112 82 112 102.8 103 L104 110 C82 120 38 120 16 110 Z" fill={`url(#${uid}-brass)`} />
+      </g>
+
+      {/* Golden Kvartal coin under middle cup */}
+      <g transform="translate(172 146)">
+        <ellipse cx="38" cy="23" rx="34" ry="15" fill="#f7cf6c" opacity="0.22" />
+        <path d="M12 20v5.5c0 6.5 11.6 11.7 26 11.7s26-5.2 26-11.7V20H12Z" fill="#a87220" />
+        <ellipse cx="38" cy="20" rx="26" ry="11.7" fill={`url(#${uid}-coin)`} stroke="#ffebb0" strokeWidth="1.5" />
+        <ellipse cx="38" cy="20" rx="20" ry="8.6" fill="none" stroke="#99641a" strokeWidth="1.1" strokeDasharray="2.3 1.7" />
+        <text x="38" y="24.2" textAnchor="middle" fill="#6b420c" fontSize="14" fontWeight="800" fontFamily="var(--display), sans-serif">◎</text>
+      </g>
+
+      {/* Center cup slightly lifted to reveal the coin */}
+      <g className="cups-showcase-lifted" transform="translate(150 22) rotate(-7 60 66)">
+        <path d="M31 24 C31 19 89 19 89 24 L103 108 C103 118 17 118 17 108 Z" fill={`url(#${uid}-cup)`} stroke="#f5d585" strokeOpacity="0.85" strokeWidth="1.5" />
+        <ellipse cx="60" cy="23" rx="29" ry="8.5" fill="#8b293b" stroke={`url(#${uid}-brass)`} strokeWidth="2.5" />
+        <path d="M27.8 43 C44 48.5 76 48.5 92.2 43 L93.2 49 C76 54.5 44 54.5 26.8 49 Z" fill={`url(#${uid}-brass)`} />
+        <path d="M60 61 L69 72 L60 83 L51 72 Z" fill="none" stroke="#f7dc96" strokeOpacity="0.85" strokeWidth="1.5" />
+        <circle cx="60" cy="72" r="2.6" fill="#fbe4aa" />
+        <path d="M17.2 103 C38 112 82 112 102.8 103 L104 110 C82 120 38 120 16 110 Z" fill={`url(#${uid}-brass)`} />
+      </g>
+    </svg>
+  )
 }

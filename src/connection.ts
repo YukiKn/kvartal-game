@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CommunityEvent } from '../shared/community.ts'
+import { restoreHistory, type RoomUpdate } from '../shared/history.ts'
 import { io } from 'socket.io-client'
 import { roomCommands } from '../shared/protocol.ts'
 import type { LobbyInfo, Result, Session, Snapshot } from '../shared/protocol.ts'
@@ -47,7 +48,7 @@ function setUrl(session?: Session) {
   history.replaceState(null, '', next)
 }
 export function useConnection() {
-  const [socket] = useState(() => io({ autoConnect: false }))
+  const [socket] = useState(() => io({ autoConnect: false, auth: { historyV1: true } }))
   const [connected, setConnected] = useState(false)
   const [delayed,setDelayed] = useState(false)
   useEffect(()=>{
@@ -147,9 +148,15 @@ export function useConnection() {
     const left = (code: string) => {
       if (current.current?.code === code) clearRoom(true)
     }
-    const receive = (view: Snapshot) => {
+    const receive = (update: RoomUpdate) => {
       const previous = activeView.current
-      if (previous?.room.code === view.room.code && (previous.room.version ?? 0) > (view.room.version ?? 0)) return
+      if (previous?.room.code === update.room.code && (previous.room.version ?? 0) > (update.room.version ?? 0)) return
+      const view = restoreHistory(previous, update)
+      if (!view) {
+        // Never display an incomplete history. Resume requests a full first frame.
+        socket.disconnect().connect()
+        return
+      }
       activeView.current = view
       syncing.current = false
       clock.current = view.serverTime - Date.now()

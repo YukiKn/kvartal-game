@@ -5,9 +5,9 @@ import { MessageContent, StickerPicker } from './ChatSticker.tsx'
 import type { StickerId } from '../shared/community.ts'
 import { Avatar, Tags } from './Badge.tsx'
 import { modeLabels } from '../shared/protocol.ts'
-import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useMemo, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
-import { useAnimatedNumber } from './useMotion.ts'
+import { useAnimatedNumber, useRemaining } from './useMotion.ts'
 import { ArrowLeftRight, Banknote, Bot, Building2, Check, ChevronDown, CircleHelp,
   Clock3, Coins, Crown, Eye, Flag, Gavel, History, House, LockKeyhole, MessageCircle,
   Send, Settings2, Ticket, UserMinus, Users, X } from 'lucide-react'
@@ -303,7 +303,11 @@ export function Activity({room, send, history, connected, chatOnly=false}:Activi
     const element = stream.current
     if (element && followLatest.current) element.scrollTop = element.scrollHeight
   }, [tab, recent.at(-1)?.id])
-  const entries = [...old.filter(entry => !recent.some(item => item.id === entry.id)), ...recent].sort((a, b) => a.id - b.id)
+  const entries = useMemo(() => {
+    if (!old.length) return recent
+    const ids = new Set(recent.map(entry => entry.id))
+    return [...old.filter(entry => !ids.has(entry.id)), ...recent].sort((a, b) => a.id - b.id)
+  }, [old, recent])
   const hasMore = !done && recent.length >= 80
   async function more() {
     setLoading(true)
@@ -581,14 +585,10 @@ export function Dice({ result, n }: { result?: [number, number] | null; n?: numb
   </div>
 }
 export function Timer({ room, offset }: { room: PublicRoom; offset: number }) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 200)
-    return () => clearInterval(id)
-  }, [])
+  const left = useRemaining(room.deadline, offset, 200)
   if (room.deadline === null) return null
   const limit = 1000 * (room.phase === 'auction' ? room.rules.auctionSeconds : room.rules.turnSeconds)
-  const remaining = Math.min(limit, Math.max(0, room.deadline - now - offset))
+  const remaining = Math.min(limit, left)
   const seconds = Math.ceil(remaining / 1000)
   return <div className={`timer${seconds <= 10 ? ' urgent' : ''}`} title="Час на поточну дію">
     <span><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>

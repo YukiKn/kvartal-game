@@ -28,6 +28,28 @@ export function usePageVisible(): boolean {
   return visible
 }
 
+// Count down against server time. Timers are only a repaint trigger. A
+// delayed tick or a background tab must never extend the actual deadline.
+export function useRemaining(deadline: number | null, offset: number, step: number) {
+  const visible = usePageVisible()
+  const [, redraw] = useState(0)
+  useEffect(() => {
+    if (!visible || deadline === null) return
+    let timer: number
+    const schedule = () => {
+      const left = deadline - offset - Date.now()
+      if (left <= 0) return
+      timer = window.setTimeout(() => {
+        redraw(value => value + 1)
+        schedule()
+      }, (left % step) || step)
+    }
+    schedule()
+    return () => window.clearTimeout(timer)
+  }, [deadline, offset, step, visible])
+  return deadline === null ? 0 : Math.max(0, deadline - offset - Date.now())
+}
+
 function easeOutExpo(t: number) {
   return t >= 1 ? 1 : 1 - Math.pow(2, -10 * t)
 }

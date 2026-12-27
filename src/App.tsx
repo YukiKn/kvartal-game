@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { ArrowLeft, Bot, Mail, Map as MapIcon, MessageCircle, Bell, LogIn, LogOut, Maximize2, Minimize2, ArrowLeftRight, ArrowRight, ArrowUpRight, Building2, Check, CircleAlert, CircleHelp, Users,
   Copy, Dice5, Eye, Flag, Gavel, Link2, LockKeyhole, Plus, Search, Settings2, SlidersHorizontal, ShieldCheck, Target, Ticket, TramFront, Trophy, UserRound, Volume2, VolumeX, WifiOff, X } from 'lucide-react'
@@ -10,12 +10,11 @@ import { defaultArcadeRules, defaultRules } from '../shared/protocol.ts'
 import type { Action, Entry, LobbyInfo, Message, PublicRoom, Session, Trade } from '../shared/protocol.ts'
 import { VictorySummary } from './BoardEffects.tsx'
 import { useBoardSounds } from './sound.ts'
-import { GameBoard } from './Board.tsx'
+import { deferred } from './deferred.tsx'
 import { CellIcon, LogoFilters, MapContext, useBoard } from './Icons.tsx'
 import { mapBoard, mapText, mapIds, mapNames, type BoardMap } from './boardMaps.ts'
 import { CellDirectory } from './CellDirectory.tsx'
 import type { StickerId } from '../shared/community.ts'
-import { HomeChat } from './Community.tsx'
 import { ThemePicker } from './ThemePicker.tsx'
 import { CardDetail, DeckShelf, deckNames, Roulette } from './CityTable.tsx'
 import { Activity, RoomChat, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
@@ -31,12 +30,19 @@ import { LobbyDirectory } from './LobbyDirectory.tsx'
 import { buildEntrySearch, isSoloMode, primaryLobbyMode, parseEntryRoute } from '../shared/lobby.ts'
 import type { EntryView } from '../shared/lobby.ts'
 import { achievementById, isAchievementId, type AchievementId } from '../shared/achievements.ts'
-import { Arcade, ArcadeRules, ArcadeRuleFields, ModeTabs, Preview, SoloArcade, modes } from './Arcade.tsx'
-import type { Mode, CardAct } from './Arcade.tsx'
-import { AuthDialog } from './AuthDialog.tsx'
+import { ArcadeRuleFields, ModeTabs, modes, type Mode } from './Modes.tsx'
+import type { CardAct } from './Arcade.tsx'
 import type { AuthUser, AuthSection } from './AuthDialog.tsx'
 import { NotificationsPopover } from './NotificationsPopover.tsx'
 import type { SiteNotifications } from './NotificationsPopover.tsx'
+
+const AuthDialog = deferred(() => import('./AuthDialog.tsx').then(m => m.AuthDialog))
+const HomeChat = deferred(() => import('./Community.tsx').then(m => m.HomeChat))
+const GameBoard = deferred(() => import('./Board.tsx').then(m => m.GameBoard))
+const Preview = deferred(() => import('./Preview.tsx').then(m => m.Preview))
+const ArcadeRules = deferred(() => import('./Preview.tsx').then(m => m.ArcadeRules))
+const Arcade = deferred(() => import('./Arcade.tsx').then(m => m.Arcade))
+const SoloArcade = deferred(() => import('./Arcade.tsx').then(m => m.SoloArcade))
 
 type Panel = 'roomSettings' | 'maps' | 'help' | 'profile' | 'trade' | 'assets' | 'invite' | 'bankrupt' | 'exit' | 'leave' | 'cells' | 'roulette' | 'casino' | 'card' | 'mortgagePurchase' | 'tradeView' | 'victory'
 function copyText(text: string) {
@@ -182,9 +188,9 @@ export default function App() {
   const { snapshot, connected, restoring, error, setError } = connection
   const [preparing, setPreparing] = useState(true)
   const [authUser, setAuthUser] = useState<AuthUser | null>(null)
-  const [authOpen, setAuthOpen] = useState(() => {
+  const [authOpen, setAuthOpen] = useState<boolean | undefined>(() => {
     const query = new URLSearchParams(location.search)
-    return query.get('verified') === '1' || query.get('reset') === '1'
+    return query.get('verified') === '1' || query.get('reset') === '1' ? true : undefined
   })
   const [authMode,setAuthMode] = useState<'login'|'register'>('login')
   const [wideChat,setWideChat] = useState(() => matchMedia('(min-width: 1380px)').matches)
@@ -203,13 +209,12 @@ export default function App() {
   const [notificationToast,setNotificationToast]=useState('')
   const [achievementToast,setAchievementToast]=useState<AchievementId[]>([])
   const [directToast,setDirectToast]=useState(false)
-  function notifyAchievements(ids?: string[]) {
+  // SoloArcade's load effect depends on this callback, including during lobby updates.
+  const notifyAchievements = useCallback((ids?: string[]) => {
     const valid = (ids ?? []).filter(isAchievementId)
     if (valid.length > 0) setAchievementToast(valid)
-  }
-  useEffect(() => {
-    return connection.watchAchievements(ids => notifyAchievements(ids))
-  }, [connection.watchAchievements])
+  }, [])
+  useEffect(() => connection.watchAchievements(notifyAchievements), [connection.watchAchievements, notifyAchievements])
   const [unread,setUnread]=useState(0)
   useEffect(()=>{
     if(!authUser?.username){setUnread(0);setDirectToast(false);return}
@@ -249,11 +254,13 @@ export default function App() {
         setAuthUser(result.user ?? null)
         if (result.user?.username) changeProfile({...profile, name:result.user.username})
       }).catch(() => {})
-    const fontDeadline = new Promise<void>(resolve => setTimeout(resolve, 650))
+    let timer: number
+    const fontDeadline = new Promise<void>(resolve => { timer = window.setTimeout(resolve, 650) })
     void Promise.all([account, Promise.race([fonts, fontDeadline])]).then(() => {
+      window.clearTimeout(timer)
       if (active) setPreparing(false)
     })
-    return () => { active = false }
+    return () => { active = false; window.clearTimeout(timer) }
   }, [])
   useEffect(() => {
     if (!authUser || authUser.role !== 'user') {
@@ -284,7 +291,10 @@ export default function App() {
           else if (newInvite) setNotificationToast(`@${newInvite.inviter} запросив до гри · ${newInvite.code}`)
         }
         seenNotificationIds.current = current
-        setSiteNotifications({friendRequests,invites})
+        setSiteNotifications(previous => {
+          const next = { friendRequests, invites }
+          return JSON.stringify(previous) === JSON.stringify(next) ? previous : next
+        })
       } catch { /* Keep the last visible notifications if a poll briefly fails. */ }
       finally { loading = false }
     }
@@ -756,12 +766,13 @@ export default function App() {
       document.getElementById('play-area')?.focus()
     }}>Перейти до гри</a>
     <LogoFilters />
-    <AuthDialog initialMode={authMode} unread={unread} watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} initialPlayerId={selectedPlayerId} onClose={() => {
+    {/* Keep an opened dialog mounted for pending sign-ins and native focus restoration. */}
+    {authOpen !== undefined && <AuthDialog initialMode={authMode} unread={unread} watch={connection.watchCommunity} open={authOpen} user={authUser} initialSection={authSection} initialPlayerId={selectedPlayerId} onClose={() => {
       setAuthOpen(false)
       setAuthMode('login')
       if (authOpen && authUser?.role==='user') refreshNotifications(n=>n+1)
     }} onUser={handleAuthUser}
-      roomCode={room?.status==='finished'?undefined:room?.code} game={gameMode} registeredOnly={room ? room.registeredOnly : mode === 'join' && selectedLobby?.registeredOnly} onInvite={invite=>void receiveInvite(invite)} />
+      roomCode={room?.status==='finished'?undefined:room?.code} game={gameMode} registeredOnly={room ? room.registeredOnly : mode === 'join' && selectedLobby?.registeredOnly} onInvite={invite=>void receiveInvite(invite)} />}
     <header className={`topbar${room ? ' play-topbar' : ''}`}><div className="topbar-inner">
       {room ? <button type="button" className="brand" onClick={() => show('exit')} aria-label="До головного меню">
         <span className="brand-mark"><TramFront size={25}/></span><strong>Квартал</strong>

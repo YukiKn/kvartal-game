@@ -1,3 +1,4 @@
+import { historyLimit, historyUpdate } from '../shared/history.ts'
 import { stickerIds, stickerCaption, type Badge } from '../shared/community.ts'
 import { spawn } from 'node:child_process'
 import { createHash, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
@@ -50,8 +51,8 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'bots.ts', '../shared/bots.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
-  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/lobby.ts', '../shared/roomSettings.ts', '../shared/trade.ts', '../shared/validation.ts']) {
+for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'bots.ts', '../shared/bots.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/cupsLimits.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
+  '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/history.ts', '../shared/lobby.ts', '../shared/roomSettings.ts', '../shared/trade.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
 function currentBuild() {
@@ -149,8 +150,27 @@ web.get('/api/info', (_request, response) => {
   response.set('Cache-Control', 'no-store').json({ game: 'kvartal', build: currentBuild(), local: process.env.RENDER === 'true' ? [] : localAddresses(port) })
 })
 if (production) {
+  const immutable = 'public, max-age=31536000, immutable'
+  const hashed = /-[a-zA-Z0-9_-]{8}\.(js|css|svg|woff2|webp)$/
+  web.get(/^\/assets\/[a-zA-Z0-9_.-]+-[a-zA-Z0-9_-]{8}\.(js|css|svg)$/, (req, res, next) => {
+    res.vary('Accept-Encoding')
+    if (!req.acceptsEncodings('gzip') || req.headers.range) return next()
+    res.sendFile(req.path + '.gz', {
+      root: dist,
+      headers: {
+        'Content-Encoding': 'gzip',
+        'Content-Type': req.path.endsWith('.js') ? 'text/javascript' : req.path.endsWith('.css') ? 'text/css' : 'image/svg+xml',
+        'Cache-Control': immutable,
+      },
+    }, error => {
+      if ((error as NodeJS.ErrnoException | undefined)?.code === 'ENOENT') next()
+      else if (error) next(error)
+    })
+  })
   web.use(express.static(dist, { setHeaders(response, path) {
-    if (path === index || !path.startsWith(resolve(dist, 'assets'))) response.setHeader('Cache-Control', 'no-store')
+    const versioned = dirname(path) === resolve(dist, 'assets') && hashed.test(path)
+    const revalidate = /\.(webp|svg|png|woff2)$/.test(path)
+    response.setHeader('Cache-Control', versioned ? immutable : revalidate ? 'public, no-cache' : 'no-store')
   } }))
 } else {
   const { createServer: viteServer } = await import('vite')
@@ -250,19 +270,16 @@ async function loadBadges(ids:string[]) {
       changed.add(id)
     }
     if(!changed.size)return
-    const codes=new Set<string>()
-    for(const socket of io.sockets.sockets.values())if(socket.data.identity)codes.add(socket.data.identity.code)
-    for(const code of codes){
-      const room=await store.get(code)
-      if(room?.players.some(p=>p.accountId && changed.has(p.accountId)))await broadcast(room)
+    // The first broadcast reads the badge map itself. For later changes,
+    // fetch only rooms that displayed one of the updated profiles.
+    for (const [code, state] of lastBroadcast) {
+      if (!io.sockets.adapter.rooms.has(code) || !state.accounts.some(id => changed.has(id))) continue
+      const room = await store.get(code)
+      if (room?.players.some(p => p.accountId && changed.has(p.accountId))) await broadcast(room)
     }
   } catch { console.warn('Не вдалося оновити аватари гравців.') }
 }
-async function publicRoom(room: RoomState): Promise<PublicRoom> {
-  const [logs, chat] = await Promise.all([
-    publicHistory(room.code, room.sequence + 1),
-    store.history(room.code, 'chat', room.sequence + 1, 80),
-  ])
+function publicRoom(room: RoomState, logs: PublicRoom['logs'], chat: PublicRoom['chat']): PublicRoom {
   const { commandVersions: _versions, decks: _decks, sequence: _sequence, players, cardGames: _cardGames, poker: _poker, blackjack: _blackjack, durak: _durak, passwordHash: _passwordHash, ...state } = room
   const modes = new Map<string,Set<GameMode>>()
   const viewers = new Map<string,PublicRoom['viewers'][number]>()
@@ -291,7 +308,7 @@ async function publicRoom(room: RoomState): Promise<PublicRoom> {
   }
 }
 async function publicHistory(code: string, before: number) {
-  return (await store.history(code, 'log', before, 80)).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
+  return (await store.history(code, 'log', before, historyLimit)).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
 }
 async function recordGameStats(
   tx: GameTx,
@@ -409,14 +426,53 @@ function updateDirectory(room: PublicRoom) {
   }
   io.to(menuChannel).emit('lobbies', [...lobbies.values()])
 }
-const lastBroadcast = new Map<string, number>()
+const lastBroadcast = new Map<string, { version: number; accounts: string[]; idleSince?: number }>()
+let nextCleanup = 0
+function releaseIdleRooms(now: number) {
+  if (now < nextCleanup) return
+  nextCleanup = now + 60_000
+  const needed = new Set<string>()
+  for (const [code, state] of lastBroadcast) {
+    if (io.sockets.adapter.rooms.has(code)) {
+      state.idleSince = undefined
+      for (const id of state.accounts) needed.add(id)
+    } else {
+      state.idleSince ??= now
+      // Keep the ordering guard and bot decisions through brief reconnects.
+      if (now - state.idleSince < 300_000) continue
+      lastBroadcast.delete(code)
+      botSchedule.delete(code)
+      botMemory.delete(code)
+    }
+  }
+  for (const id of badges.keys()) if (!needed.has(id)) badges.delete(id)
+}
+
 async function broadcast(room: RoomState) {
-  const view = await publicRoom(room)
-  if ((room.version ?? 0) < (lastBroadcast.get(room.code) ?? 0)) return
-  lastBroadcast.set(room.code, room.version ?? 0)
+  const stale = () => (room.version ?? 0) < (lastBroadcast.get(room.code)?.version ?? 0)
+  if (stale()) return
+  let sockets = roomSockets(room.code)
+  let logs: PublicRoom['logs'] = []
+  let chat: PublicRoom['chat'] = []
+  // No await on the fast path: a new listener cannot join between the
+  // cursor check and emit. After database I/O, reread membership and version.
+  if (sockets.some(socket => socket.data.historySequence !== room.sequence)) {
+    const before = room.sequence + 1
+    ;[logs, chat] = await Promise.all([
+      publicHistory(room.code, before),
+      store.history(room.code, 'chat', before, historyLimit),
+    ])
+    if (stale()) return
+    sockets = roomSockets(room.code)
+  }
+  const view = publicRoom(room, logs, chat)
+  lastBroadcast.set(room.code, {
+    version: room.version ?? 0,
+    accounts: room.players.flatMap(player => player.accountId ? [player.accountId] : []),
+  })
   scheduleBots(room)
   updateDirectory(view)
-  for (const socket of roomSockets(room.code)) {
+  for (const socket of sockets) {
     if (!room.rules.miniGames) socket.data.mode = 'board'
     const you = socket.data.identity?.player ?? null
     if (!you && !room.rules.allowSpectators) {
@@ -426,7 +482,12 @@ async function broadcast(room: RoomState) {
     }
     const snapshot: Snapshot = { commandVersion: room.commandVersions?.[you ?? socket.data.hash] ?? 0, room: view, you, durak:durakView(room,you), poker: pokerView(room,you), blackjack: blackjackView(room,you), serverTime: Date.now(), cardGame: you ? cardView(room.cardGames?.[you]) : undefined,
       balances: you === room.host ? Object.fromEntries(room.players.map(p => [p.id, room.cardGames?.[p.id]?.balance ?? 0])) : undefined }
-    socket.emit('room', snapshot)
+    if (socket.handshake.auth?.historyV1 === true) {
+      socket.emit('room', historyUpdate(snapshot, socket.data.historySequence, room.sequence))
+      socket.data.historySequence = room.sequence
+    } else {
+      socket.emit('room', snapshot)
+    }
   }
 }
 async function detach(socket: Socket) {
@@ -434,6 +495,7 @@ async function detach(socket: Socket) {
   if (!previous) return
   void socket.leave(previous.code)
   delete socket.data.mode
+  delete socket.data.historySequence
   delete socket.data.identity
   delete socket.data.hash
   const room = await store.get(previous.code)
@@ -463,12 +525,13 @@ async function bind(socket: Socket, hash: string, identity: Identity, room: Room
   void socket.leave(menuChannel)
   socket.data.mode = room.rules.miniGames ? (mode ?? socket.data.mode ?? 'board') : 'board'
   socket.data.hash = hash
+  delete socket.data.historySequence
   socket.data.identity = identity
   void socket.join(identity.code)
   void loadBadges(room.players.flatMap(p=>p.accountId?[p.accountId]:[]))
   let activeRoom = await startRouletteIfActive(identity.code) ?? room
   // A commit may have been broadcast between reading the session and joining its channel.
-  if ((lastBroadcast.get(identity.code) ?? 0) > (activeRoom.version ?? 0)) {
+  if ((lastBroadcast.get(identity.code)?.version ?? 0) > (activeRoom.version ?? 0)) {
     activeRoom = requireValue(await store.get(identity.code), 'Кімнату не знайдено.')
   }
   await broadcast(activeRoom)
@@ -1003,7 +1066,7 @@ io.on('connection', socket => {
   }, 350)
   handle('history', historySchema, async ({ channel, before }) => {
     const member = await identity()
-    return channel === 'log' ? publicHistory(member.code, before) : store.history(member.code, channel, before, 80)
+    return channel === 'log' ? publicHistory(member.code, before) : store.history(member.code, channel, before, historyLimit)
   }, 180)
   socket.on('disconnect', () => { void detach(socket).catch(() => console.warn('Не вдалося оновити присутність.')) })
 })
@@ -1142,6 +1205,7 @@ async function start() {
 if (await start()) {
   async function processTimers() {
     const now = Date.now()
+    releaseIdleRooms(now)
     for (const code of store.due(now, code => onlinePlayers(code).size > 0)) {
       const hasSockets = roomSockets(code).length > 0
       const online = onlinePlayers(code).size > 0

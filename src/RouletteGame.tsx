@@ -1,4 +1,5 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { usePageVisible } from './useMotion.ts'
+import { memo, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { CSSProperties } from 'react'
 import { CircleDot, HandCoins, Sparkles, Wallet } from 'lucide-react'
 import { rouletteColor, rouletteNames, wheelOrder, type RouletteColor } from '../shared/city.ts'
@@ -92,7 +93,7 @@ function spinPickLabel(spin: RoulettePayment) {
   return spin.value === 'even' ? 'парне' : 'непарне'
 }
 
-export function RouletteWheel({
+export const RouletteWheel = memo(function RouletteWheel({
   serial,
   number,
   spinning = false,
@@ -421,7 +422,7 @@ export function RouletteWheel({
       </svg>
     </div>
   )
-}
+})
 
 export function RouletteTable({
   room,
@@ -453,6 +454,10 @@ export function RouletteTable({
   const [revealedSerial, setRevealedSerial] = useState(latest?.id)
   const [spinPhase, setSpinPhase] = useState<'idle' | 'fast' | 'rolling'>('idle')
   const submittingRef = useRef(false)
+  const visible = usePageVisible()
+  const onSpinState = useCallback((active: boolean) => {
+    if (!active) setRevealedSerial(latest?.id)
+  }, [latest?.id])
   const [now, setNow] = useState(Date.now)
   const isLatestStale = latest !== undefined && (now + offset - latest.at >= SPIN_CYCLE_MS)
   useEffect(() => {
@@ -464,11 +469,11 @@ export function RouletteTable({
   const spinning = latest !== undefined && latest.id !== revealedSerial && !isLatestStale
   const shownHistory = spinning ? history.slice(1) : history
   useEffect(() => {
-    if (!pendingRound && !spinning) return
+    if (!visible || (!pendingRound && !spinning)) return
     setNow(Date.now())
     const timer = window.setInterval(() => setNow(Date.now()), 100)
     return () => window.clearInterval(timer)
-  }, [pendingRound?.deadline, pendingRound?.opensAt, spinning])
+  }, [pendingRound?.deadline, pendingRound?.opensAt, spinning, visible])
   const serverNow = now + offset
   const opensAt = pendingRound?.opensAt ?? 0
   const beforeOpening = Boolean(pendingRound && opensAt > serverNow)
@@ -535,7 +540,7 @@ export function RouletteTable({
               number={latest?.number}
               spinning={spinning}
               onSpinPhase={setSpinPhase}
-              onSpinState={active => { if (!active) setRevealedSerial(latest?.id) }}
+              onSpinState={onSpinState}
             />
 
             <div
