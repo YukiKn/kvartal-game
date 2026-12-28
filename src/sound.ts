@@ -1,3 +1,4 @@
+import { readSetting, writeSetting } from './savedRooms.ts'
 import { useEffect, useRef, useState } from 'react'
 import type { PublicRoom } from '../shared/protocol.ts'
 
@@ -14,7 +15,7 @@ const scores = {
 } as const
 
 export function useBoardSounds(room: PublicRoom | undefined, you: string | null) {
-  const [enabled, setEnabled] = useState(() => localStorage.getItem(storageKey) !== 'off')
+  const [enabled, setEnabled] = useState(() => readSetting(storageKey) !== 'off')
   const context = useRef<AudioContext | null>(null)
   const observed = useRef({ turn: '', winner: '', roll: 0, code: '', card: 0, roulette: 0, trades: '' })
 
@@ -83,7 +84,7 @@ export function useBoardSounds(room: PublicRoom | undefined, you: string | null)
   function toggle() {
     const next = !enabled
     setEnabled(next)
-    localStorage.setItem(storageKey, next ? 'on' : 'off')
+    writeSetting(storageKey, next ? 'on' : 'off')
     if (next) {
       unlock()
       const audio = context.current

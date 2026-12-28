@@ -4,7 +4,7 @@ import { io } from 'socket.io-client'
 import { runLocal } from './local.mjs'
 
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
-const browser = await chromium.launch()
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || undefined })
 try {
   await runLocal(() => {}, async url => {
     const client = io(url, { transports: ['websocket'] })

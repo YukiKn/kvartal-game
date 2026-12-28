@@ -12,6 +12,7 @@ import { LobbyDirectory } from './LobbyDirectory.tsx'
 type DirectoryProps = ComponentProps<typeof LobbyDirectory>
 
 export type HomeScreenProps = {
+  saved: DirectoryProps['saved']
   lobbies?: LobbyInfo[]
   gameMode: Mode
   entryMode: 'browse' | 'create' | 'join'
@@ -36,7 +37,7 @@ export type HomeScreenProps = {
 }
 
 export function HomeScreen({
-  lobbies, gameMode, entryMode, canPlay, needsNickname, disabled, error, entryPanel, chat,
+  saved, lobbies, gameMode, entryMode, canPlay, needsNickname, disabled, error, entryPanel, chat,
   onOpenMode, onToggleJoinCode, onOpenAuth, onJoinLobby, onResumeLobby, onOpenProfile,
 }: HomeScreenProps) {
   const activity = countModeActivity(lobbies)
@@ -85,7 +86,7 @@ export function HomeScreen({
       </nav>
       <div id="lobbies" className="home-main">
         {entryMode === 'browse' && error && <div className="inline-error" role="alert"><CircleAlert size={17} />{error}</div>}
-        <LobbyDirectory variant="home" rooms={lobbies} gameMode={gameMode} disabled={disabled} join={onJoinLobby} resume={onResumeLobby}
+        <LobbyDirectory saved={saved} variant="home" rooms={lobbies} gameMode={gameMode} disabled={disabled} join={onJoinLobby} resume={onResumeLobby}
           openProfile={onOpenProfile} onSelectMode={id => onOpenMode(id)}
           onCreateRoom={target => onOpenMode(target, 'create')} />
       </div>

@@ -89,6 +89,11 @@ export function Modal({ title, close, children }: { title: string; close: () => 
 export function RulesContent({ rules = defaultRules }: { rules?: Rules }) {
   return <div className="rule-guide">
     <p>Купуйте компанії, отримуйте оренду та розбудовуйте квартали. Перемагає останній гравець, який не збанкрутував.</p>
+    <div><Clock3 /><section><b>Перший хід і таймер</b>
+      <p>Коли побачите «Ваш хід», натисніть «Кинути кубики». Виконайте дію на клітинці й натисніть «Завершити хід».</p>
+      <p>На кожну дію є {rules.turnSeconds} с. Коли час спливе, гра сама кине кубики, витягне картку, пропустить рулетку або завершить хід залежно від етапу. Несплачений вчасно борг означає банкрутство.</p>
+      <p>{rules.auctions ? `Якщо не купити вільну компанію вчасно, почнеться аукціон. Кожна нова ставка дає ще ${rules.auctionSeconds} с. Після відліку виграє найвища ставка. Пас означає вихід із цих торгів.` : 'Якщо не купити компанію вчасно, хід завершиться.'}</p>
+    </section></div>
     <div><Flag /><section><b>Хід і дубль</b><p>Кидайте два кубики. Дубль дає ще один кидок після завершення дій. Третій дубль поспіль відправляє до в’язниці. За кола 1–14 ви отримуєте {money(rules.salary)}, за 15–29 — {money(lapBonus(rules.salary, 15))}, далі — 0 ₡. У грі вчотирьох стартові суми за чергою — {[0,1,2,3].map(i => money(initialCapital(rules.startCash, 4, i))).join(', ')}.</p></section></div>
     <div><Gavel /><section><b>Купівля та аукціон</b><p>Вільну компанію можна купити за вказану ціну. Якщо бракує грошей, заставте наявну компанію групи без будівель. Заставлена компанія не дає оренди. На викуп є по два ходи столу за кожного активного гравця на момент застави, щонайменше шість. Потім компанія повертається банку. {rules.auctions ? 'Якщо відмовитеся, усі активні гравці можуть робити ставки на аукціоні.' : 'У цій партії аукціони вимкнено.'}</p></section></div>
     <div><House /><section><b>Компанії</b><p>Повна група без застав подвоює базову оренду вулиць і дозволяє будувати. За хід можна додати один рівень забудови. П’ятий рівень замінює чотири будинки готелем. {rules.evenBuilding && 'Будувати і продавати будівлі потрібно рівномірно.'}</p></section></div>
@@ -590,7 +595,8 @@ export function Timer({ room, offset }: { room: PublicRoom; offset: number }) {
   const limit = 1000 * (room.phase === 'auction' ? room.rules.auctionSeconds : room.rules.turnSeconds)
   const remaining = Math.min(limit, left)
   const seconds = Math.ceil(remaining / 1000)
-  return <div className={`timer${seconds <= 10 ? ' urgent' : ''}`} title="Час на поточну дію">
+  const label = room.phase === 'auction' ? 'До завершення торгів' : 'Час на поточну дію'
+  return <div className={`timer${seconds <= 10 ? ' urgent' : ''}`} title={label} role="timer" aria-label={label}>
     <span><Clock3 size={15} /> {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, '0')}</span>
     <div className="timer-track"><i style={{ width: remaining * 100 / limit + '%' }} /></div>
   </div>

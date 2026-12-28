@@ -1,3 +1,4 @@
+import { checkTableCredit } from './wallet.ts'
 import { randomInt, randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { PokerHand, PokerSeat, PokerView, RoomState } from '../shared/protocol.ts'
@@ -152,6 +153,7 @@ export function pokerAction(room: RoomState, id: string, a: PokerAction, online:
   const ready = table.waiting.filter(p=>online.has(p.id) && (room.cardGames?.[p.id]?.balance ?? 0)>=p.buy)
   ensure(ready.some(p=>p.id===id) || room.host===id,'Спершу сядьте за стіл.')
   ensure(ready.length>=2,'Потрібно щонайменше двоє гравців з фішками за столом.')
+  checkTableCredit(room, ready)
   const cards = deck()
   const seats: PokerSeat[] = room.players.flatMap(player=>{
     const entry = ready.find(p=>p.id===player.id)
@@ -267,6 +269,7 @@ export function blackjackAction(room:RoomState,id:string,a:BlackjackAction,onlin
   const ready = t.waiting.filter(p=>online.has(p.id) && (room.cardGames?.[p.id]?.balance ?? 0)>=p.buy)
   ensure(ready.some(p=>p.id===id) || room.host===id,'Спершу сядьте за стіл.')
   ensure(ready.length>=2,'Потрібно двоє або більше гравців.')
+  checkTableCredit(room, ready)
   const cards = Array.from({length:room.arcadeRules?.blackjackDecks ?? 1},()=>deck()).flat()
   for (let i = cards.length - 1; i > 0; i--) {
     const j = randomInt(i + 1)

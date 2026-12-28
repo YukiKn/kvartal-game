@@ -1,9 +1,19 @@
-import type { PublicRoom, Snapshot } from './protocol.ts'
+import type { PublicRoom, RoomState, Snapshot } from './protocol.ts'
 
 // Both channels use one append-only sequence. A fresh binding always starts
 // with a complete window, including after a reconnect to the same room.
 export type RoomUpdate = Snapshot & { historyBase?: number }
 export const historyLimit = 80
+
+// Committed entries are contiguous across the two channels (unique code/id).
+export function coversHistory(room: Pick<RoomState,'logs'|'chat'|'sequence'>, base?: number) {
+  if (base === room.sequence) return true
+  if (base === undefined || base > room.sequence || room.sequence - base > historyLimit) return false
+  const count = room.logs.length + room.chat.length
+  return count === room.sequence - base &&
+    room.logs.every(entry => entry.id > base && entry.id <= room.sequence) &&
+    room.chat.every(entry => entry.id > base && entry.id <= room.sequence)
+}
 
 function cursor(room: PublicRoom) {
   return Math.max(room.logs.at(-1)?.id ?? 0, room.chat.at(-1)?.id ?? 0)

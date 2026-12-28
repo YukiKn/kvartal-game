@@ -1,3 +1,4 @@
+import { readSetting, writeSetting } from './savedRooms.ts'
 import { Avatar, Tags, SeatBadge } from './Badge.tsx'
 import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import type { CSSProperties, ReactNode } from 'react'
@@ -382,15 +383,15 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
   const [amount, setAmount] = useState('100')
   const [receipt, setReceipt] = useState('')
   const [layout,setLayout]=useState<HandLayout>(()=>{
-    const saved=localStorage.getItem('kvartal-hand-layout')
+    const saved=readSetting('kvartal-hand-layout')
     return saved==='row'||saved==='compact'?saved:'fan'
   })
-  const changeLayout=(next:HandLayout)=>{setLayout(next);localStorage.setItem('kvartal-hand-layout',next)}
+  const changeLayout=(next:HandLayout)=>{setLayout(next);writeSetting('kvartal-hand-layout',next)}
   const [cardOrder,setCardOrder]=useState<DurakHandOrder>(()=>{
-    const saved=localStorage.getItem('kvartal-durak-hand-order')
+    const saved=readSetting('kvartal-durak-hand-order')
     return saved==='rank'||saved==='dealt'?saved:'suit'
   })
-  const changeCardOrder=(next:DurakHandOrder)=>{setCardOrder(next);localStorage.setItem('kvartal-durak-hand-order',next)}
+  const changeCardOrder=(next:DurakHandOrder)=>{setCardOrder(next);writeSetting('kvartal-durak-hand-order',next)}
   const host = room.host === you
   const recipient = room.players.find(p=>p.id === target && !p.withdrawn)
   const balance = game.balance
@@ -422,6 +423,7 @@ export function Arcade({chat,durak,table,offset,send,mode, room, you, game = {ba
         <label className="field">Гравець<select required value={target} onChange={e=>{setTarget(e.target.value); setReceipt('')}}>
           {room.players.filter(p=>!p.withdrawn).map(p=><option key={p.id} value={p.id}>{p.name}{p.id===you?' (ви)':''} · {fmt(balances?.[p.id] ?? 0)}</option>)}
         </select></label>
+        <small>Приватні ставки інших гравців змінюють показаний баланс після розрахунку.</small>
         <label className="field">Кількість фішок<input required min={1} max={100000} type="number" value={amount} onChange={e=>{setReceipt('');setAmount(e.target.value)}}/></label>
         {error && <div className="inline-error">{error}</div>}
         {receipt && <p role="status"><Check size={17}/> {receipt}</p>}

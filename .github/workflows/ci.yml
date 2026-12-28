@@ -1,0 +1,74 @@
+name: Kvartal CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kvartal-ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: TypeScript, build and tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: '24.22.1'
+          cache: npm
+      - run: npm ci --include=dev --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run build
+      - run: npm test
+      - name: PostgreSQL crash recovery and backup restore
+        run: |
+          export PG_BIN="$(pg_config --bindir)"
+          test -x "$PG_BIN/initdb"
+          npm run test:postgres
+          node tests/postgres/release.mjs
+      - name: Browser smoke on the production build
+        run: |
+          export PG_BIN="$(pg_config --bindir)"
+          tools="$RUNNER_TEMP/kv-browser"
+          npm install --prefix "$tools" --ignore-scripts --no-fund --no-audit playwright@1.62.1
+          "$tools/node_modules/.bin/playwright" install --with-deps chromium --only-shell
+          export PLAYWRIGHT_PATH="$tools/node_modules/playwright"
+          npm run test:ux -- 390 1440
+
+  dependencies:
+    name: Dependency audit
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@6044e13b5dc448c55e2357c09f80417699197238
+        with:
+          node-version: '24.22.1'
+      - run: npm audit --package-lock-only --include=dev --audit-level=high
+
+  secrets:
+    name: Secret scan
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan checked-out history with redacted output
+        run: |
+          docker run --rm --network none --read-only --tmpfs /tmp \
+            -v "$GITHUB_WORKSPACE:/src:ro" -w /src \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            ghcr.io/gitleaks/gitleaks:v8.24.3 git --redact=100 --no-banner --log-opts="HEAD" .

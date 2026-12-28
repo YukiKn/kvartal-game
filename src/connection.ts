@@ -1,3 +1,4 @@
+import { roomStorage } from './savedRooms.ts'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { CommunityEvent } from '../shared/community.ts'
 import { restoreHistory, type RoomUpdate } from '../shared/history.ts'
@@ -6,39 +7,11 @@ import { roomCommands } from '../shared/protocol.ts'
 import type { LobbyInfo, Result, Session, Snapshot } from '../shared/protocol.ts'
 
 export const roomFromUrl = () => new URLSearchParams(location.search).get('room')?.toUpperCase() ?? ''
-const key = 'kvartal-sessions'
-const pendingKey = 'kvartal-pending-join'
 function newToken() {
   const bytes = crypto.getRandomValues(new Uint8Array(32))
   return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '')
 }
-function pendingToken() {
-  try {
-    const pending = JSON.parse(localStorage.getItem(pendingKey) ?? 'null')
-    if (pending?.expires > Date.now() && typeof pending.token === 'string') return pending.token as string
-  } catch { /* Storage is unavailable. */ }
-}
-function clearPending(token: string) {
-  if (pendingToken() === token) localStorage.removeItem(pendingKey)
-}
-function sessions(): Record<string, Session> {
-  try { return JSON.parse(localStorage.getItem(key) ?? '{}') } catch { return {} }
-}
 export const spectatorFromUrl = () => new URLSearchParams(location.search).get('watch') === '1'
-function remember(session: Session, remove = false) {
-  const saved = sessions()
-  const spectator = session.playerId === null
-  for (const [id, previous] of Object.entries(saved)) {
-    if (previous.code !== session.code || (previous.playerId === null) !== spectator) continue
-    if (!remove || previous.token === session.token) delete saved[id]
-  }
-  if (!remove) saved[spectator ? session.code + ':watch' : session.code] = session
-  localStorage.setItem(key, JSON.stringify(saved))
-}
-export const savedSession = (code: string, spectator: boolean) =>
-  Object.values(sessions()).find(session => session.code === code && (session.playerId === null) === spectator)
-export const lastSession = () => Object.values(sessions()).at(-1)
-export const savedRooms = () => Object.values(sessions()).reverse()
 function setUrl(session?: Session) {
   const next = new URL(location.href)
   if (session) next.searchParams.set('room', session.code)
@@ -59,12 +32,15 @@ export function useConnection() {
   const [snapshot, setSnapshot] = useState<Snapshot>()
   const [lobbies, setLobbies] = useState<LobbyInfo[]>()
   const [error, setError] = useState('')
-  const [initial] = useState(() => {
-    const code = roomFromUrl()
-    const legacy = sessions()[code]
-    return savedSession(code, spectatorFromUrl()) ?? (legacy?.playerId === null ? legacy : undefined)
-  })
-  const [restoring, setRestoring] = useState(Boolean(initial || pendingToken()))
+  const scope = useRef<string | null | undefined>(undefined)
+  const storage = useRef(roomStorage(null))
+  const [saved, setSaved] = useState<Session[]>([])
+  const [restoring, setRestoring] = useState(Boolean(roomFromUrl()))
+  function remember(session: Session, remove = false) {
+    const ok = storage.current.remember(session, remove)
+    setSaved(storage.current.list())
+    return ok
+  }
   const [restored, setRestored] = useState(false)
   const connectionLost = useRef(false)
   const activeView = useRef<Snapshot | undefined>(undefined)
@@ -74,7 +50,7 @@ export function useConnection() {
     const timer = setTimeout(() => setRestored(false), 3500)
     return () => clearTimeout(timer)
   }, [restored])
-  const current = useRef<Session | undefined>(initial)
+  const current = useRef<Session | undefined>(undefined)
   const clock = useRef(0)
   const rpc = useCallback(async function request<T>(event: string, payload: unknown): Promise<T> {
     if (!socket.connected) throw new Error('Немає зв’язку із сервером.')
@@ -95,7 +71,7 @@ export function useConnection() {
       if (result.error === 'Стан гри змінився. Оновлюємо дані.' || result.error === 'Помилка сервера. Спробуйте ще раз.') {
         socket.disconnect().connect()
       } else if (event === 'create' || event === 'join') {
-        clearPending((payload as {recoveryToken:string}).recoveryToken)
+        storage.current.clearPending((payload as {recoveryToken:string}).recoveryToken)
       }
       throw new Error(result.error)
     }
@@ -103,19 +79,27 @@ export function useConnection() {
   }, [socket])
   function activate(session: Session) {
     current.current = session
-    remember(session)
     setUrl(session)
-    clearPending(session.token)
+    if (remember(session)) storage.current.clearPending(session.token)
+    else setError('Не вдалося зберегти місце для повторного входу.')
   }
   async function attach(event: 'create' | 'join', payload: object) {
     const recoveryToken = newToken()
-    localStorage.setItem(pendingKey, JSON.stringify({token: recoveryToken, expires: Date.now() + 10 * 60_000}))
+    if (!storage.current.begin(recoveryToken))
+      throw new Error('Браузер не зберігає місце. Дозвольте дані сайту перед входом у кімнату.')
     const session = await rpc<Session>(event, {...payload, recoveryToken})
     activate(session)
   }
-  const refreshAuth = useCallback(() => {
-    if (!socket.connected) return
+  const refreshAuth = useCallback((owner: string | null) => {
+    if (scope.current !== owner) clearRoom(false)
+    scope.current = owner
+    storage.current = roomStorage(owner)
+    setSaved([])
+    setConnected(false)
     socket.disconnect()
+    // Refreshing an account intentionally replaces the socket.
+    connectionLost.current = false
+    setRestored(false)
     socket.connect()
   },[socket])
   async function resume(session: Session) {
@@ -123,6 +107,7 @@ export function useConnection() {
       const restored = await rpc<Session>('resume', session.token)
       activate(restored)
     } catch (failure) {
+      storage.current.rejectLegacy(session.token)
       if ((failure as Error).message === 'Сесію не знайдено.') {
         remember(session, true)
         current.current = undefined
@@ -169,7 +154,7 @@ export function useConnection() {
     const onConnect = async () => {
       setConnected(true)
       const session = current.current
-      const token = session?.token ?? pendingToken()
+      const token = session?.token ?? storage.current.pendingToken()
       if (!token) {
         if (connectionLost.current) setRestored(true)
         connectionLost.current = false
@@ -195,8 +180,9 @@ export function useConnection() {
           retry = setTimeout(onConnect, 1500)
           return
         }
+        storage.current.rejectLegacy(token)
         if (message === 'Сесію не знайдено.') {
-          clearPending(token)
+          storage.current.clearPending(token)
           if (session) remember(session, true)
           current.current = undefined
         }
@@ -207,12 +193,29 @@ export function useConnection() {
         setError(message)
       }
     }
+    const onScope = (owner: string | null) => {
+      if (scope.current !== undefined && scope.current !== owner) {
+        clearRoom(false)
+        setSaved([])
+        // Another tab changed the cookie or the session expired. Drop all
+        // account-specific React state, including dialogs and notifications.
+        window.location.reload()
+        return
+      }
+      scope.current = owner
+      storage.current = roomStorage(owner)
+      setSaved(storage.current.list())
+      const code = roomFromUrl()
+      if (code && !current.current) current.current = storage.current.find(code, spectatorFromUrl())
+      pendingAttempts = 0
+      void onConnect()
+    }
     const offline = () => {
       clearTimeout(retry)
       connectionLost.current = true
       setConnected(false)
       setRestored(false)
-      syncing.current = Boolean(current.current || pendingToken())
+      syncing.current = Boolean(current.current || storage.current.pendingToken())
       setRestoring(syncing.current)
     }
     const reconnect = () => {
@@ -220,7 +223,7 @@ export function useConnection() {
     }
     window.addEventListener('online', reconnect)
     window.addEventListener('pageshow', reconnect)
-    socket.on('connect', onConnect)
+    socket.on('sessionScope', onScope)
     socket.on('lobbies', setLobbies)
     socket.on('room', receive)
     socket.on('left', left)
@@ -231,7 +234,7 @@ export function useConnection() {
       clearTimeout(retry)
       window.removeEventListener('online', reconnect)
       window.removeEventListener('pageshow', reconnect)
-      socket.off('connect', onConnect)
+      socket.off('sessionScope', onScope)
       socket.off('lobbies', setLobbies)
       socket.off('room', receive)
       socket.off('left', left)
@@ -253,5 +256,5 @@ export function useConnection() {
     socket.on('achievementUnlocked', notify)
     return () => { socket.off('achievementUnlocked', notify) }
   }, [socket])
-  return { watchCommunity, watchAchievements, connected, delayed, restored, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit, refreshAuth }
+  return { saved, savedSession: storage.current.find, watchCommunity, watchAchievements, connected, delayed, restored, snapshot, lobbies, clock, error, setError, restoring, rpc, attach, resume, exit, refreshAuth }
 }

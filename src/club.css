@@ -365,8 +365,8 @@ html[data-theme] :is(.home-hero, .felt) :focus-visible {
 .sign-in-dialog .auth-form input:focus {
   border-color: var(--accent);
   box-shadow: none;
-  outline: 2px solid color-mix(in srgb, var(--accent) 32%, transparent);
-  outline-offset: -1px;
+    outline: 2px solid var(--link);
+    outline-offset: 2px;
 }
 .auth-password { display: grid; position: relative; }
 .sign-in-dialog .auth-password input { padding-right: 44px; }
@@ -491,10 +491,10 @@ html[data-theme] :is(.home-hero, .felt) :focus-visible {
   margin-top: 2px;
   font-size: 13.5px;
   font-weight: 640;
-  color: var(--accent);
+  color: var(--link);
 }
 .preview-copy .preview-rules:hover {
-  color: var(--accent-hover);
+  text-decoration: underline;
 }
 
 @media (max-width: 900px) {

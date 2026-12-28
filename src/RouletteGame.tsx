@@ -645,8 +645,10 @@ export function RouletteTable({
                 {pendingRound.bets.map(item => (
                   <li key={item.player} className={item.player === you ? 'is-mine' : undefined}>
                     <b>{room.players.find(p => p.id === item.player)?.name ?? 'Гравець'}{item.player === you ? ' (ви)' : ''}</b>
-                    <span>{pickSummary(item.pick)}</span>
-                    <strong>{fmt(item.stake)}</strong>
+                    {'pick' in item ? <>
+                      <span>{pickSummary(item.pick)}</span>
+                      <strong>{fmt(item.stake)}</strong>
+                    </> : <span>Ставку прийнято</span>}
                   </li>
                 ))}
               </ul>

@@ -91,7 +91,7 @@ export function AuthDialog({ initialMode='login', unread=0, watch, open, user, o
     const next = new URL(location.href)
     const reset = next.searchParams.get('reset') === '1'
     if (!reset && next.searchParams.get('verified') !== '1') return
-    setMessage(reset ? 'Увійдіть із новим паролем.' : 'Електронну пошту підтверджено. Тепер увійдіть у профіль.')
+    setMessage(reset ? 'Увійдіть із новим паролем.' : 'Після підтвердження пошти увійдіть у профіль.')
     next.searchParams.delete('reset')
     next.searchParams.delete('verified')
     history.replaceState(null, '', next)
@@ -167,10 +167,10 @@ export function AuthDialog({ initialMode='login', unread=0, watch, open, user, o
         setMessage('Якщо для цієї пошти є акаунт, ви отримаєте лист із посиланням. Перевірте також папку «Спам».')
       } else if (mode === 'register') {
         const result = await request<{ verificationSent: boolean }>('/register', { email: email.trim(), password, username: username.trim() })
+        choose('login')
         setMessage(result.verificationSent
-          ? 'Надіслали лист для підтвердження. Перевірте пошту та папку «Спам».'
+          ? 'Надіслали лист для підтвердження. Відкрийте посилання в листі й увійдіть. Якщо листа немає, перевірте «Спам».'
           : 'Акаунт створено, але лист не надіслано. Спробуйте увійти пізніше, щоб повторити надсилання.')
-        setPassword('')
       } else {
         if (mode === 'admin') {
           const result = await request<{ user: AuthUser }>('/admin/login', { username, password })

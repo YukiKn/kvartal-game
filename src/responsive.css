@@ -194,6 +194,23 @@ body {
   }
 }
 
+/* The absolute console belongs to the square, excluding the zoom toolbar.
+   While panning, keep the whole viewport available for inspecting tiles. */
+@media (min-width: 691px) and (max-width: 900px) {
+  .board-shell.board-play:not(.board-zoom) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto auto;
+  }
+  .board-play:not(.board-zoom) > :is(.board-viewport, .board-console) {
+    grid-area: 1 / 1 / 2 / 2;
+  }
+  .board-play.board-zoom .board-console {
+    position: static;
+    margin-top: 8px;
+  }
+}
+
 /* 2-column side panels directly below board on portrait tablets (641px–900px) */
 @media (min-width: 641px) and (max-width: 900px) {
   .workspace.play-workspace:not(.club-workspace) .sidebar {

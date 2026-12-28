@@ -14,7 +14,6 @@ import {
 import type { GameMode, LobbyInfo, Session } from '../shared/protocol.ts'
 import { modes } from './Modes.tsx'
 import { Avatar, Tags } from './Badge.tsx'
-import { savedRooms } from './connection.ts'
 import { TokenIcon } from './Icons.tsx'
 
 const notableRules = new Set([
@@ -62,7 +61,7 @@ function playerColor(index: number) {
 }
 
 export function LobbyDirectory({
-  rooms,
+  saved, rooms,
   gameMode,
   variant = 'home',
   disabled,
@@ -72,6 +71,7 @@ export function LobbyDirectory({
   onSelectMode,
   onCreateRoom,
 }: {
+  saved: Session[]
   rooms?: LobbyInfo[]
   gameMode: GameMode
   variant?: 'home' | 'mode'
@@ -85,7 +85,6 @@ export function LobbyDirectory({
   const isMode = variant === 'mode'
   const [query, setQuery] = useState('')
   const [filterMode, setFilterMode] = useState<GameMode | 'all'>('all')
-  const saved = savedRooms()
 
   const activity = useMemo(() => countModeActivity(rooms), [rooms])
   const modeBaseGroup = useMemo(

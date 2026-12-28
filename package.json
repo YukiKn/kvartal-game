@@ -7,6 +7,10 @@
     "node": ">=24"
   },
   "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:postgres": "node tests/postgres/run.mjs",
+    "test:load": "node tests/load/run.mjs",
+    "test:ux": "node tests/ux/run.mjs",
     "build": "tsc --noEmit && vite build && node server/client-build.mjs --stamp",
     "dev": "node --watch server/index.ts --dev",
     "start": "node server/index.ts",

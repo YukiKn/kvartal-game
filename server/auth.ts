@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto'
+import { deriveKey } from './passwords.ts'
 import express, { type Request, type Response } from 'express'
 import { createRemoteJWKSet, jwtVerify } from 'jose'
 import { communityRouter, communitySchema } from './community.ts'
@@ -22,6 +23,9 @@ export type PlayerAccount = { id?: string; username?: string | null; role?: stri
 export type FirebaseIdentity = { uid: string; email: string; emailVerified: boolean; provider?: string; authTime?: number }
 type QueryResult = { rows: any[]; rowCount?: number | null }
 export type AuthDatabase = { query(sql: string, values?: any[]): Promise<QueryResult> }
+type AuthPool = AuthDatabase & {
+  connect?(): Promise<AuthDatabase & { release(): void }>
+}
 
 type AuthOptions = {
   db?: AuthDatabase | null
@@ -109,10 +113,7 @@ export async function verifyFirebaseIdToken(idToken: string, projectId: string):
 }
 
 function derivePassword(password: string, salt: Buffer) {
-  return new Promise<Buffer>((resolve, reject) => scrypt(password, salt, 64, { maxmem: 64 * 1024 * 1024 }, (error, key) => {
-    if (error) reject(error)
-    else resolve(key)
-  }))
+  return deriveKey(password, salt, 64)
 }
 
 export async function hashPassword(password: string) {
@@ -144,7 +145,7 @@ export async function verifyPassword(password: string, encoded: string | undefin
   return timingSafeEqual(actual, expected)
 }
 
-export async function initializeAuthDatabase(db: AuthDatabase, adminUsername?: string, adminPassword?: string) {
+export async function initializeAuthDatabase(db: AuthPool, adminUsername?: string, adminPassword?: string) {
   await db.query(`
     CREATE TABLE IF NOT EXISTS kvartal_auth_users (
       id TEXT PRIMARY KEY,
@@ -203,16 +204,42 @@ export async function initializeAuthDatabase(db: AuthDatabase, adminUsername?: s
   if (adminUsername && adminPassword) {
     const username = adminUsername.trim()
     if (!/^[A-Za-z0-9_]{3,32}$/.test(username)) throw new Error('ADMIN_USERNAME must contain 3–32 letters, numbers, or underscores.')
-    const passwordHash = await hashPassword(adminPassword)
-    const admin = await db.query(`
+    const previous = (await db.query(`SELECT password_hash FROM kvartal_auth_users
+      WHERE lower(username)=lower($1) AND role='admin' AND email IS NULL`, [username])).rows[0]
+    const unchanged = previous && await verifyPassword(adminPassword, previous.password_hash)
+    const passwordHash = unchanged ? previous.password_hash : await hashPassword(adminPassword)
+    // A fresh salt on every boot would falsely signal a rotation. Compare the
+    // previous credential before updating, and revoke in the same SQL statement.
+    const client = await db.connect?.()
+    try {
+      if (client) {
+        await client.query('BEGIN')
+        // Wait for any guarded login, then take a new READ COMMITTED snapshot
+        // for the revocation. Never perform scrypt while holding this lock.
+        await client.query(`SELECT id FROM kvartal_auth_users WHERE lower(username)=lower($1)
+          AND role='admin' AND email IS NULL FOR UPDATE`, [username])
+      }
+      const admin = await (client ?? db).query(`
+      WITH owner AS (
       INSERT INTO kvartal_auth_users (id, username, password_hash, role, email_verified_at)
       VALUES ($1, $2, $3, 'admin', NOW())
       ON CONFLICT (lower(username)) WHERE username IS NOT NULL DO UPDATE
         SET username = EXCLUDED.username, password_hash = EXCLUDED.password_hash, updated_at = NOW()
         WHERE kvartal_auth_users.role = 'admin' AND kvartal_auth_users.email IS NULL
+          AND kvartal_auth_users.password_hash IS NOT DISTINCT FROM $4
       RETURNING id
-    `, [randomUUID(), username, passwordHash])
-    if (!admin.rows.length) console.warn('Акаунт власника не оновлено через конфлікт нікнейму.')
+      ), revoked AS (
+        DELETE FROM kvartal_auth_sessions WHERE user_id IN (SELECT id FROM owner) AND $5::boolean
+      ) SELECT id FROM owner
+      `, [randomUUID(), username, passwordHash, previous?.password_hash ?? null, !unchanged])
+      if (!admin.rows.length) console.warn('Акаунт власника не оновлено через конфлікт нікнейму.')
+      await client?.query('COMMIT')
+    } catch (error) {
+      await client?.query('ROLLBACK')
+      throw error
+    } finally {
+      client?.release()
+    }
   }
 }
 
@@ -395,10 +422,19 @@ export function createAuthRouter(options: AuthOptions) {
     }
   })
 
-  async function createSession(userId: string, response: Response) {
+  async function createSession(userId: string, response: Response, verifiedAdminHash?: string) {
     const token = randomBytes(32).toString('base64url')
     await db!.query('DELETE FROM kvartal_auth_sessions WHERE expires_at <= NOW()')
-    await db!.query('INSERT INTO kvartal_auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL \'1 hour\'))', [hashToken(token), userId, sessionHours])
+    const values = [hashToken(token), userId, sessionHours]
+    if (verifiedAdminHash !== undefined) {
+      const inserted = await db!.query(`INSERT INTO kvartal_auth_sessions (token_hash, user_id, expires_at)
+        SELECT $1, id, NOW() + ($3 * INTERVAL '1 hour') FROM kvartal_auth_users
+        WHERE id=$2 AND role='admin' AND email IS NULL AND password_hash=$4 FOR SHARE RETURNING user_id`,
+      [...values, verifiedAdminHash])
+      if (!inserted.rows.length) throw new Error('Admin credential changed')
+    } else {
+      await db!.query('INSERT INTO kvartal_auth_sessions (token_hash, user_id, expires_at) VALUES ($1, $2, NOW() + ($3 * INTERVAL \'1 hour\'))', values)
+    }
     setSessionCookie(response, token, secure)
   }
 
@@ -553,7 +589,7 @@ export function createAuthRouter(options: AuthOptions) {
         invites: invites.rows,
       })
     } catch (error) {
-      console.warn('Не вдалося завантажити соціальний профіль:', error instanceof Error ? error.message : 'помилка бази')
+      console.warn('Не вдалося завантажити соціальний профіль.')
       response.status(503).json({ error: 'Не вдалося завантажити профіль.' })
     }
   })
@@ -572,7 +608,7 @@ export function createAuthRouter(options: AuthOptions) {
       ])
       response.set('Cache-Control','no-store').json({ friendRequests: friendRequests.rows, invites: invites.rows })
     } catch (error) {
-      console.warn('Не вдалося завантажити сповіщення:', error instanceof Error ? error.message : 'помилка бази')
+      console.warn('Не вдалося завантажити сповіщення.')
       response.status(503).json({ error: 'Не вдалося завантажити сповіщення.' })
     }
   })
@@ -691,10 +727,11 @@ export function createAuthRouter(options: AuthOptions) {
       const result = await db.query('SELECT id, email, username, role, password_hash FROM kvartal_auth_users WHERE username = $1 AND role = \'admin\' LIMIT 1', [options.adminUsername])
       const row = result.rows[0]
       const valid = await verifyPassword(parsed.data.password, row?.password_hash)
-      if (!row || parsed.data.username.toLowerCase() !== String(row.username).toLowerCase() || !valid) {
+      if (!row || row.role !== 'admin' || row.email !== null ||
+          parsed.data.username.toLowerCase() !== String(row.username).toLowerCase() || !valid) {
         response.status(401).json({ error: 'Логін або пароль адміністратора неправильні.' }); return
       }
-      await createSession(String(row.id), response)
+      await createSession(String(row.id), response, row.password_hash)
       response.set('Cache-Control', 'no-store').json({ user: publicUser(row) })
     } catch {
       response.status(503).json({ error: 'Вхід адміністратора тимчасово недоступний.' })

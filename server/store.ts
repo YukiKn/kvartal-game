@@ -151,6 +151,7 @@ export function openStore(path: string) {
       : code ? db.prepare('SELECT 1 FROM sessions WHERE lower(name) = lower(?) AND code=? LIMIT 1').get(name.trim(),code) : false),
     removePlayerSession: (code: string, player: string) => removePlayer.run(code, player),
     removeSession: (hash: string) => sessionDelete.run(hash),
+    removeSpectators: (code: string) => db.prepare('DELETE FROM sessions WHERE code=? AND player IS NULL').run(code),
     due: (now: number) => due.all(now).map(row => String(row.code)),
   }
   // All SQL work in a local write runs in microtasks, without network I/O.
