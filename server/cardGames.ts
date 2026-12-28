@@ -4,8 +4,8 @@ import type { CardGameState, CardGameView, PlayingCard, RoomState } from '../sha
 import { cashOut, multiplier } from '../shared/cards.ts'
 export { blackjackValue } from '../shared/cards.ts'
 import { GameError } from './game.ts'
-import { maximumRoulettePayout } from './roulette.ts'
-import { CUPS_MAX_BALANCE, CUPS_MULTIPLIER } from '../shared/cups.ts'
+import { checkCredit } from './wallet.ts'
+import { CUPS_MAX_BALANCE } from '../shared/cups.ts'
 import { cupsRoundView } from './cups.ts'
 
 const bet = z.number().int().min(1).max(100_000)
@@ -42,13 +42,7 @@ export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 
     requireGame(room.players.some(item => item.id === action.to && !item.withdrawn), 'Гравця не знайдено.')
     requireGame(action.revision === (room.grantRevision ?? 0), 'Баланс уже оновлено. Перевірте останню видачу.')
     const recipient = room.cardGames[action.to] ??= { balance: 0 }
-    const bet = room.rouletteGame?.pending?.bets.find(item => item.player === action.to)
-    const rouletteCredit = bet ? maximumRoulettePayout(bet.pick, bet.stake) : 0
-    const cupsCredit = recipient.cups?.status === 'playing' ? recipient.cups.bet * CUPS_MULTIPLIER : 0
-    const minerCredit = recipient.miner?.status === 'playing'
-      ? cashOut(recipient.miner.bet, recipient.miner.mines.length, 25 - recipient.miner.mines.length)
-      : 0
-    requireGame(recipient.balance + action.amount + rouletteCredit + cupsCredit + minerCredit <= CUPS_MAX_BALANCE, 'Перевищено ліміт балансу.')
+    checkCredit(room, action.to, action.amount)
     recipient.balance += action.amount
     room.grantRevision = action.revision + 1
     return
@@ -72,7 +66,7 @@ export function applyCardAction(room: Pick<RoomState, 'players' | 'cardGames' | 
   if (action.type === 'minerStart') {
     requireGame(game.miner?.status !== 'playing','Спершу завершіть раунд.')
     const maxPossible = cashOut(action.bet, action.count, 25 - action.count)
-    requireGame(game.balance - action.bet + maxPossible <= CUPS_MAX_BALANCE, 'Ставка може перевищити ліміт балансу.')
+    checkCredit(room, playerId, maxPossible - action.bet)
     takeBet(game,action.bet)
     const tiles = Array.from({length:25},(_,i)=>i)
     const mines = Array.from({length:action.count},()=>tiles.splice(randomInt(tiles.length),1)[0])

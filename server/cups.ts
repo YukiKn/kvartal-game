@@ -1,6 +1,7 @@
+import { checkCredit } from './wallet.ts'
 import { randomInt, randomUUID } from 'node:crypto'
 import { z } from 'zod'
-import { CUPS_COUNT, CUPS_HISTORY_LIMIT, CUPS_MAX_BALANCE, CUPS_MULTIPLIER, cupIndexSchema, cupsActionSchema, type CupIndex, type CupSwap, type CupsRoundView, type CupsTurn } from '../shared/cups.ts'
+import { CUPS_COUNT, CUPS_HISTORY_LIMIT, CUPS_MULTIPLIER, cupIndexSchema, cupsActionSchema, type CupIndex, type CupSwap, type CupsRoundView, type CupsTurn } from '../shared/cups.ts'
 import type { RoomState } from '../shared/protocol.ts'
 import { GameError } from './game.ts'
 
@@ -44,7 +45,7 @@ export function applyCupsAction(room: Pick<RoomState, 'players' | 'cardGames' | 
   if (action.type === 'start') {
     requireGame(game.cups?.status !== 'playing', 'Спершу завершіть раунд.')
     requireGame(game.balance >= action.bet, 'Недостатньо ігрової валюти. Попросіть організатора поповнити баланс.')
-    requireGame(game.balance - action.bet + action.bet * CUPS_MULTIPLIER <= CUPS_MAX_BALANCE, 'Перевищено ліміт балансу.')
+    checkCredit(room, playerId, action.bet * (CUPS_MULTIPLIER - 1))
     const coinCup = options?.coinCup ?? randomInt(CUPS_COUNT) as CupIndex
     requireGame(cupIndexSchema.safeParse(coinCup).success, 'Некоректна позиція монети.')
     const swaps = options?.swaps ?? generateCupSwaps()

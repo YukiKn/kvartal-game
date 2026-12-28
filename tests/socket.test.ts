@@ -85,6 +85,12 @@ test('меню показує активні лобі, зберігає прив
     await rm(dir, { recursive: true, force: true })
   })
   await once(server.stdout, 'data')
+  for (const path of ['live','ready']) {
+    const response = await fetch('http://127.0.0.1:'+port+'/health/'+path)
+    assert.equal(response.status,200)
+    assert.equal(response.headers.get('cache-control'),'no-store')
+    assert.deepEqual(await response.json(),{status:path})
+  }
   async function connect() {
     const socket = io('http://127.0.0.1:' + port, { autoConnect: false, transports: ['websocket'] })
     const client: Client & { list?: LobbyInfo[] } = { socket }
@@ -139,6 +145,12 @@ test('меню показує активні лобі, зберігає прив
   await until(()=>Boolean(first.state?.room.rouletteGame?.pending && first.state.room.rouletteGame.pending.bets.length===0))
   await value(visitor,'roulette',{type:'confirm',round:1,bet:5,pick:{kind:'color',value:'red'}})
   await until(()=>Boolean(first.state?.room.rouletteGame?.pending?.bets.length===1))
+  assert.deepEqual(first.state!.room.rouletteGame!.pending!.bets, [{player:seat.playerId}])
+  assert.equal(first.state!.balances?.[seat.playerId!],25)
+  await until(()=>visitor.state?.room.rouletteGame?.pending?.bets.length===1)
+  assert.deepEqual(visitor.state!.room.rouletteGame!.pending!.bets, [
+    { player: seat.playerId, pick: {kind:'color', value:'red'}, stake:5 },
+  ])
   assert.equal((await request(visitor,'roulette',{type:'confirm',round:1,bet:5,pick:{kind:'color',value:'black'}})).ok,false)
   assert.equal((await request(visitor,'leave',null)).ok,false)
   await until(()=>first.state?.room.rouletteGame?.history.length===1,25000)
@@ -184,11 +196,16 @@ test('меню показує активні лобі, зберігає прив
   assert.equal(menu.state?.room.passwordProtected,true)
   assert.equal('passwordHash' in (menu.state?.room ?? {}),false)
   assert.deepEqual(await value(listener,'usedColors',locked.code),[])
-  const protectedJoin={code:locked.code,profile:{name:'Інна',color:3},spectator:false}
+  const protectedJoin={code:locked.code,profile:{name:'Інна',color:options.color},spectator:false,autoColor:true}
   assert.equal((await request(second,'join',{...protectedJoin,password:'wrong'})).ok,false)
+  await pause(510)
+  const strictColor=await request(second,'join',{...protectedJoin,password:'RoomSecret7',autoColor:false})
+  assert.ok(!strictColor.ok && strictColor.error.includes('колір зайнятий'))
   await pause(510)
   const entered=await value<Session>(second,'join',{...protectedJoin,password:'RoomSecret7'})
   assert.equal(entered.code,locked.code)
+  const players=await until(()=>second.state?.room.players.length===2 && second.state.room.players)
+  assert.equal(new Set(players.map(p=>p.color)).size,2)
   const rules={durakDeck:24,durakMode:'transfer',durakCheaters:true,pokerBlind:2,blackjackDecks:4,minerDefaultMines:5}
   await value(menu,'arcadeRules',rules)
   await until(()=>menu.state?.room.arcadeRules?.durakDeck===24)
@@ -221,7 +238,14 @@ test('меню показує активні лобі, зберігає прив
     assert.equal((await request(viewer,'action',change)).ok,false)
     assert.equal((await request(owner,'action',{...change,rules:{...next,allowSpectators:false}})).ok,false)
     await value(peer,'action',{type:'ready',ready:true,revision:0})
+    let removed: string | undefined
+    viewer.socket.once('left', (value: string) => { removed = value })
     await value(owner,'action',change)
+    assert.equal(await until(() => removed), code)
+    assert.equal((await request(viewer,'resume',view.token)).ok,false)
+    assert.equal((await request(viewer,'history',{channel:'chat',before:10})).ok,false)
+    await pause(520) // Wait out the join cooldown before testing the new credential.
+    const rejoined = await value<Session>(viewer,'join',{...join('Глядач',true),password:'RoomPass8'})
     for(const client of [owner,peer,viewer]){
       const updated = await until(()=>client.state?.room.settingsRevision===1 && client.state.room)
       assert.deepEqual(updated.rules,next)
@@ -259,10 +283,12 @@ test('меню показує активні лобі, зберігає прив
     await value(owner,'action',{type:'rules',revision:1,rules:{...next,allowSpectators:false},
       access:{listed:false,registeredOnly:false}})
     await until(()=>other.list?.every(x=>x.code!==code))
+    await pause(520)
     assert.equal((await request(viewer,'resume',view.token)).ok,false)
     assert.equal((await request(viewer,'join',{...join('Глядач',true),fromList:false,password:'RoomPass8'})).ok,false)
     await value(owner,'action',{type:'rules',revision:2,rules:next,access:{listed:false,registeredOnly:false,password:null}})
     await until(()=>peer.state?.room.settingsRevision===3 && !peer.state.room.passwordProtected)
+    assert.equal((await request(viewer,'resume',rejoined.token)).ok,false)
     await value(owner,'action',{type:'ready',ready:true,revision:3})
     await value(peer,'action',{type:'ready',ready:true,revision:3})
     await value(owner,'action',{type:'start'})
@@ -376,6 +402,8 @@ test('шість гравців і глядач синхронізують па�
   const cupsRound = await until(() => clients[1].state?.cardGame?.cups?.status === 'playing' && clients[1].state.cardGame.cups)
   assert.equal(clients[1].state?.room.players.find(player => player.id === seats[1].playerId)?.modes.includes('cups'), true)
   assert.equal('coinCup' in cupsRound, false)
+  await until(()=>host.state?.room.version === clients[1].state?.room.version)
+  assert.equal(host.state?.balances?.[seats[1].playerId!], initialCupsBalance)
   assert.equal('cardGames' in clients[1].state!.room, false)
   await value(clients[1], 'cups', { type: 'pick', cup: 0, revision: cupsRound.revision })
   const cupsTurn = await until(() => clients[1].state?.room.cupsGame?.history[0])

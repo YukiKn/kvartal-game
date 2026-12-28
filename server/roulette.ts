@@ -1,3 +1,4 @@
+import { checkCredit, maximumRoulettePayout } from './wallet.ts'
 import { randomInt } from 'node:crypto'
 import { z } from 'zod'
 import { rouletteColor, rouletteColors } from '../shared/city.ts'
@@ -47,10 +48,7 @@ export function ensureRouletteRound(room: RoomState, now = Date.now()): boolean 
   return true
 }
 
-export function maximumRoulettePayout(pick: RoulettePick, stake: number) {
-  if (pick.kind === 'number' || (pick.kind === 'color' && pick.value === 'green')) return stake * 36
-  return stake * (pick.kind === 'dozen' ? 3 : 2)
-}
+export { maximumRoulettePayout } from './wallet.ts'
 
 export function confirmRouletteBet(room: RoomState, playerId: string, action: RouletteAction, now = Date.now()) {
   requireGame(room.players.some(item => item.id === playerId && !item.withdrawn), 'Гравець недоступний.')
@@ -61,7 +59,7 @@ export function confirmRouletteBet(room: RoomState, playerId: string, action: Ro
   const game = room.cardGames?.[playerId]
   requireGame(game && game.balance >= action.bet, 'Недостатньо фішок для ставки. Попросіть організатора поповнити баланс.')
   const maxPayout = maximumRoulettePayout(action.pick, action.bet)
-  requireGame(game.balance - action.bet + maxPayout <= 1_000_000_000, 'Перевищено ліміт балансу.')
+  checkCredit(room, playerId, maxPayout - action.bet)
   game.balance -= action.bet
   const pending = wheel.pending ??= { opensAt: now, deadline: now + BETTING_MS, bets: [] }
   pending.bets.push({ player: playerId, stake: action.bet, pick: action.pick })

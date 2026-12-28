@@ -20,7 +20,8 @@ import { CardDetail, DeckShelf, deckNames, Roulette } from './CityTable.tsx'
 import { Activity, RoomChat, Dice, initialProfile, Modal, MortgagePurchase, Players, ProfileFields, PropertyCard,
   RulesContent, BoardRuleFields, Timer, TradeForm, TradeHint, TradeNotice } from './Panels.tsx'
 import type { Act, Profile } from './Panels.tsx'
-import { lastSession, roomFromUrl, savedSession, spectatorFromUrl, useConnection } from './connection.ts'
+import { writeSetting } from './savedRooms.ts'
+import { roomFromUrl, spectatorFromUrl, useConnection } from './connection.ts'
 import { useFieldScreen } from './useFieldScreen.ts'
 import { AccessFields, RoomSettings, initialAccess } from './RoomSettings.tsx'
 import { detectPreset, presetNames, tradeRestriction } from '../shared/roomSettings.ts'
@@ -101,12 +102,15 @@ function ActionBar({ room, you, act, pending, open, offset }: {
     </>
   } else if (active && current) {
     title = isTurn ? 'Ваш хід' : `Хід · ${current.name}`
-    detail = 'Очікуємо на кидок кубиків.'
+    detail = isTurn ? 'Киньте кубики. Коли час спливе, гра кине їх за вас.' : 'Очікуємо на кидок кубиків.'
     if (room.phase === 'auction' && auction) {
       const leader = room.players.find(player => player.id === auction.leader)
       const minBid = minimumBid(board[auction.cell], auction.price)
       title = `Аукціон · ${board[auction.cell].name}`
-      detail = leader ? `${leader.name} лідирує зі ставкою ${money(auction.price)}. Мінімум ${money(minBid)}.` : `Перша ставка від ${money(minBid)}.`
+      detail = leader ? `${leader.name} лідирує зі ставкою ${money(auction.price)}.` : `Перша ставка від ${money(minBid)}.`
+      if (leader && self && !self.bankrupt && !auction.passed.includes(self.id) && leader.id !== self.id)
+        detail += ` Наступна від ${money(minBid)}.`
+      if (leader && leader.id === you) detail += 'Якщо ставку не переб’ють, компанія ваша.'
       if (self && !self.bankrupt && !auction.passed.includes(self.id) && auction.leader !== self.id) {
         actions = <><form className="bid-form" onSubmit={event => { event.preventDefault(); void act({ type: 'bid', amount: fromCrowns(Number(bid)) }) }}>
           <input type="number" required step={crownStep} min={toCrowns(minBid)} max={toCrowns(self.cash)} placeholder={String(toCrowns(minBid))}
@@ -164,7 +168,7 @@ function ActionBar({ room, you, act, pending, open, offset }: {
   return <section className="control-bar" aria-label="Поточні дії">
     <div className="control-main">
       {winner ? <span className="trophy"><Trophy size={23} /></span> : <Dice result={room?.dice} n={room?.rollNumber} />}
-      <div key={`${room?.turn ?? 'x'}-${room?.phase ?? 'x'}`} className="turn-info"><h2>{title}</h2>{detail && <p>{detail}</p>}</div>
+      <div className="turn-info" role="status" aria-atomic="true"><h2>{title}</h2>{detail && <p>{detail}</p>}</div>
       {active && <Timer room={room} offset={offset} />}
     </div>
     {rentCharge && <div className={`rent-charge${rentCharge.paid ? '' : ' rent-debt'}`} role="status">
@@ -336,6 +340,11 @@ export default function App() {
   const lastMode = useRef(mode)
   const lastView = useRef(entryView)
   useLayoutEffect(() => {
+    if (!room?.code) return
+    window.scrollTo({ top: 0, behavior: 'instant' })
+    document.getElementById('play-area')?.focus({preventScroll:true})
+  }, [room?.code])
+  useLayoutEffect(() => {
     const viewChanged = lastView.current !== entryView
     if (lastMode.current === mode && !viewChanged) return
     lastMode.current = mode
@@ -467,7 +476,7 @@ export default function App() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState('')
   const formName = useRef<HTMLFormElement>(null)
-  const previousRoom = lastSession()
+  const previousRoom = connection.saved[0]
   const joining = !room && mode === 'join' && !spectator && !restoring && connected && /^[A-Z0-9]{5}$/.test(code)
   const { rpc } = connection
   useEffect(()=>{
@@ -479,9 +488,10 @@ export default function App() {
     if (!room) { lastRules.current = null; return }
     const previous = lastRules.current
     const revision = room.settingsRevision ?? 0
-    if (previous?.code === room.code && previous.revision !== revision && room.settingsNotice) setNotice(room.settingsNotice)
+    if (room.status !== 'lobby') setNotice(value => value === room.settingsNotice ? '' : value)
+    else if (previous?.code === room.code && previous.revision !== revision && room.settingsNotice) setNotice(room.settingsNotice)
     lastRules.current = { code:room.code, revision }
-  }, [room?.code, room?.settingsRevision, room?.settingsNotice])
+  }, [room?.code, room?.settingsRevision, room?.settingsNotice, room?.status])
   useEffect(() => {
     if (selectedLobby?.rules?.allowSpectators === false) setSpectator(false)
   }, [selectedLobby?.rules?.allowSpectators])
@@ -552,16 +562,22 @@ export default function App() {
   }, [room])
   function changeProfile(next: Profile) {
     setProfile(next)
-    localStorage.setItem('kvartal-profile', JSON.stringify(next))
+    writeSetting('kvartal-profile', JSON.stringify(next))
   }
   function handleAuthUser(user:AuthUser|null) {
+    if (authUser && authUser.id !== user?.id) {
+      browseRooms()
+      setAccess(initialAccess)
+      setSelectedPlayerId('')
+      setNotificationToast('')
+    }
     setAuthUser(user)
     if(user?.username) changeProfile({...profile,name:user.username})
     if (!authUser && user?.role === 'user' && user.username) {
       setAuthOpen(false)
       setError('')
     }
-    connection.refreshAuth()
+    connection.refreshAuth(user?.id ?? null)
   }
   function show(next: Panel) {
     setCell(undefined)
@@ -638,7 +654,7 @@ export default function App() {
       openAuth()
       return false
     }
-    const session = mode === 'join' ? savedSession(code, spectator) : undefined
+    const session = mode === 'join' ? connection.savedSession(code, spectator) : undefined
     const target = entryView === 'home' && selectedLobby ? primaryLobbyMode(selectedLobby) : gameMode
     if (session) return resumeLobby(session, target)
     if (!profile.name.trim()) {
@@ -657,7 +673,7 @@ export default function App() {
           rules: { ...boardDraft, maxPlayers: Math.max(boardDraft.maxPlayers, 1 + soloBotCount) }, bots: soloBots, autoStart: true })
       : mode === 'create' ? connection.attach('create', { ...data, listed: access.listed, registeredOnly: access.registeredOnly, mode: target,
           rules: boardDraft, arcadeRules: arcadeDraft, password: access.passwordEnabled ? access.password : undefined })
-      : connection.attach('join', { code, mode: target, profile: data, spectator, fromList, password: joinPassword || undefined, inviteId }))
+      : connection.attach('join', { code, mode: target, profile: data, spectator, fromList, autoColor: true, password: joinPassword || undefined, inviteId }))
     if (joined) {
       setAccess(initialAccess)
       setJoinPassword('')
@@ -670,7 +686,7 @@ export default function App() {
     const next=invite.game as Mode
     setMode('join'); setJoinPassword(''); setCode(invite.code); setInviteId(invite.inviteId); setFromList(false); setSpectator(false); setGameMode(next); setEntryView('mode'); pushEntryUrl('mode', next)
     if (authUser?.role !== 'user' || !authUser.username) { openAuth(); setError('Увійдіть і задайте нікнейм у профілі, щоб приєднатися.'); return }
-    const payload={code:invite.code,mode:next,profile:{...profile,name:authUser.username},spectator:false,inviteId:invite.inviteId}
+    const payload={code:invite.code,mode:next,profile:{...profile,name:authUser.username},spectator:false,autoColor:true,inviteId:invite.inviteId}
     if(await run(()=>connection.attach('join',payload))) setError('')
   }
   async function copy(text: string) {
@@ -730,6 +746,7 @@ export default function App() {
                 </details>
               </>}
               {!needsAccount && <ProfileFields profile={entryProfile} change={changeProfile} used={joining ? taken : []} showToken={mode === 'create' || mode === 'soloBoard' || !spectator} readOnlyName={!!authUser?.username} compact/>}
+              {joining && !needsAccount && <small className="preset-note">Якщо колір зайнятий, гра підбере вільний.</small>}
               {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17} /> {error}</div>}
               {needsAccount ? <button type="button" className="button primary entry-submit" onClick={()=>openAuth()}><LogIn size={17}/>{authUser?.role==='user'?'Обрати нікнейм':'Увійти в акаунт'}</button> :
                 <button className="button primary entry-submit" disabled={inactive || restoring}>
@@ -837,6 +854,14 @@ export default function App() {
         {!authUser && !room && <button type="button" className="club-register" onClick={() => {setAuthMode('register'); openAuth()}}>Реєстрація</button>}
       </div>
     </div></header>
+    {achievementToast.length > 0 && <div className={`achievement-toast${room || soloMode ? ' in-game' : ''}`} role="status"><button type="button" onClick={() => { setAchievementToast([]); openAuth('profile') }}>
+      <Trophy size={20} aria-hidden="true"/>
+      <span>{achievementToast.length === 1
+        ? `Досягнення: ${achievementById[achievementToast[0]]?.title ?? achievementToast[0]}`
+        : `Відкрито досягнень: ${achievementToast.length}`}
+        <small>Натисніть, щоб переглянути в профілі</small>
+      </span>
+    </button><button type="button" aria-label="Закрити сповіщення про досягнення" onClick={() => setAchievementToast([])}><X size={16}/></button></div>}
 
     <main data-game={gameMode} id="play-area" data-board-map={boardMap} tabIndex={-1} className={`workspace ${room || soloMode ? 'play-workspace' : 'entry-workspace'}${!room && entryView === 'home' ? ' home-workspace' : ''} ${(room || entryView === 'mode') && gameMode !== 'board' ? 'club-workspace' : ''}${currentHand?.deadline?' round-workspace':''}`}>
       {connection.delayed && !room && !soloMode && <div className="inline-error connection-warning" role="status"><WifiOff size={17}/>
@@ -864,7 +889,7 @@ export default function App() {
             </div>
           </div>
           <Preview mode={soloMode} help={() => show('help')}/>
-        </section>) : !room && entryView === 'home' ? <HomeScreen lobbies={connection.lobbies} gameMode={gameMode} entryMode={mode === 'soloBoard' ? 'browse' : mode} canPlay={canPlay} needsNickname={authUser?.role === 'user' && !canPlay}
+        </section>) : !room && entryView === 'home' ? <HomeScreen saved={connection.saved} lobbies={connection.lobbies} gameMode={gameMode} entryMode={mode === 'soloBoard' ? 'browse' : mode} canPlay={canPlay} needsNickname={authUser?.role === 'user' && !canPlay}
         disabled={inactive || restoring} error={!panel && !cell ? error : ''} entryPanel={entryPanel}
         chat={authUser?.username ? <HomeChat key={authUser.id} user={authUser} watch={connection.watchCommunity} open={openPlayerProfile}/> : undefined}
         onOpenMode={openMode} onToggleJoinCode={toggleJoinCode} onOpenAuth={() => openAuth()}
@@ -891,7 +916,7 @@ export default function App() {
                 <Bot size={17} /> Грати наодинці з ботами
               </button>}
               {error && !panel && !cell && <div className="inline-error" role="alert"><CircleAlert size={17}/>{error}</div>}
-              <LobbyDirectory variant="mode" rooms={connection.lobbies} gameMode={gameMode} disabled={inactive || restoring} join={enterLobby} resume={resumeLobby} openProfile={openPlayerProfile}/>
+              <LobbyDirectory saved={connection.saved} variant="mode" rooms={connection.lobbies} gameMode={gameMode} disabled={inactive || restoring} join={enterLobby} resume={resumeLobby} openProfile={openPlayerProfile}/>
             </> : entryForm}
             {resumeLink}
           </section>
@@ -1042,14 +1067,6 @@ export default function App() {
     {notificationToast && <div className="notification-toast" role="status"><button type="button" onClick={showNotifications}>
       <Bell size={18}/><span>{notificationToast}<small>Натисніть, щоб переглянути</small></span>
     </button><button type="button" aria-label="Закрити сповіщення" onClick={()=>setNotificationToast('')}><X size={16}/></button></div>}
-    {achievementToast.length > 0 && <div className="achievement-toast" role="status"><button type="button" onClick={() => { setAchievementToast([]); openAuth('profile') }}>
-      <Trophy size={20} aria-hidden="true"/>
-      <span>{achievementToast.length === 1
-        ? `Досягнення: ${achievementById[achievementToast[0]]?.title ?? achievementToast[0]}`
-        : `Відкрито досягнень: ${achievementToast.length}`}
-        <small>Натисніть, щоб переглянути в профілі</small>
-      </span>
-    </button><button type="button" aria-label="Закрити сповіщення про досягнення" onClick={() => setAchievementToast([])}><X size={16}/></button></div>}
     {directToast&&unread>0&&authUser?.username&&<div className="notification-toast direct-toast" role="status"><button type="button" onClick={()=>{setDirectToast(false);openAuth('direct')}}>
       <MessageCircle size={18}/><span>Нове особисте повідомлення<small>Натисніть, щоб відкрити діалоги</small></span>
     </button><button type="button" aria-label="Закрити сповіщення про повідомлення" onClick={()=>setDirectToast(false)}><X size={16}/></button></div>}

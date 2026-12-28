@@ -292,6 +292,10 @@ dialog:is(.auth-dialog, .modal)[open]::backdrop {
     transition-duration: 0.1s;
   }
   .balance-delta { display: none; }
+  .rolled .die-city, .rolled .die-city .die-cube { animation: none; }
+  .timer-track i { transition: none; }
+  .victory-overlay .victory-confetti { display: none; }
+  .victory-overlay .victory-medal > svg:nth-child(n) { animation: none; }
 }
 
 html { scrollbar-gutter: stable; }

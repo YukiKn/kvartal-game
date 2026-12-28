@@ -74,6 +74,9 @@ export function gameQueries(db: Sql, locked = false, observe?: (room: RoomState)
     async removeSession(hash: string) {
       await db.query('DELETE FROM kvartal_game_sessions WHERE hash=$1',[hash])
     },
+    async removeSpectators(code: string) {
+      await db.query('DELETE FROM kvartal_game_sessions WHERE code=$1 AND player IS NULL',[code])
+    },
     async removePlayerSession(code: string, player: string) {
       await db.query('DELETE FROM kvartal_game_sessions WHERE code=$1 AND player=$2',[code,player])
     },

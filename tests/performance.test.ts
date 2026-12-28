@@ -8,8 +8,23 @@ import { join } from 'node:path'
 import test from 'node:test'
 import { io, type Socket } from 'socket.io-client'
 import { createRoom, playerFor } from '../server/game.ts'
-import { historyUpdate, restoreHistory, type RoomUpdate } from '../shared/history.ts'
+import { coversHistory, historyUpdate, restoreHistory, type RoomUpdate } from '../shared/history.ts'
 import type { Session, Snapshot } from '../shared/protocol.ts'
+
+test('записи транзакції покривають лише сумісний курсор обох каналів', () => {
+  const log = { id: 81, kind: 'room' as const, at: 1, text: 'Подія' }
+  const chat = { id: 82, name: 'Анна', at: 1, text: 'Вітаю', color: 0 }
+  const delta = { sequence: 82, logs: [log], chat: [chat] }
+  assert.equal(coversHistory(delta, 80), true)
+  assert.equal(coversHistory(delta, 82), true)
+  assert.equal(coversHistory(delta, undefined), false)
+  assert.equal(coversHistory(delta, 79), false)
+  assert.equal(coversHistory(delta, 83), false)
+  assert.equal(coversHistory({ ...delta, logs: [] }, 80), false)
+  assert.equal(coversHistory({ ...delta, logs: [{ ...log, id: 80 }] }, 80), false)
+  const logs = Array.from({ length: 81 }, (_,i) => ({...log,id:i+1}))
+  assert.equal(coversHistory({ ...delta, logs }, 0), false)
+})
 
 test('історія зберігає по 80 записів, перевіряє курсор і не змішує сесії', () => {
   const logs = Array.from({ length: 80 }, (_, i) => ({ id: i + 1, kind: 'room' as const, at: 1, text: String(i) }))
@@ -104,9 +119,16 @@ test('production assets and negotiated Socket.IO history', { timeout: 30000 }, a
     const session = await request(current, 'create', { name: 'Анна', color: 0 })
     const first = await initial
     assert.equal(first.historyBase, undefined)
+    const direct = nextRoom(current)
+    await request(current, 'chat', 'До входу іншої вкладки')
+    const delta = await direct
+    assert.equal(typeof delta.historyBase, 'number')
+    const updated = restoreHistory(first, delta)
+    assert.equal(updated?.room.chat.at(-1)?.text, 'До входу іншої вкладки')
+    await new Promise(resolve => setTimeout(resolve, 370))
     const bound = nextRoom(current)
     await request(legacy, 'resume', session.token)
-    const previous = restoreHistory(first, await bound)
+    const previous = restoreHistory(updated, await bound)
     assert(previous)
     const a = nextRoom(current)
     const b = nextRoom(legacy)

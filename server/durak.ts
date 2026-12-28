@@ -1,3 +1,4 @@
+import { checkTableCredit } from './wallet.ts'
 import { randomUUID } from 'node:crypto'
 import { z } from 'zod'
 import type { DurakHand, DurakTable, DurakView, RoomState } from '../shared/protocol.ts'
@@ -240,6 +241,7 @@ export function durakAction(room:RoomState,id:string,a:DurakAction,online:Set<st
   const ready=t.waiting.filter(p=>online.has(p.id) && (room.cardGames?.[p.id]?.balance ?? 0)>=p.buy)
   ensure(ready.some(p=>p.id===id) || room.host===id,'Спершу сядьте за стіл.')
   ensure(ready.length>=2,'Потрібно двоє або більше гравців.')
+  checkTableCredit(room, ready)
   const rules=room.arcadeRules
   const deckSize=rules?.durakDeck ?? 36
   ensure(ready.length*6<=deckSize,'Для цієї кількості гравців потрібна більша колода.')

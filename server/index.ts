@@ -1,7 +1,7 @@
-import { historyLimit, historyUpdate } from '../shared/history.ts'
+import { coversHistory, historyLimit, historyUpdate } from '../shared/history.ts'
 import { stickerIds, stickerCaption, type Badge } from '../shared/community.ts'
 import { spawn } from 'node:child_process'
-import { createHash, randomBytes, randomInt, randomUUID, scryptSync, timingSafeEqual } from 'node:crypto'
+import { createHash, randomBytes, randomInt, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { createServer } from 'node:http'
 import { createConnection } from 'node:net'
@@ -30,8 +30,10 @@ import { postgresStore, type gameQueries } from './postgresStore.ts'
 import { openStore } from './store.ts'
 import { activeSocketAccount, authTokenFromCookie, claimRoomInvite, createAuthRouter, initializeAuthDatabase, isPlayableAccount, userForSessionToken, releaseRoomInvite, verifyFirebaseIdToken } from './auth.ts'
 import type { AuthDatabase } from './auth.ts'
-import { socketLimits } from './socketLimits.ts'
+import { PasswordBusy, hashRoomPassword, verifyRoomPassword } from './passwords.ts'
+import { commandLimits, protectedJoins } from './socketLimits.ts'
 import { handFinished, hasWonCardHand } from './stats.ts'
+import { checkPostgres, checkSQLite, healthRoutes, readiness } from './health.ts'
 
 const defaultPort = 3011
 const requestedPort = Number(process.env.PORT ?? defaultPort)
@@ -51,7 +53,8 @@ const index = resolve(dist, 'index.html')
 if (production && !existsSync(index)) throw new Error('Спершу зберіть гру командою npm run build.')
 // Server modules stay in memory, whereas Express serves the latest client build from disk.
 const runtime = createHash('sha256')
-for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'bots.ts', '../shared/bots.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/cupsLimits.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
+runtime.update(readFileSync(new URL('health.ts', import.meta.url)))
+for (const file of ['../package.json', 'index.ts', 'socketLimits.ts', 'passwords.ts', 'wallet.ts', 'auth.ts', 'community.ts', '../shared/community.ts', 'achievements.ts', '../shared/achievements.ts', 'stats.ts', 'game.ts', 'bots.ts', '../shared/bots.ts', 'poker.ts', 'durak.ts', 'roulette.ts', 'cups.ts', '../shared/cups.ts', '../shared/cupsLimits.ts', '../shared/poker.ts', 'cardGames.ts', '../shared/cards.ts', 'store.ts', 'postgresStore.ts', '../shared/board.ts',
   '../shared/city.ts', '../shared/money.ts', '../shared/protocol.ts', '../shared/history.ts', '../shared/lobby.ts', '../shared/roomSettings.ts', '../shared/trade.ts', '../shared/validation.ts']) {
   runtime.update(readFileSync(new URL(file, import.meta.url)))
 }
@@ -61,6 +64,7 @@ function currentBuild() {
 const authHost = process.env.FIREBASE_AUTH_DOMAIN || (process.env.FIREBASE_PROJECT_ID + '.firebaseapp.com')
 const firebaseAuthDomain = process.env.FIREBASE_PROJECT_ID && /^[a-z0-9.-]+$/i.test(authHost) ? authHost : undefined
 const firebaseFrame = firebaseAuthDomain ? 'https://' + firebaseAuthDomain : ''
+const firebaseConfigured = Boolean(process.env.FIREBASE_API_KEY && process.env.FIREBASE_PROJECT_ID)
 const web = express()
 web.disable('x-powered-by')
 web.set('trust proxy', 1)
@@ -79,6 +83,7 @@ const authPool = process.env.AUTH_DATABASE_URL ? new Pool({
   idleTimeoutMillis: 30_000,
   ssl: { rejectUnauthorized: true },
 }) : null
+authPool?.on('error', () => console.error('Втрачено неактивне з’єднання з PostgreSQL.'))
 let authDatabaseReady = false
 let authInitialization: Promise<boolean> | null = null
 async function ensureAuthDatabase() {
@@ -86,12 +91,12 @@ async function ensureAuthDatabase() {
   if (authDatabaseReady) return true
   if (!authInitialization) authInitialization = (async () => {
     try {
-      await initializeAuthDatabase(authPool as unknown as AuthDatabase, process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD)
+      await initializeAuthDatabase(authPool, process.env.ADMIN_USERNAME, process.env.ADMIN_PASSWORD)
       authDatabaseReady = true
       console.log('Авторизація · база підключена')
       return true
     } catch (error) {
-      console.error('Авторизація · не вдалося підготувати базу:', error instanceof Error ? error.message : 'невідома помилка')
+      console.error('Авторизація · не вдалося підготувати базу.')
       return false
     } finally {
       authInitialization = null
@@ -146,6 +151,15 @@ web.get('/api/avatars/:key', async (req,res)=>{
     res.set('Cache-Control','public, max-age=3600').type('image/webp').send(result.rows[0].photo_bytes)
   } catch {res.sendStatus(503)}
 })
+healthRoutes(web, readiness(async signal => {
+  if (!usePostgres) checkSQLite(dbPath)
+  if (usePostgres || authPool) {
+    if (!authPool || !authDatabaseReady) throw new Error('Auth unavailable')
+    await checkPostgres(authPool,signal,usePostgres)
+  }
+  if (production && (usePostgres || authPool) && !firebaseConfigured)
+    throw new Error('Auth not configured')
+}))
 web.get('/api/info', (_request, response) => {
   response.set('Cache-Control', 'no-store').json({ game: 'kvartal', build: currentBuild(), local: process.env.RENDER === 'true' ? [] : localAddresses(port) })
 })
@@ -177,6 +191,16 @@ if (production) {
   const vite = await viteServer({ server: { middlewareMode: true, allowedHosts: true }, appType: 'spa' })
   web.use(vite.middlewares)
 }
+// Parser errors can contain the entire request body. Never echo or log them.
+web.use((error: unknown, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
+  if (res.headersSent) { res.end(); return }
+  const status = (error as { status?: number } | null)?.status
+  if (typeof status === 'number' && Number.isInteger(status) && status >= 400 && status < 500) {
+    res.status(status).json({ error: 'Перевірте дані запиту.' })
+    return
+  }
+  res.status(500).json({ error: 'Помилка сервера. Спробуйте ще раз.' })
+})
 const dbPath = resolve(process.env.KVARTAL_DB ?? 'data/kvartal.sqlite')
 mkdirSync(dirname(dbPath), { recursive: true })
 const usePostgres = process.env.RENDER === 'true' || process.env.KVARTAL_GAME_STORAGE === 'postgres'
@@ -280,7 +304,8 @@ async function loadBadges(ids:string[]) {
   } catch { console.warn('Не вдалося оновити аватари гравців.') }
 }
 function publicRoom(room: RoomState, logs: PublicRoom['logs'], chat: PublicRoom['chat']): PublicRoom {
-  const { commandVersions: _versions, decks: _decks, sequence: _sequence, players, cardGames: _cardGames, poker: _poker, blackjack: _blackjack, durak: _durak, passwordHash: _passwordHash, ...state } = room
+  const { decks, players, rouletteGame } = room
+  const pending = rouletteGame?.pending
   const modes = new Map<string,Set<GameMode>>()
   const viewers = new Map<string,PublicRoom['viewers'][number]>()
   for (const socket of roomSockets(room.code)) {
@@ -292,23 +317,42 @@ function publicRoom(room: RoomState, logs: PublicRoom['logs'], chat: PublicRoom[
     } else viewers.set(socket.data.hash,{name:member.name,mode})
   }
   return {
-    ...state,
+    // Only project public fields. New server metadata must not be broadcast by default.
+    version: room.version, settingsRevision: room.settingsRevision, settingsNotice: room.settingsNotice,
+    grantRevision: room.grantRevision, code: room.code, host: room.host, rules: room.rules,
+    status: room.status, listed: room.listed, registeredOnly: room.registeredOnly, arcadeRules: room.arcadeRules,
+    turn: room.turn, round: room.round, turnNumber: room.turnNumber, phase: room.phase, deadline: room.deadline,
+    dice: room.dice, roller: room.roller, rollNumber: room.rollNumber, doubles: room.doubles, extra: room.extra,
+    assets: room.assets, auction: room.auction, debt: room.debt, rentCharge: room.rentCharge,
+    builtThisTurn: room.builtThisTurn, tradeHint: room.tradeHint, trades: room.trades, pot: room.pot,
+    winner: room.winner, estateAuction: room.estateAuction, pendingDeck: room.pendingDeck,
+    roulette: room.roulette, rouletteUsed: room.rouletteUsed, movement: room.movement, cupsGame: room.cupsGame,
+    rouletteGame: rouletteGame && {
+      serial: rouletteGame.serial, history: rouletteGame.history,
+      pending: pending && { opensAt: pending.opensAt, deadline: pending.deadline, bets: pending.bets.map(({player}) => ({player})) },
+    },
     passwordProtected: Boolean(room.passwordHash),
-    card: state.card && { ...state.card, detail: displayMoneyInText(state.card.detail) },
-    deckCounts: [_decks[0].length, _decks[1].length],
+    card: room.card && { ...room.card, detail: displayMoneyInText(room.card.detail) },
+    deckCounts: [decks[0].length, decks[1].length],
     logs, chat,
-    players: players.map(({ passes, accountId:_accountId, ...player }) => ({
-      ...player,
-      badge:_accountId?badges.get(_accountId):undefined,
-      passes: passes.length,
+    players: players.map(player => ({
+      id: player.id, name: player.name, color: player.color, token: player.token, ready: player.ready,
+      position: player.position, cash: player.cash, jailed: player.jailed, jailAttempts: player.jailAttempts,
+      bankrupt: player.bankrupt, estateFees: player.estateFees, lapsCompleted: player.lapsCompleted,
+      withdrawn: player.withdrawn, bot: player.bot,
+      badge: player.accountId ? badges.get(player.accountId) : undefined,
+      passes: player.passes.length,
       online: isBot(player) ? true : modes.has(player.id),
       modes: isBot(player) ? ['board' as GameMode] : Array.from(modes.get(player.id) ?? []),
     })),
     spectators:viewers.size, viewers:[...viewers.values()],
   }
 }
+function publicLogs(entries: RoomState['logs']) {
+  return entries.map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
+}
 async function publicHistory(code: string, before: number) {
-  return (await store.history(code, 'log', before, historyLimit)).map(entry => ({ ...entry, text: displayMoneyInText(entry.text) }))
+  return publicLogs(await store.history(code, 'log', before, historyLimit))
 }
 async function recordGameStats(
   tx: GameTx,
@@ -448,6 +492,21 @@ function releaseIdleRooms(now: number) {
   for (const id of badges.keys()) if (!needed.has(id)) badges.delete(id)
 }
 
+// Only show the net change on settlement. A host who can grant chips must
+// not be able to infer a private stake from consecutive balance updates.
+function hostBalances(room: RoomState) {
+  return Object.fromEntries(room.players.map(({id}) => {
+    const wallet = room.cardGames?.[id]
+    let amount = wallet?.balance ?? 0
+    if (id !== room.host) {
+      amount += room.rouletteGame?.pending?.bets.find(b => b.player === id)?.stake ?? 0
+      if (wallet?.cups?.status === 'playing') amount += wallet.cups.bet
+      if (wallet?.miner?.status === 'playing') amount += wallet.miner.bet
+    }
+    return [id, amount]
+  }))
+}
+
 async function broadcast(room: RoomState) {
   const stale = () => (room.version ?? 0) < (lastBroadcast.get(room.code)?.version ?? 0)
   if (stale()) return
@@ -456,7 +515,9 @@ async function broadcast(room: RoomState) {
   let chat: PublicRoom['chat'] = []
   // No await on the fast path: a new listener cannot join between the
   // cursor check and emit. After database I/O, reread membership and version.
-  if (sockets.some(socket => socket.data.historySequence !== room.sequence)) {
+  // A saved RoomState retains the new entries from this commit. Older cursors,
+  // fresh bindings and legacy clients still need the full persisted window.
+  if (!sockets.every(socket => coversHistory(room, socket.data.historySequence))) {
     const before = room.sequence + 1
     ;[logs, chat] = await Promise.all([
       publicHistory(room.code, before),
@@ -464,6 +525,9 @@ async function broadcast(room: RoomState) {
     ])
     if (stale()) return
     sockets = roomSockets(room.code)
+  } else if (room.logs.length || room.chat.length) {
+    logs = publicLogs(room.logs)
+    chat = room.chat
   }
   const view = publicRoom(room, logs, chat)
   lastBroadcast.set(room.code, {
@@ -480,8 +544,13 @@ async function broadcast(room: RoomState) {
       void detach(socket)
       continue
     }
-    const snapshot: Snapshot = { commandVersion: room.commandVersions?.[you ?? socket.data.hash] ?? 0, room: view, you, durak:durakView(room,you), poker: pokerView(room,you), blackjack: blackjackView(room,you), serverTime: Date.now(), cardGame: you ? cardView(room.cardGames?.[you]) : undefined,
-      balances: you === room.host ? Object.fromEntries(room.players.map(p => [p.id, room.cardGames?.[p.id]?.balance ?? 0])) : undefined }
+    const wager = you && room.rouletteGame?.pending?.bets.find(bet => bet.player === you)
+    const wheel = view.rouletteGame
+    const personal = wager && wheel?.pending ? { ...view, rouletteGame: { ...wheel, pending: {
+      ...wheel.pending, bets: wheel.pending.bets.map(bet => bet.player === you ? wager : bet),
+    } } } : view
+    const snapshot: Snapshot = { commandVersion: room.commandVersions?.[you ?? socket.data.hash] ?? 0, room: personal, you, durak:durakView(room,you), poker: pokerView(room,you), blackjack: blackjackView(room,you), serverTime: Date.now(), cardGame: you ? cardView(room.cardGames?.[you]) : undefined,
+      balances: you === room.host ? hostBalances(room) : undefined }
     if (socket.handshake.auth?.historyV1 === true) {
       socket.emit('room', historyUpdate(snapshot, socket.data.historySequence, room.sequence))
       socket.data.historySequence = room.sequence
@@ -520,8 +589,12 @@ async function bind(socket: Socket, hash: string, identity: Identity, room: Room
     const current = requireValue(await store.get(identity.code), 'Кімнату не знайдено.')
     if (!current.rules.allowSpectators) throw new GameError('Організатор вимкнув перегляд.')
     if (current.registeredOnly && !room.registeredOnly) throw new GameError('Умови входу змінилися. Увійдіть знову.')
+    if (!await store.session(hash)) throw new GameError('Сесію не знайдено.')
+    if (roomSockets(identity.code).filter(s => s !== socket && !s.data.identity?.player).length >= maxSpectators)
+      throw new GameError('Досягнуто ліміту глядачів.')
     room = current
   }
+  if (!socket.connected) return
   void socket.leave(menuChannel)
   socket.data.mode = room.rules.miniGames ? (mode ?? socket.data.mode ?? 'board') : 'board'
   socket.data.hash = hash
@@ -560,6 +633,7 @@ const createSchema = profileSchema.extend({
 })
 const joinSchema = z.object({
   recoveryToken: resumeSchema.optional(), code: codeSchema, profile: profileSchema, mode: modeSchema.optional(), spectator: z.boolean(), fromList: z.boolean().optional(),
+  autoColor: z.boolean().optional(),
   password: z.string().trim().max(72).optional(), inviteId: z.uuid().optional(),
 }).strict()
 
@@ -568,19 +642,6 @@ const chatSchema = z.union([
   z.object({sticker:z.enum(stickerIds)}).strict()
 ])
 const historySchema = z.object({ channel: z.enum(['log', 'chat']), before: z.number().int().positive() }).strict()
-function hashRoomPassword(password: string) {
-  const salt=randomBytes(16)
-  return `scrypt$${salt.toString('hex')}$${scryptSync(password,salt,32).toString('hex')}`
-}
-function verifyRoomPassword(password: string, encoded: string) {
-  const [kind,saltHex,keyHex]=encoded.split('$')
-  if (kind!=='scrypt' || !saltHex || !keyHex) return false
-  try {
-    const salt=Buffer.from(saltHex,'hex'), expected=Buffer.from(keyHex,'hex')
-    if (salt.length!==16 || expected.length!==32) return false
-    return timingSafeEqual(scryptSync(password,salt,32),expected)
-  } catch { return false }
-}
 async function nicknameTaken(name:string,accountId:string|null=null,code?:string) {
   if(await store.nameTaken(name,accountId,code)) return true
   if(!authPool) return false
@@ -595,13 +656,15 @@ io.use((socket,next)=>{
   const token=authTokenFromCookie(socket.request.headers.cookie)
   void userForSessionToken(authPool as unknown as AuthDatabase | null,token,ensureAuthDatabase)
     .then(user=>{socket.data.authUser=user; if (user) socket.data.authHash=digest(token); next()})
-    .catch(()=>{socket.data.authUser=null;next()})
+    .catch(() => { socket.conn.close() })
 })
 
-const allowRoomCommand = socketLimits()
+const takeCommand = commandLimits()
+const allowProtectedJoin = protectedJoins()
 
 io.on('connection', socket => {
   const accountId:string|undefined=socket.data.authUser?.id
+  socket.emit('sessionScope', accountId ?? null)
   if(accountId && socket.data.authUser.username){
     void socket.join('account:'+accountId)
     const count=presence.get(accountId)??0
@@ -627,17 +690,15 @@ io.on('connection', socket => {
     const timer = setInterval(() => { void refreshAccount().catch(() => socket.conn.close()) }, 60_000)
     socket.once('disconnect', () => clearInterval(timer))
   }
-  let queued = 0
   let previous: Promise<void> = Promise.resolve()
   showDirectory(socket)
-  const limitKey = accountId ? 'account:'+accountId : 'guest:'+socket.id
   // One command runs at a time on this socket. Verify the version under the room lock
   // as well, since another tab may hold the same session.
   let command: z.infer<typeof commandSchema> | undefined
   async function lockedRoom(tx: GameTx, member: Identity) {
     const room = requireValue(await tx.get(member.code), 'Кімнату не знайдено.')
     const hash = socket.data.hash
-    if (!socket.connected || !hash || !(await tx.session(hash))) throw new GameError('Сесію не знайдено.')
+    if (!hash || !(await tx.session(hash)) || !socket.connected) throw new GameError('Сесію не знайдено.')
     const actor = member.player ?? hash
     const versions = room.commandVersions ??= {}
     const current = versions[actor] ?? 0
@@ -649,19 +710,20 @@ io.on('connection', socket => {
   function handle<I, O>(event: string, schema: z.ZodType<I>, fn: (value: I) => O | Promise<O>, cooldown = 0) {
     socket.on(event, (raw: unknown, respond?: (result: Result<O>) => void) => {
       if (typeof respond !== 'function') return
-      if (queued >= 8 || !allowRoomCommand(limitKey,event,cooldown)) {
+      const release = takeCommand(socket.id, accountId, event, cooldown)
+      if (!release) {
         respond({ ok: false, error: 'Забагато запитів. Спробуйте за мить.' })
         return
       }
       const mutatesRoom = roomCommands.has(event)
       const envelope = mutatesRoom ? commandSchema.safeParse(raw) : undefined
-      if (mutatesRoom && requirePlayerAccount && !envelope?.success) {
+      if (mutatesRoom && (requirePlayerAccount || accountId) && !envelope?.success) {
+        release()
         respond({ok:false, error:'Оновіть сторінку, щоб продовжити гру.'})
         return
       }
       const parsed = schema.safeParse(envelope?.success ? envelope.data.payload : raw)
-      if (!parsed.success) { respond({ ok: false, error: 'Перевірте введені дані та спробуйте ще раз.' }); return }
-      queued++
+      if (!parsed.success) { release(); respond({ ok: false, error: 'Перевірте введені дані та спробуйте ще раз.' }); return }
       previous = previous.then(async () => {
         if (!socket.connected) return
         await refreshAccount()
@@ -670,9 +732,13 @@ io.on('connection', socket => {
         const data = await fn(parsed.data)
         respond({ ok: true, data })
       }).catch(error => {
-        if (!(error instanceof GameError)) console.error(error)
+        if (error instanceof PasswordBusy) {
+          respond({ok:false, error:'Забагато запитів. Спробуйте за мить.'})
+          return
+        }
+        if (!(error instanceof GameError)) console.error('Помилка обробки команди', event)
         respond({ ok: false, error: error instanceof GameError ? error.message : 'Помилка сервера. Спробуйте ще раз.' })
-      }).finally(() => { queued-- })
+      }).finally(release)
     })
   }
   function requireMiniGames(room: RoomState) {
@@ -682,10 +748,10 @@ io.on('connection', socket => {
     const member=requireValue(await store.session(socket.data.hash ?? ''), 'Увійдіть до кімнати.')
     const room = member.player ? undefined : await store.get(member.code)
     const account=socket.data.authUser as {id?:string;role?:string}|undefined
-    if(member.player && !isPlayableAccount(account,requirePlayerAccount,member.accountId))
+    if(member.player && !isPlayableAccount(account,requirePlayerAccount || !!member.accountId,member.accountId))
       throw new GameError('Увійдіть у свій зареєстрований акаунт, щоб грати.')
     if(room && !room.rules.allowSpectators) throw new GameError('Організатор вимкнув перегляд.')
-    if(room?.registeredOnly && !isPlayableAccount(account,true,member.accountId))
+    if(!member.player && ((member.accountId && account?.id !== member.accountId) || (room?.registeredOnly && !isPlayableAccount(account,true,member.accountId))))
       throw new GameError('Ця кімната доступна лише після входу в зареєстрований акаунт.')
     return member
   }
@@ -701,7 +767,7 @@ io.on('connection', socket => {
       const saved = await tx.solo(owner)
       let commandVersion = saved.version ?? 0
       if (action.type !== 'load') {
-        if ((requirePlayerAccount || version !== undefined) && version !== commandVersion)
+        if ((requirePlayerAccount || accountId || version !== undefined) && version !== commandVersion)
           throw new GameError('Стан гри змінився. Оновлюємо дані.')
         commandVersion++
       }
@@ -767,6 +833,9 @@ io.on('connection', socket => {
     if (mode && mode !== 'board' && rules?.miniGames === false) throw new GameError('Для обраного режиму ввімкніть мініігри.')
     if(account?.role==='user' && account.username) profile.name=account.username
     if(!account?.username && await nicknameTaken(profile.name,account?.id ?? null)) throw new GameError('Цей нікнейм уже використовує інший гравець. Виберіть інший.')
+    const passwordHash = password ? await hashRoomPassword(password) : undefined
+    if (passwordHash) await refreshAccount()
+    if (!socket.connected) throw new GameError('З’єднання перервано.')
     const member = await write(async tx => {
       let code: string
       do {
@@ -780,7 +849,7 @@ io.on('connection', socket => {
       if (arcadeRules) room.arcadeRules = arcadeRules
       room.listed = listed === true
       room.registeredOnly = registeredOnly === true
-      if (password) room.passwordHash=hashRoomPassword(password)
+      if (passwordHash) room.passwordHash = passwordHash
       if (bots?.length) {
         for (const spec of bots) addBotToRoom(room, spec.difficulty, spec.profile, now)
         if (autoStart && room.players.length >= 2) {
@@ -823,12 +892,26 @@ io.on('connection', socket => {
     })
     await broadcast(room)
   })
-  handle('join', joinSchema, async ({ recoveryToken, code, profile, mode, spectator, fromList, password, inviteId }) => {
+  handle('join', joinSchema, async ({ recoveryToken, code, profile, mode, spectator, fromList, autoColor, password, inviteId }) => {
     const account = socket.data.authUser as {id:string;username:string|null;role:string}|undefined
     if(!spectator && !isPlayableAccount(account,requirePlayerAccount)) throw new GameError('Увійдіть або зареєструйтеся, щоб приєднатися й грати.')
     if(account?.role==='user' && !account.username && !spectator) throw new GameError('Спершу збережіть у профілі унікальний нікнейм.')
     if (account?.role==='user' && account.username) profile.name=account.username
     if(!spectator && !account?.username && await nicknameTaken(profile.name,null,code)) throw new GameError('Цей нікнейм уже використовує інший гравець. Виберіть інший.')
+    // Do expensive work before taking a database connection or SQLite write lock.
+    // The transaction below must still validate the exact credential we checked.
+    let verifiedHash: string | undefined
+    if (!inviteId) {
+      const preview = await store.get(code)
+      if (preview?.passwordHash) {
+        if (!allowProtectedJoin(code, socket.id, accountId))
+          throw new GameError('Забагато спроб входу. Спробуйте за хвилину.')
+        if (!password || !await verifyRoomPassword(password, preview.passwordHash))
+          throw new GameError('Пароль кімнати неправильний.')
+        verifiedHash = preview.passwordHash
+        await refreshAccount()
+      }
+    }
     const inviteDb = authPool as unknown as AuthDatabase | null
     const inviteUser = account?.role === 'user' ? account.id : null
     const reservation = !usePostgres && inviteId && inviteDb && inviteUser
@@ -841,7 +924,7 @@ io.on('connection', socket => {
         const invited = 'db' in tx && inviteId && inviteUser
           ? await claimRoomInvite(tx.db,inviteUser,inviteId,code) : reservation
         if (inviteId && !invited) throw new GameError('Запрошення більше недоступне.')
-        if (room.passwordHash && !invited && !verifyRoomPassword(password ?? '',room.passwordHash)) throw new GameError('Пароль кімнати неправильний.')
+        if (!invited && room.passwordHash !== verifiedHash) throw new GameError('Пароль кімнати неправильний.')
         if (room.registeredOnly && !isPlayableAccount(account)) throw new GameError('До цієї кімнати можуть приєднатися лише зареєстровані гравці з нікнеймом.')
         if (fromList && (!room.listed || room.status === 'finished' || !onlinePlayers(code).size))
           throw new GameError('Лобі вже недоступне. Виберіть інше зі списку.')
@@ -849,7 +932,7 @@ io.on('connection', socket => {
         if (spectator) {
           if (!room.rules.allowSpectators) throw new GameError('Організатор вимкнув перегляд.')
           if (roomSockets(code).filter(item => !item.data.identity?.player).length >= maxSpectators) throw new GameError('Досягнуто ліміту глядачів.')
-          return mint(tx, room, null, profile.name, room.registeredOnly ? account?.id : null, recoveryToken)
+          return mint(tx, room, null, profile.name, account?.id ?? null, recoveryToken)
         }
         const watch = room.rules.allowSpectators ? ' Підключіться як глядач.' : ''
         if (room.status !== 'lobby') throw new GameError('Партія вже почалася.' + watch)
@@ -857,7 +940,7 @@ io.on('connection', socket => {
         if (account?.role==='user' && room.players.some(player=>player.accountId===account.id && !player.withdrawn)) throw new GameError('Ваш акаунт уже є в цій кімнаті.')
         const occupied = new Set(room.players.map(player => player.color))
         if (occupied.has(profile.color)) {
-          if (!fromList) throw new GameError('Цей колір зайнятий. Виберіть інший.')
+          if (!fromList && !autoColor) throw new GameError('Цей колір зайнятий. Виберіть інший.')
           profile.color = [0,1,2,3,4,5].find(color => !occupied.has(color))!
         }
         const player = playerFor(randomUUID(), profile)
@@ -879,9 +962,9 @@ io.on('connection', socket => {
     const member = requireValue(await store.session(hash), 'Сесію не знайдено.')
     const savedRoom=await store.get(member.code)
     const account=socket.data.authUser as {id?:string;role?:string}|undefined
-    if(member.player && !isPlayableAccount(account,requirePlayerAccount,member.accountId))
+    if(member.player && !isPlayableAccount(account,requirePlayerAccount || !!member.accountId,member.accountId))
       throw new GameError('Увійдіть у свій зареєстрований акаунт, щоб повернутися до гри.')
-    if(savedRoom?.registeredOnly && !isPlayableAccount(account,true,member.accountId))
+    if((member.accountId && account?.id !== member.accountId) || (savedRoom?.registeredOnly && !isPlayableAccount(account,true,member.accountId)))
       throw new GameError('Ця кімната доступна лише після входу в зареєстрований акаунт.')
     const room = await write(async tx => {
       const state = requireValue(await tx.get(member.code), 'Кімнату не знайдено.')
@@ -927,9 +1010,14 @@ io.on('connection', socket => {
         if (room.rouletteGame?.pending?.bets.some(bet => bet.player === member.player))
           throw new GameError('Дочекайтеся результату рулетки перед виходом.')
         const wasFinished = room.status === 'finished'
+        const tables = ['poker','blackjack','durak'] as const
+        const hands = tables.map(game => ({game,deadline:room[game]?.hand?.deadline}))
         withdrawPlayer(room, member.player, onlineForRoom(room), now)
         resolveDepartures(room, now)
         await tx.save(room)
+        // A departure can settle several independent hands in the same commit.
+        for (const {game,deadline} of hands)
+          if (handFinished(deadline,room[game]?.hand)) await recordGameStats(tx,room,game)
         if (!wasFinished && room.status === 'finished') await recordGameStats(tx,room,'board')
       }
       await tx.removeSession(hash)
@@ -951,6 +1039,14 @@ io.on('connection', socket => {
       } else if(current?.name.toLocaleLowerCase('uk-UA')!==action.profile.name.toLocaleLowerCase('uk-UA') && await nicknameTaken(action.profile.name,null,member.code))
         throw new GameError('Цей нікнейм уже використовує інший гравець.')
     }
+    let newPasswordHash: string | undefined
+    if (action.type === 'rules' && action.access?.password) {
+      const current = await store.get(member.code)
+      if (!current || current.status !== 'lobby' || current.host !== player)
+        throw new GameError('Пароль змінює організатор у лобі.')
+      newPasswordHash = await hashRoomPassword(action.access.password)
+      await refreshAccount()
+    }
     const room = await write(async tx => {
       const state = await lockedRoom(tx, member)
       const wasFinished=state.status==='finished'
@@ -964,10 +1060,23 @@ io.on('connection', socket => {
       }
       if ((action.type === 'ready' || action.type === 'rules') && command && state.settingsRevision && action.revision === undefined)
         throw new GameError('Правила змінилися. Оновіть сторінку та перевірте налаштування.')
+      const revokeViewers = action.type === 'rules' && (
+        !!newPasswordHash || (!action.rules.allowSpectators && state.rules.allowSpectators)
+        || (action.access?.registeredOnly && !state.registeredOnly))
       applyAction(state, player, action, Date.now(), onlineForRoom(state))
       if (action.type === 'rules' && action.access?.password !== undefined) {
         if (action.access.password === null) delete state.passwordHash
-        else state.passwordHash = hashRoomPassword(action.access.password)
+        else state.passwordHash = requireValue(newPasswordHash, 'Не вдалося зберегти пароль.')
+      }
+      if (revokeViewers) {
+        await tx.removeSpectators(state.code)
+        tx.afterCommit(() => {
+          for (const viewer of roomSockets(state.code)) {
+            if (viewer.data.identity?.player) continue
+            viewer.emit('left', state.code)
+            void detach(viewer).catch(() => viewer.conn.close())
+          }
+        })
       }
       const completed=!wasFinished && state.status==='finished'
       if (action.type === 'removeOffline') {
@@ -1249,7 +1358,7 @@ if (await start()) {
           if (hasSockets) await broadcast(updated)
         }
       } catch (error) {
-        console.error('Таймер кімнати', code, error)
+        console.error('Помилка таймера кімнати.')
       }
     }
     const dueBots: string[] = []
@@ -1271,7 +1380,7 @@ if (await start()) {
         })
         if (updated) await broadcast(updated)
       } catch (error) {
-        console.error('Хід бота', code, error)
+        console.error('Помилка ходу бота.')
       }
     }
   }

@@ -150,7 +150,10 @@ export type CardGameView = Omit<CardGameState, 'miner' | 'cups'> & {
   miner?: Omit<NonNullable<CardGameState['miner']>,'mines'> & {count:number; mines?:number[]}
   cups?: CupsRoundView
 }
-export type PublicRoom = Omit<RoomState, 'commandVersions' | 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak' | 'passwordHash'> & {
+export type PublicRoom = Omit<RoomState, 'commandVersions' | 'decks' | 'sequence' | 'players' | 'cardGames' | 'poker' | 'blackjack' | 'durak' | 'passwordHash' | 'rouletteGame'> & {
+  rouletteGame?: Omit<RouletteGameState, 'pending'> & {
+    pending?: { opensAt?: number; deadline: number; bets: (RouletteWager | { player: string })[] }
+  }
   players: (Omit<Player, 'passes'|'accountId'> & { badge?:import('./community.ts').Badge; passes: number; online: boolean; modes: GameMode[] })[]
   deckCounts: [number, number]
   spectators: number; viewers:{name:string; mode:GameMode}[]

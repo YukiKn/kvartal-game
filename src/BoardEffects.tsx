@@ -30,6 +30,16 @@ export function BoardEffects({ room, account }: { room: PublicRoom; account: boo
   const observedCard = useRef(room.card?.id)
   const rollStartedAt = useRef(0)
   const [dismissed, dismiss] = useState(false)
+  const review = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (room.status !== 'finished') {
+      dismiss(false)
+      return
+    }
+    if (document.querySelector('dialog[open]')) return
+    if (!dismissed) review.current?.focus({preventScroll:true})
+    else document.querySelector<HTMLButtonElement>('.control-actions button')?.focus({preventScroll:true})
+  }, [room.status, dismissed])
   useEffect(() => {
     if (observed.current === room.rollNumber) return
     observed.current = room.rollNumber
@@ -63,7 +73,8 @@ export function BoardEffects({ room, account }: { room: PublicRoom; account: boo
         } as CSSProperties} />)}
       </div>
       <VictorySummary room={room} />
-      <button type="button" className="button primary" onClick={() => dismiss(true)}>
+      <button ref={review} type="button" className="button primary" onClick={() => dismiss(true)}
+        onKeyDown={event=>{if(event.key==='Escape') dismiss(true)}}>
         <Medal size={17} /> Переглянути поле <ArrowUpRight size={15} />
       </button>
     </section>
