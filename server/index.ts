@@ -1,3 +1,4 @@
+import { checkPostgres, checkSQLite, healthRoutes, readiness } from './health.ts'
 import { historyLimit, historyUpdate } from '../shared/history.ts'
 import { stickerIds, stickerCaption, type Badge } from '../shared/community.ts'
 import { spawn } from 'node:child_process'
@@ -180,6 +181,15 @@ if (production) {
 const dbPath = resolve(process.env.KVARTAL_DB ?? 'data/kvartal.sqlite')
 mkdirSync(dirname(dbPath), { recursive: true })
 const usePostgres = process.env.RENDER === 'true' || process.env.KVARTAL_GAME_STORAGE === 'postgres'
+healthRoutes(web, readiness(async signal => {
+  if (!usePostgres) checkSQLite(dbPath)
+  if (usePostgres || authPool) {
+    if (!authPool || !authDatabaseReady) throw new Error('Auth unavailable')
+    await checkPostgres(authPool, signal, usePostgres)
+    if (!process.env.FIREBASE_API_KEY || !process.env.FIREBASE_PROJECT_ID) throw new Error('Auth unavailable')
+  }
+}))
+
 async function openGameStore() {
   if (!usePostgres) return openStore(dbPath)
   if (!authPool || !await ensureAuthDatabase()) throw new Error('Для збереження ігор потрібне підключення до PostgreSQL.')
